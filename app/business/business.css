@@ -160,3 +160,8 @@
 .biz-timeline li > span {font-weight:650}
 .biz-timeline li[data-done] > span {color:var(--ink-2)}
 .biz-timeline time {color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+.biz-campaigns li > a, .biz-main details > summary {
+ min-width:40px; min-height:40px; display:inline-flex; align-items:center;
+}
+.biz-main details > summary { display:list-item; padding-block:var(--s-2); cursor:pointer; }

@@ -87,3 +87,5 @@ details.ac-inbox-edit > summary, details.ac-more > summary { display: inline-fle
 /* Phase 08 — filters fit 320px: a date/select field must not be wider than the panel */
 .ac-filters label { max-width: 100%; grid-template-columns: minmax(0, 1fr); }
 .ac-filters :is(select, input) { max-width: 100%; min-width: 0; box-sizing: border-box; }
+
+.ac-main a:not(.sr-only) { min-width:40px; }
