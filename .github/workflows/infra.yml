@@ -24,6 +24,11 @@ jobs:
         run: |
           command -v pdftotext && command -v pdfinfo
           node --test --test-concurrency=2 tests/{demo-rules,phase02,phase03,phase04,reviewer-migration,phase06,phase07,phase07-perf,phase08,admin-browser,business-browser,analytics-browser,reviewer-browser,phase08-browser}.test.mjs
+      - name: Isolated auth and Chromium
+        run: |
+          npm run auth:up
+          curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:59999/health
+          npm run test:auth
       - name: PostgreSQL and backup
         run: |
           LOCAL_PG_PASSWORD=$(openssl rand -hex 24)
