@@ -9,3 +9,5 @@
 10-A-2 완료. pricing 및 Phase 03 수량 함수 연결. 실제 PG 2건 PASS. 가격·세금·옵션·쿠폰 검증. 다음은 선택·관리 화면.
 
 10-A-3 완료. Catalog·Portal·Wizard·Work와 관리자 화면 연결. typecheck 및 운영 빌드 PASS. 다음은 주문 불변 스냅샷과 권리.
+
+10-B-1 완료. 016·orders·fixtures에서 중복 주문, 금액 검증, 만료, 취소, 스냅샷 불변을 확인했다. 실제 PG 3건 PASS. 다음은 공급자.

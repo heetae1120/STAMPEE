@@ -28,6 +28,7 @@ export async function lab(t,mock){
   const base=Date.now();
   const at=h=>new Date(base+h*3600000).toISOString(),clock={now:new Date(base)};
   const errors=[];
+  runtime.gateway={mode:"MOCK"};
   runtime.auth={};
   const server=createAppServer(db,{mode:'test',runtime,clock:()=>clock.now,reportError:e=>errors.push(e.code??e.name)});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

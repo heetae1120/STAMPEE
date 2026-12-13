@@ -1,0 +1,117 @@
+import {randomUUID} from 'node:crypto';
+import {one,audit,notify} from '../records.mjs';
+import {uuid,requireThat} from '../validation.mjs';
+import {rows} from '../compliance/common.mjs';
+import {entitlement,permittedChannels} from '../compliance/campaigns.mjs';
+import {oneRow,forbidden} from '../auth/security.mjs';
+import {organization} from './catalog.mjs';
+import {reprice,reserve} from './pricing.mjs';
+
+const messages={created:'주문 생성',approved:'승인 확인',failed:'결제 실패',unknown:'결제 확인 중',promotion:'무료 권리 발급',
+ expired:'주문 만료',cancelled:'주문 취소',consumed:'모집 시작',requested:'환불 요청 접수',refunding:'환불 승인',rejected:'환불 반려',refunded:'환불 완료',review:'운영 검토 필요'};
+export async function event(tx,o,kind,actor,now,amount=0,ref='once'){
+ const inserted=await oneRow(tx,`INSERT INTO sale_events(order_id,kind,actor_id,ref,amount,created_at) VALUES($1,$2,$3,$4,$5,$6)
+   ON CONFLICT DO NOTHING RETURNING id`,[o.id,kind,actor,ref,amount,now]);
+ if(!inserted)return;
+ await audit(tx,actor,null,'commerce.'+kind,o.id,'서비스 주문 처리',{amount,ref});
+ if(messages[kind]){
+  const key='sale:'+inserted.id;
+  await notify(tx,o.buyer,'payment',o.id,'시험 주문 '+o.number+' · '+messages[kind],key);
+  await tx.query("INSERT INTO email_outbox VALUES($1,'payment',$2,'mock_queued',now()) ON CONFLICT DO NOTHING",[key,o.buyer]);
+ }
+}
+export async function alert(tx,o,kind,now){
+ await tx.query(`INSERT INTO sale_alerts(order_id,kind,created_at) VALUES($1,$2,$3) ON CONFLICT(order_id,kind)
+  DO UPDATE SET resolved_at=NULL,created_at=$3 WHERE sale_alerts.resolved_at IS NOT NULL`,[o.id,kind,now]);
+ await event(tx,o,'review',null,now,0,kind);
+}
+export async function buyer(tx,actor){
+ const org=organization(tx,actor);
+ forbidden(actor.owner&&(await entitlement(tx,org)).verified);
+ requireThat(['MOCK','TEST'].includes(tx.gateway?.mode),'운영 결제는 비활성 상태입니다.',403,'DISABLED');
+ return org;
+}
+export async function approved(tx,c,now){
+ if(!c.brand_id||c.state!=='approved'||+new Date(c.recruit_end)<=Date.parse(now))return false;
+ const terms=await oneRow(tx,'SELECT * FROM campaign_terms WHERE campaign_id=$1 AND campaign_version=$2',[c.id,c.version-1]);
+ if(!terms||!await permittedChannels(tx,c.channels))return false;
+ const brand=await oneRow(tx,'SELECT * FROM brands WHERE organization_id=$1 AND id=$2 FOR SHARE',[c.organization_id,c.brand_id]);
+ if(!brand||brand.profile.name!==c.details.brand)return false;
+ if(c.kind!=='visit')return true;
+ const venue=await oneRow(tx,'SELECT * FROM venues WHERE organization_id=$1 AND brand_id=$2 AND id=$3 FOR SHARE',[c.organization_id,c.brand_id,c.venue_id]);
+ return !!(venue?.verified&&venue.profile.name===c.details.venue&&venue.profile.address===c.details.visit.address);
+}
+export async function issue(tx,o,now,active=true){
+ const r=await oneRow(tx,`INSERT INTO sale_rights(order_id,campaign_id,organization_id,source,state,issued_at)
+ VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(order_id) DO NOTHING RETURNING id`,
+ [o.id,o.campaign_id,o.organization_id,o.total?o.mode:'promotion',active?'assigned':'review_required',now]);
+ if(r)await event(tx,o,'issued',null,now,0,r.id);
+ if(!active)await alert(tx,o,'publication',now);
+}
+export async function release(tx,o,state,now,actor=null){
+ requireThat(o.state==='pending','결제 처리 중이거나 이미 종료된 주문입니다.');
+ await tx.query('UPDATE sale_orders SET state=$2 WHERE id=$1',[o.id,state]);
+ await tx.query("UPDATE coupon_claims SET state='released',changed_at=$2 WHERE quote_id=$1",[o.quote_id,now]);
+ await event(tx,o,state,actor,now);
+ return {id:o.id,state};
+}
+export async function expire(tx,now,org=null){
+ const due=await rows(tx,`SELECT * FROM sale_orders WHERE state='pending' AND expires_at<=$1 AND ($2::text IS NULL OR organization_id=$2)
+  ORDER BY id FOR UPDATE SKIP LOCKED`,[now,org]);
+ for(const o of due)await release(tx,o,'expired',now);
+}
+export async function createOrder({tx,actor,b,now}){
+ const org=await buyer(tx,actor);
+ const q=await one(tx,'SELECT * FROM commerce_quotes WHERE id=$1 AND organization_id=$2 AND buyer=$3',[uuid(b.quote),org,actor.id]);
+ requireThat(q.campaign_id&&b.accept===true&&b.amount===q.snapshot.total,'확정 금액과 구매 조건을 확인하세요.',422,'PRICE');
+ const c=await one(tx,'SELECT * FROM campaigns WHERE id=$1 AND organization_id=$2 FOR UPDATE',[q.campaign_id,org]);
+ const prior=await oneRow(tx,'SELECT id,state FROM sale_orders WHERE quote_id=$1',[q.id]);
+ if(prior)return prior;
+ requireThat(await approved(tx,c,now),'승인된 캠페인과 브랜드·매장을 확인하세요.',409,'REVIEW');
+ await expire(tx,now,org);
+ requireThat(!await oneRow(tx,"SELECT 1 FROM sale_orders WHERE campaign_id=$1 AND state NOT IN ('expired','cancelled','refunded')",[c.id]),'기존 주문을 확인하세요.',409,'DUPLICATE');
+ const s=await reprice(tx,q,c,now);
+ await reserve(tx,q);
+ const o=await one(tx,`INSERT INTO sale_orders(number,quote_id,organization_id,buyer,campaign_id,mode,total,state,created_at,expires_at,accepted_at)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,least($10::timestamptz,$11::timestamptz),$9) RETURNING *`,
+  ['ST_'+randomUUID(),q.id,org,actor.id,c.id,tx.gateway.mode,s.total,s.total?'pending':'promotion',now,q.expires_at,c.recruit_end]);
+ await event(tx,o,'created',actor.id,now);
+ if(o.total)await tx.query("INSERT INTO sale_payments(order_id,state) VALUES($1,'created')",[o.id]);
+ else{
+  await tx.query("UPDATE coupon_claims SET state='used',changed_at=$2 WHERE quote_id=$1",[q.id,now]);
+  await event(tx,o,'promotion',actor.id,now);
+  await issue(tx,o,now);
+ }
+ return {id:o.id,state:o.state};
+}
+export async function lockOrder(tx,id,org=null){
+ // All writers acquire campaign first, then order and payment. Never call a gateway while locked.
+ const ref=await one(tx,'SELECT campaign_id FROM sale_orders WHERE id=$1 AND ($2::text IS NULL OR organization_id=$2)',[uuid(id),org]);
+ const c=await one(tx,'SELECT * FROM campaigns WHERE id=$1 FOR UPDATE',[ref.campaign_id]);
+ const o=await one(tx,'SELECT * FROM sale_orders WHERE id=$1 FOR UPDATE',[id]);
+ const p=await oneRow(tx,'SELECT * FROM sale_payments WHERE order_id=$1 FOR UPDATE',[id]);
+ return {o,c,p};
+}
+export async function cancel({tx,actor,m,now}){
+ const org=organization(tx,actor);
+ forbidden(actor.owner);
+ const {o}=await lockOrder(tx,m[1],org);
+ if(o.state==='cancelled')return {state:o.state};
+ return release(tx,o,'cancelled',now,actor.id);
+}
+export async function orders({tx,actor,m,now,query}){
+ const admin=actor.role==='admin';
+ const org=admin?null:organization(tx,actor);
+ forbidden(admin||actor.owner);
+ await expire(tx,now,org);
+ const select=`SELECT o.*,q.snapshot,p.state AS payment,p.receipt,p.approved_at,p.approved_amount,r.state AS entitlement,r.consumed_at,
+   c.state AS campaign_state FROM sale_orders o JOIN commerce_quotes q ON o.quote_id=q.id
+   JOIN campaigns c ON c.id=o.campaign_id LEFT JOIN sale_payments p ON p.order_id=o.id LEFT JOIN sale_rights r ON r.order_id=o.id
+   WHERE ($1::text IS NULL OR o.organization_id=$1)`;
+ if(m[1]){
+  const item=await one(tx,select+' AND o.id=$2',[org,uuid(m[1])]);
+  item.events=await rows(tx,'SELECT kind,amount,created_at FROM sale_events WHERE order_id=$1 ORDER BY id',[item.id]);
+  return item;
+ }
+ return rows(tx,select+' ORDER BY o.created_at DESC',[org]);
+}

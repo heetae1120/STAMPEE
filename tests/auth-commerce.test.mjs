@@ -37,3 +37,19 @@ test('KRW fractions, tax modes, option units, exact coupon, stale or duplicate s
  await r('ops',adminPath+'catalog',{...item,version:1,spec:{...item.spec,basePrice:null}});
  assert.equal((await quote({})).snapshot.total,null);
 });
+import {setup,approve,offer} from './helpers/commerce.mjs';
+test('Immutable order quote, organization boundaries, idempotency, cancel and expiry',async t=>{
+ const ctx=await setup(t),{db,request:r,clock,at}=ctx;
+ const c=await approve(ctx),input=await offer(ctx,c),path=base+'orders';
+ await r('brand',path,{...input,amount:0},422);
+ const [o,b]=await Promise.all([r('brand',path,input),r('brand',path,input)]);
+ assert.equal(o.id,b.id);
+ await r('brand',path,await offer(ctx,c),409);
+ await assert.rejects(db.exec('UPDATE sale_orders SET total=1'),{code:'P0001'});
+ await assert.rejects(db.exec("UPDATE commerce_quotes SET snapshot='{}'"),{code:'P0001'});
+ await r('brand',path+'/'+o.id+'/cancel',{});
+ const next=await r('brand',path,await offer(ctx,c));
+ clock.now=new Date(at(0.5));
+ assert.equal((await r('brand',path+'/'+next.id)).state,'expired');
+ assert.equal(new Set((await r('brand',path)).map(x=>x.number)).size,2);
+});

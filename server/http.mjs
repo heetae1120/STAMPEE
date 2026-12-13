@@ -183,7 +183,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       if(auth&&['/privacy/export','/privacy/requests'].includes(path))await auth.limitPrivacy(db,req);
       const now=clock().toISOString();
       const data=await db.transaction(async tx=>{
-        Object.assign(tx,{requestId,mode,onRollback:rollback});
+        Object.assign(tx,{requestId,mode,onRollback:rollback,gateway:runtime?.gateway});
         const token=site?null:sessionToken(req);
         tx.identify=id=>{subject=id};
         const actor=auth?await auth.actor(tx,req,path,item.auth):token?(await tx.query(`SELECT u.id,u.nickname,r.role,m.organization_id FROM dev_sessions s
