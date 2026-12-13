@@ -1,3 +1,4 @@
+import {syncRefunds} from './refunds.mjs';
 import {AfterCommit} from '../http-results.mjs';
 import {one} from '../records.mjs';
 import {requireThat,uuid} from '../validation.mjs';
@@ -77,9 +78,7 @@ async function finish(db,id,r,now,actor){
 }
 async function checkPaid(db,o,p,r,now){
  if(!p.approved_amount)return o.state!=='processing';
- const ok=matches(o,p,r)&&r.state==='approved'&&r.balance===o.total;
- if(!ok)await db.transaction(tx=>alert(tx,o,'mismatch',now));
- return ok;
+ return syncRefunds(db,o.id,r,now);
 }
 export async function reconcile(db,gateway,id,now,actor=null){
  const {o,p}=await db.transaction(tx=>lockOrder(tx,id));

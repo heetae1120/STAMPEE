@@ -20,6 +20,7 @@ export async function permit(tx,c,next,now,id){
   &&+new Date(c.recruit_start)===Date.parse(campaign.start)&&+new Date(c.recruit_end)===Date.parse(campaign.end)
   &&c.channels.length===input.channels.length&&c.channels.every(k=>input.channels.includes(k))
   &&policies.length===5&&policies.every(x=>x.version)&&product.spec.approved
+  &&!await oneRow(tx,"SELECT 1 FROM sale_refunds WHERE order_id=$1 AND state NOT IN ('succeeded','rejected')",[o.id])
   &&(await entitlement(tx,c.organization_id)).canRunTest
   &&await approved(tx,{...c,state:'approved',version:campaign.version},now);
  if(!valid){await alert(tx,o,'publication',now);return false}

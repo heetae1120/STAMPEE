@@ -1,0 +1,154 @@
+import {one,audit} from '../records.mjs';
+import {AfterCommit} from '../http-results.mjs';
+import {choice,date,integer,requireThat,text,uuid,yes} from '../validation.mjs';
+import {forbidden,oneRow} from '../auth/security.mjs';
+import {rows} from '../compliance/common.mjs';
+import {requirePermission} from '../admin-permissions.mjs';
+import {organization,saveVersion} from './catalog.mjs';
+import {alert,event,lockOrder} from './orders.mjs';
+import {duration} from './pricing.mjs';
+import {entitlement,permittedChannels} from '../compliance/campaigns.mjs';
+
+const stages=['unpaid','before','open','closed','selected','experience','reviews','completed','shortfall','brand','reviewer','system'];
+export function policy(ctx){
+ return saveVersion({...ctx,b:{...ctx.b,code:'DEFAULT'}},'refund',b=>({
+   terms:text(b.terms,'terms',1500),approved:yes(b.approved,'approved'),separate:yes(b.separate,'separate'),
+   rules:Object.fromEntries(stages.map(k=>[k,choice(b.rules?.[k]??'review',k,['review','full','partial','extend','support','deny','stop'])]))
+ }));
+}
+export async function stats(tx,c){
+ const counts=await one(tx,`SELECT count(*)::int AS applicants,count(*) FILTER(WHERE a.status NOT IN ('excluded','cancelled'))::int AS valid,
+ count(*) FILTER(WHERE a.status='selected')::int AS selected,count(*) FILTER(WHERE op.state='completed')::int AS completed,
+ count(*) FILTER(WHERE r.status='approved')::int AS reviews FROM applications a LEFT JOIN operations op ON a.id=op.application_id
+ LEFT JOIN reviews r ON r.application_id=a.id WHERE a.campaign_id=$1`,[c.id]);
+ const ended=!['approved','scheduled','open'].includes(c.state);
+ const stage=c.state==='completed'?'completed':counts.reviews?'reviews':c.state==='experiencing'?'experience':counts.selected?'selected':ended?'closed':c.state==='open'?'open':'before';
+ return {...counts,stage,ended,target:c.quota,shortage:Math.max(0,c.quota-(counts.selected||['selecting','experiencing','reviewing','completed'].includes(c.state)?counts.selected:counts.valid))};
+}
+async function context(tx,c,o,cause){
+ const info=await stats(tx,c);
+ const {snapshot}=await one(tx,'SELECT snapshot FROM commerce_quotes WHERE id=$1',[o.quote_id]);
+ const rules=snapshot.refund?.spec.approved?snapshot.refund.spec.rules:{};
+ const keys=[info.stage,...(info.ended&&info.shortage?['shortfall']:[]),...(cause&&cause!=='other'?[cause]:[])];
+ const ruleset=new Set(keys.map(k=>rules[k]??'review'));
+ return {...info,cause,campaign:c.state,policy:snapshot.refund?.version??null,suggestion:ruleset.size===1?[...ruleset][0]:'review'};
+}
+export const refunds=(tx,id)=>rows(tx,'SELECT * FROM sale_refunds WHERE order_id=$1 ORDER BY created_at,id',[id]);
+export const succeeded=x=>x.state==='succeeded';
+export const openRefund=x=>!succeeded(x)&&x.state!=='rejected';
+export const sum=xs=>xs.reduce((n,x)=>n+x.amount,0);
+export async function requestRefund({tx,actor,b,m,now}){
+ const {o,c,p}=await lockOrder(tx,m[1],organization(tx,actor));
+ forbidden(actor.owner);
+ const entries=await refunds(tx,o.id),key=uuid(b.key);
+ const prior=entries.find(x=>x.request_key===key);
+ if(prior){
+  requireThat(prior.amount===b.amount&&prior.reason===b.reason,'다른 요청에 사용된 번호입니다.');
+  return {id:prior.id,state:prior.state};
+ }
+ requireThat(p?.approved_amount&&['paid','partial'].includes(o.state)&&!entries.some(openRefund),'환불 가능 상태를 확인하세요.');
+ const amount=integer(b.amount,'amount',1,p.approved_amount-sum(entries.filter(succeeded)));
+ const info=await context(tx,c,o,choice(b.cause??'other','cause',['other','brand','reviewer','system','shortfall']));
+ const result=await one(tx,`INSERT INTO sale_refunds(order_id,request_key,requested_by,amount,reason,created_at,state,context)
+  VALUES($1,$2,$3,$4,$5,$6,'requested',$7) RETURNING id,state`,[o.id,key,actor.id,amount,text(b.reason,'reason',300),now,JSON.stringify(info)]);
+ await event(tx,o,'requested',actor.id,now,amount,result.id);
+ return result;
+}
+export async function decide({tx,actor,m,b,now}){
+ const {o,p,c}=await lockOrder(tx,m[1]);
+ const list=await refunds(tx,o.id),f=list.find(x=>x.id===uuid(m[2]));
+ forbidden(f&&f.requested_by!==actor.id);
+ const action=choice(b.action,'action',['review','reject','approve']);
+ if(action==='approve')requirePermission(actor,'refund.execute');
+ if(!['requested','reviewing'].includes(f.state))return {state:f.state};
+ const note=text(b.reason,'reason',300);
+ if(action!=='approve'){
+  const state=action==='reject'?'rejected':'reviewing';
+  await tx.query('UPDATE sale_refunds SET state=$2,decision=$3,operator_id=$4 WHERE id=$1',[f.id,state,note,actor.id]);
+  await event(tx,o,state,actor.id,now,f.amount,f.id);
+  return {state};
+ }
+ const {snapshot}=await one(tx,'SELECT snapshot FROM commerce_quotes WHERE id=$1',[o.quote_id]);
+ if(snapshot.refund?.spec.separate)forbidden(f.state==='reviewing'&&f.operator_id!==actor.id);
+ requireThat(b.protect===true&&b.amount===f.amount&&b.campaign===c.state&&f.amount<=p.approved_amount-sum(list.filter(succeeded)),
+  '최신 캠페인, 금액과 기존 참여자 보호를 확인하세요.');
+ const gateway=tx.gateway;
+ forbidden(o.mode===gateway?.mode);
+ await tx.query("UPDATE sale_refunds SET state='processing',decision=$2,operator_id=$3,started_at=$4 WHERE id=$1",[f.id,note,actor.id,now]);
+ await event(tx,o,'refunding',actor.id,now,f.amount,f.id);
+ return new AfterCommit(async db=>{
+  let r;
+  try{r=await gateway.cancelPayment(o,p,f,now)}catch{}
+  const verified=await syncRefunds(db,o.id,r,now);
+  return {verified,state:verified?'succeeded':'unknown'};
+ });
+}
+// Compare all previous cancellation references, not just the latest difference.
+export async function syncRefunds(db,id,r,now){
+ return db.transaction(async tx=>{
+  const {o,p,c}=await lockOrder(tx,id);
+  const entries=await refunds(tx,id),past=entries.filter(succeeded),f=entries.find(x=>['processing','unknown'].includes(x.state));
+  const all=r?.cancellations??[],fresh=all.filter(x=>!past.some(y=>y.transaction_ref===x.ref&&y.amount===x.amount));
+  const total=sum(past)+(f?.amount??0);
+  const valid=r&&r.number===o.number&&r.key===p.payment_key&&r.total===p.approved_amount&&r.balance===o.total-total
+    &&r.state===(total===o.total?'cancelled':total?'partial':'approved')&&all.length===past.length+Number(!!f)
+    &&new Set(all.map(x=>x.ref)).size===all.length&&fresh.length===Number(!!f);
+  const x=fresh[0];
+  if(!valid||f&&(!x.ref||typeof x.ref!=='string'||x.amount!==f.amount||!(Date.parse(x.at)>=+new Date(f.started_at)-60000&&Date.parse(x.at)<=Date.parse(now)+60000))){
+   if(f)await tx.query("UPDATE sale_refunds SET state='unknown' WHERE id=$1",[f.id]);
+   await alert(tx,o,f?'refund':'mismatch',now);
+   return false;
+  }
+  await tx.query("UPDATE sale_alerts SET resolved_at=$2 WHERE order_id=$1 AND kind IN ('refund','mismatch')",[id,now]);
+  if(!f)return true;
+  const full=total===o.total;
+  await tx.query("UPDATE sale_refunds SET state='succeeded',completed_at=$2,transaction_ref=$3 WHERE id=$1",[f.id,x.at,x.ref]);
+  await tx.query('UPDATE sale_payments SET state=$2 WHERE order_id=$1',[id,full?'cancelled':'partial']);
+  await tx.query('UPDATE sale_orders SET state=$2 WHERE id=$1',[id,full?'refunded':'partial']);
+  const used=!!(await oneRow(tx,'SELECT consumed_at FROM sale_rights WHERE order_id=$1',[id]))?.consumed_at;
+  if(full){
+   await tx.query("UPDATE coupon_claims SET state='refunded',changed_at=$2 WHERE quote_id=$1",[o.quote_id,now]);
+   await tx.query('UPDATE sale_rights SET state=$2 WHERE order_id=$1',[id,used?'review_required':'revoked']);
+   if(!used&&c.state==='scheduled'){
+    await tx.query("UPDATE campaigns SET state='cancelled',version=version+1 WHERE id=$1",[c.id]);
+    await audit(tx,f.operator_id,c.id,'campaign.state',c.id,'모집 전 전액 취소',{from:c.state,to:'cancelled'});
+   }
+  }
+  if(used||!['scheduled','approved'].includes(c.state))await alert(tx,o,'participants',now);
+  await event(tx,o,'refunded',f.operator_id,x.at,f.amount,f.id);
+  return true;
+ });
+}
+export async function response({tx,actor,m,b,now}){
+ const {o,c}=await lockOrder(tx,m[1]);
+ const info=await stats(tx,c);
+ const action=choice(b.action,'action',['extend','reopen','coordinate','refund','followup','stop']);
+ const note=text(b.reason,'reason',300);
+ requireThat(b.version===c.version&&info.shortage>0&&b.protect===true,'미달 인원, 기존 참여자 보호 및 최신 일정을 확인하세요.');
+ if(['extend','reopen'].includes(action)){
+  const end=date(b.end,'end');
+  const q=await one(tx,'SELECT snapshot FROM commerce_quotes WHERE id=$1',[o.quote_id]);
+  requireThat(c.state===(action==='extend'?'open':'closed')&&Date.parse(end)>Math.max(Date.parse(now),+new Date(c.recruit_end))&&Date.parse(end)<+new Date(c.announce_at)
+   &&duration({...c,recruit_end:end})<=q.snapshot.input.days&&!info.selected&&(await entitlement(tx,c.organization_id)).canRunTest&&await permittedChannels(tx,c.channels)
+   &&await oneRow(tx,"SELECT 1 FROM sale_rights WHERE order_id=$1 AND state='consumed'",[o.id]),'구매 기간과 발표 일정을 확인하세요.');
+  await tx.query("UPDATE campaigns SET recruit_end=$2,state='open',version=version+1 WHERE id=$1",[c.id,end]);
+ }
+ if(action==='stop'){
+  requireThat(c.state==='open','모집 중에만 중단할 수 있습니다.');
+  await tx.query("UPDATE campaigns SET state='closed',version=version+1 WHERE id=$1",[c.id]);
+ }
+ await audit(tx,actor.id,c.id,'commerce.shortfall',o.id,note,{action,info});
+ await event(tx,o,'shortfall_'+action,actor.id,now,0,tx.requestId);
+ return {action};
+}
+export async function evidence({tx,actor,m,b,now}){
+ const admin=actor.role==='admin';
+ const {o,p}=await lockOrder(tx,m[1],admin?null:organization(tx,actor));
+ forbidden(!!p?.approved_amount&&(admin||actor.owner));
+ const state=admin?choice(b.state,'state',['reviewing','advised']):'requested';
+ if(admin)await one(tx,'UPDATE sale_evidence SET state=$2 WHERE order_id=$1 RETURNING state',[o.id,state]);
+ else await tx.query(`INSERT INTO sale_evidence SELECT $1,$2,$3,version,'requested' FROM verification_cases
+ WHERE organization_id=$4 ON CONFLICT DO NOTHING`,[o.id,now,actor.id,o.organization_id]);
+ await event(tx,o,'evidence_'+state,actor.id,now);
+ return {state};
+}

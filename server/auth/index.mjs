@@ -108,7 +108,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     if(s.role==='business'){
       if(!s.owner&&path==='/business/settings'&&req.method!=='GET')forbidden(false);
       if(s.verification!=='verified'){
-        const allowed=/^\/(privacy(?:\/(requests|export))?|evidence\/[^/]+\/(ticket|download)|business\/(commerce\/(catalog|quote)|entitlement|verification(?:\/.*)?))$/.test(path)||/^\/(me|meta|services\/[^/]+|business\/(directory\/(brands|venues)(\/[^/]+)?|settings|inquiries|notifications|campaigns(\/[^/]+)?))$/.test(path);
+        const allowed=(req.method==='GET'&&/^\/business\/commerce\/orders(\/[^/]+)?$/.test(path))||/^\/business\/commerce\/orders\/[^/]+\/(refunds|recover|cancel)$/.test(path)||/^\/(privacy(?:\/(requests|export))?|evidence\/[^/]+\/(ticket|download)|business\/(commerce\/(catalog|quote)|entitlement|verification(?:\/.*)?))$/.test(path)||/^\/(me|meta|services\/[^/]+|business\/(directory\/(brands|venues)(\/[^/]+)?|settings|inquiries|notifications|campaigns(\/[^/]+)?))$/.test(path);
         if(required)requireThat(allowed,'사업자 인증 후 이용할 수 있어요.',403,'VERIFICATION_PENDING');
       }
     }

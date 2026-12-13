@@ -5,6 +5,18 @@ import { choice, date, invalid, requireThat, text } from './validation.mjs';
 // Each source turns live records into actionable work. `permission` is what a person needs both to see the
 // item and to triage it; the actual decision still happens in the owning screen and its own API.
 export const inboxSources = [
+  {kind:'pg_alert',permission:'finance.reconcile',label:'결제 및 대사 확인',sql:`
+    SELECT order_id::text||'_'||kind AS target,'거래 확인' AS title,kind AS detail,created_at AS since,
+      '/admin/orders?id='||order_id AS link FROM sale_alerts WHERE resolved_at IS NULL`},
+  {kind:'sale_refund',permission:'refund.review',label:'환불 요청',sql:`
+    SELECT id::text AS target,'환불 검토' AS title,state AS detail,created_at AS since,
+      '/admin/orders?id='||order_id AS link FROM sale_refunds WHERE state NOT IN ('succeeded','rejected')`},
+  {kind:'shortfall',permission:'refund.review',label:'모집 미달',sql:`
+    SELECT o.id::text AS target,c.title,'미달 검토' AS detail,c.recruit_end AS since,
+      '/admin/orders?id='||o.id AS link FROM sale_orders o JOIN campaigns c ON c.id=o.campaign_id
+      WHERE c.state IN ('closed','selecting') AND o.state IN ('paid','partial','promotion')
+      AND c.quota>(SELECT count(*) FROM applications a WHERE a.campaign_id=c.id AND
+        CASE WHEN c.state='closed' THEN a.status NOT IN ('cancelled','excluded') ELSE a.status='selected' END)`},
   {kind:'verification',permission:'verification.review',label:'사업자 인증',sql:`
     SELECT organization_id AS target,'사업자 인증 검수' AS title, state||' · '||revision||'차' AS detail,
       submitted_at AS since,'/admin/verification?id='||organization_id AS link,version AS record_version

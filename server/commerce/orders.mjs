@@ -1,3 +1,5 @@
+import {stats,refunds} from './refunds.mjs';
+import {resolvePeriod} from '../analytics/period.mjs';
 import {randomUUID} from 'node:crypto';
 import {one,audit,notify} from '../records.mjs';
 import {uuid,requireThat} from '../validation.mjs';
@@ -105,13 +107,25 @@ export async function orders({tx,actor,m,now,query}){
  forbidden(admin||actor.owner);
  await expire(tx,now,org);
  const select=`SELECT o.*,q.snapshot,p.state AS payment,p.receipt,p.approved_at,p.approved_amount,r.state AS entitlement,r.consumed_at,
-   c.state AS campaign_state FROM sale_orders o JOIN commerce_quotes q ON o.quote_id=q.id
+   c.state AS campaign_state,c.version AS campaign_version,
+   coalesce((SELECT sum(amount)::int FROM sale_refunds f WHERE f.order_id=o.id AND state='succeeded'),0) AS refunded,
+   coalesce((SELECT sum(amount)::int FROM sale_refunds f WHERE f.order_id=o.id AND state NOT IN ('succeeded','rejected')),0) AS reserved,
+   (SELECT state FROM sale_refunds f WHERE f.order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) AS refund,
+   (SELECT state FROM sale_evidence WHERE order_id=o.id) AS evidence FROM sale_orders o JOIN commerce_quotes q ON o.quote_id=q.id
    JOIN campaigns c ON c.id=o.campaign_id LEFT JOIN sale_payments p ON p.order_id=o.id LEFT JOIN sale_rights r ON r.order_id=o.id
    WHERE ($1::text IS NULL OR o.organization_id=$1)`;
  if(m[1]){
   const item=await one(tx,select+' AND o.id=$2',[org,uuid(m[1])]);
   item.events=await rows(tx,'SELECT kind,amount,created_at FROM sale_events WHERE order_id=$1 ORDER BY id',[item.id]);
+  item.refunds=(await refunds(tx,item.id)).map(({id,state,amount,reason,decision,context,created_at,completed_at})=>({id,state,amount,reason,decision,context,created_at,completed_at}));
+  item.progress=await stats(tx,await one(tx,'SELECT * FROM campaigns WHERE id=$1',[item.campaign_id]));
+  if(admin)item.alerts=await rows(tx,'SELECT kind,created_at FROM sale_alerts WHERE order_id=$1 AND resolved_at IS NULL',[item.id]);
   return item;
  }
- return rows(tx,select+' ORDER BY o.created_at DESC',[org]);
+ const period=resolvePeriod(query,now,'all');
+ return rows(tx,`SELECT * FROM (${select}) ord WHERE ($2::timestamptz IS NULL OR created_at>=$2) AND created_at<$3
+  AND ($4::text IS NULL OR snapshot->'campaign'->>'title' ILIKE '%'||$4||'%')
+  AND ($5::text IS NULL OR snapshot->'product'->>'code'=$5)
+  AND ($6::text IS NULL OR payment=$6 OR state=$6)
+  AND ($7::text IS NULL OR refund=$7) ORDER BY created_at DESC`,[org,period.start,period.end,...['campaign','product','payment','refund'].map(k=>query.get(k)||null)]);
 }

@@ -17,3 +17,5 @@
 10-B-3 완료. 실제 DB 승인 경쟁에서 회원 FK 교착을 재현해 키 보존 잠금으로 수정했다. 승인·웹훅·DB 실패 후 복구 포함 5 PASS.
 
 10-B-4 완료. 0784e7d 다음으로 캠페인 공개·신청, worker, 구매 내역 및 시험 결제창을 연결했다. auth·compliance·commerce 17 PASS, typecheck PASS. 다음은 취소와 환불.
+
+10-C-1 완료. dc8d202 이후 017, refunds·주문·업무함·worker. 동시 환불·전액 및 부분·PG 취소 후 저장 실패 복구 포함 8 PASS. 다음은 실적 대사.
