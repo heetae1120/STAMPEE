@@ -35,12 +35,7 @@ export async function start(t, { base = Date.now(), database } = {}) {
     return result.data;
   }
   const login = async map => { for (const [who, id] of Object.entries(map)) await request(who, '/dev/session', { id }); };
-  const draft = (over = {}) => ({ organization_id: 'active-shop', title: 'Phase 07 분석 테스트', kind: 'visit', brand: '가상 브랜드', venue: '가상 매장', region: '서울',
-    category: 'cafe', quota: 2, channels: ['blog', 'instagram'], sticker_id: 'st-cup', stamps: 3, image: '', gallery: [], offer: '테스트 메뉴', benefit: '테스트 체험',
-    eligibility: [], conditions: [], mission: ['체험 과정 설명'], keywords: [], notices: [], recruit_start: at(1), recruit_end: at(6),
-    announce_at: at(7), experience_start: at(8), experience_end: at(14), review_due: at(48),
-    visit: { address: '가상 주소', latitude: 37.51, longitude: 127.03, naverUrl: '', hours: '11:00~18:00', reservation: true, companions: 1,
-      excludedDays: [], menu: '테스트 메뉴', extraCost: '없음' }, ...over });
+  const draft = draftFor(at);
   return { db, raw, request, login, at, clock, errors, draft, origin };
 }
 
@@ -81,4 +76,14 @@ export async function standardCampaign(ctx, over = {}, shift = 0) {
   clock.now = new Date(at(31));
   await request('ops', '/admin/reviews/' + review.id + '/decision', { decision: 'approved', revision: 2, experienced: true, mission: true, disclosed: true });
   return { campaign: c, applications: a, review };
+}
+
+export function draftFor(at) {
+  const draft = (over = {}) => ({ organization_id: 'active-shop', title: 'Phase 07 분석 테스트', kind: 'visit', brand: '가상 브랜드', venue: '가상 매장', region: '서울',
+    category: 'cafe', quota: 2, channels: ['blog', 'instagram'], sticker_id: 'st-cup', stamps: 3, image: '', gallery: [], offer: '테스트 메뉴', benefit: '테스트 체험',
+    eligibility: [], conditions: [], mission: ['체험 과정 설명'], keywords: [], notices: [], recruit_start: at(1), recruit_end: at(6),
+    announce_at: at(7), experience_start: at(8), experience_end: at(14), review_due: at(48),
+    visit: { address: '가상 주소', latitude: 37.51, longitude: 127.03, naverUrl: '', hours: '11:00~18:00', reservation: true, companions: 1,
+      excludedDays: [], menu: '테스트 메뉴', extraCost: '없음' }, ...over });
+  return draft;
 }
