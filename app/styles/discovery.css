@@ -1,3 +1,5 @@
+/* Keep related links out of the first viewport until the lazy route resolves. */
+#main > .page-loader:has(+ aside.discovery) { min-height:100vh; }
 .hero ~ section.section { content-visibility:auto; contain-intrinsic-block-size:auto 600px; }
 .policy-public .ui-rows li > a, .policy-public > a, .ui-panel-head > a, .rv-shop-head > a, .ui-rows .ui-row-main > a, .biz-environment > a, .biz-top > a {
  display:inline-flex; align-items:center; min-width:40px; min-height:40px; overflow-wrap:anywhere;

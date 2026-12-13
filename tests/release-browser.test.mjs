@@ -47,6 +47,8 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
  const tree=await cdp('Accessibility.getFullAXTree');
  assert(tree.nodes.some(n=>n.role.value==='heading'&&n.name?.value));
  assert.equal(perf.third,0);
+ assert(!perf.shifts.some(([,value,sources])=>value>0.1&&sources.includes('ASIDE.wrap discovery')),
+   'Discovery links moved through the first viewport during loading');
  const pages=async()=>+(await db.query("SELECT count(*) FROM measurement_events WHERE name='page_view'")).rows[0].count;
  assert.equal(await pages(),0);
  await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
@@ -98,5 +100,9 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
    }
  }
  console.log('QA',JSON.stringify({screens:metrics.length,widths,overflows,metrics}));
- assert.deepEqual(overflows,[]);assert.equal(metrics.reduce((n,v)=>n+v.alt,0),0);assert.deepEqual(exceptions,[]);
+ assert.deepEqual(overflows,[]);
+ assert.equal(metrics.reduce((n,v)=>n+v.alt,0),0);
+ assert.equal(metrics.reduce((n,v)=>n+v.controls,0),0);
+ assert.deepEqual(metrics.flatMap(v=>v.small),[]);
+ assert.deepEqual(exceptions,[]);
 });

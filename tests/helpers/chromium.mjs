@@ -29,7 +29,8 @@ export async function chromium(t,prepare,existing){
  let browser, socket;
  t.after(async()=>{
    socket?.close();
-   if(browser?.exitCode===null){
+   // A signalled Chromium process has a null exitCode but already emitted exit.
+   if(browser?.pid&&browser.exitCode===null&&browser.signalCode===null){
      const stopped=once(browser,'exit');browser.kill();await stopped;
    }
    if(server?.listening)await new Promise(resolve=>server.close(resolve));
