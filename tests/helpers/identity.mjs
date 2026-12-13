@@ -27,17 +27,21 @@ export async function inbox(address,template){
   return {link:mail.link,token:mail.link.split('=')[1]};
 }
 export async function lab(t,mock){
+  // node:test after hooks run in registration order. Drain HTTP queries
+  // before closing the pool and taking DROP SCHEMA locks.
+  let server;
+  t.after(()=>server?.listening?new Promise(resolve=>server.close(()=>resolve())):undefined);
   const db=await isolated(t),runtime=config();
   const base=Date.now();
   const at=h=>new Date(base+h*3600000).toISOString(),clock={now:new Date(base)};
   const errors=[];
   runtime.gateway=paymentGateway(db,{...runtime,selected:{...runtime.selected,PAYMENT:'mock'}},{PAYMENT_MODE:'MOCK',PAYMENT_ENABLED:'true'});
   runtime.auth={};
-  const server=createAppServer(db,{mode:'test',runtime,clock:()=>clock.now,reportError:e=>errors.push(e.code??e.name)});
+  server=createAppServer(db,{mode:'test',runtime,clock:()=>clock.now,reportError:e=>errors.push(e.code??e.name)});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin=runtime.origin='http://127.0.0.1:'+server.address().port;
   Object.assign(runtime.auth,await authentication(db,runtime,{mock}));
-  t.after(()=>{server.close();assert.deepEqual(errors,[])});
+  t.after(()=>assert.deepEqual(errors,[]));
   const cookies={};
   const raw=async(who,path,body,headers={},method=body===undefined?'GET':'POST')=>{
     const jar=cookies[who]??={};

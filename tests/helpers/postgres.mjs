@@ -8,9 +8,13 @@ export async function isolated(t,options){
   const schema='qa_'+randomUUID().replaceAll('-','');
   const admin=postgres(c);
   await admin.exec('CREATE SCHEMA '+schema);
-  t.after(async()=>{try{await admin.exec('DROP SCHEMA '+schema+' CASCADE')}finally{await admin.close()}});
   const db=postgres(c,schema);
-  t.after(()=>db.close());
+  t.after(async()=>{
+    try{
+      await db.close();
+      await admin.exec('DROP SCHEMA '+schema+' CASCADE');
+    }finally{await admin.close()}
+  });
   await migrate(db,options);
   return db;
 }
