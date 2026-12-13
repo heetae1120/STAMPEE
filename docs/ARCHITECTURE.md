@@ -1,5 +1,7 @@
 # 운영 아키텍처
 
+운영 서버의 공개 HTML, 선택 분석과 관리 콘솔을 포함한 실행 경로는 [Phase 11 인벤토리](PHASE_11_INVENTORY.md)와 [구현 보고서](PHASE_11_A_REPORT.md)에서 확인한다.
+
 ## Phase 10 판매 경로
 
 회원 HTTP 계층에 [판매 모듈](COMMERCE_ARCHITECTURE.md)을 연결했다. 가격과 조직·승인 범위는 서버에서 확정한다. 결제 및 환불 요청의 의도와 결과는 PG 호출 전후 별도 트랜잭션이다. worker는 만료, 예약 시작, 알림 재처리와 결과 재조회를 담당한다. Phase 07 기간 계산을 실적에 재사용한다. 실제 PG는 [활성화 승인표](COMMERCIAL_ACTIVATION_CHECKLIST.md)가 필요하다.

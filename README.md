@@ -2,11 +2,13 @@
 
 ## 현재 개발 단계
 
-**Phase 10-C까지 구현했다.** `feature/phase-10-commerce-payment`에는 Phase 09-A부터의 서버, 화면, 이관 및 시험 코드가 들어 있다. GitHub Pages의 공개 데모는 별도 정적 사이트다. 이 브랜치를 받아 회원 환경을 직접 실행해야 시험 주문과 정산을 확인할 수 있다.
+**Phase 11-A 구현 및 11-B 로컬 검수 진행 결과** · 최신 작업 브랜치는 `feature/phase-11-commercial-readiness`다. [통합 보고서](docs/PHASE_11_REPORT.md)에서 승인 범위와 미해결 문제를 확인할 수 있다. 기존 공개 Pages 데모와 회원 서버는 분리돼 있다.
 
-[통합 검수와 브랜치 이력](docs/PHASE_08_5_REPORT.md) · [Phase 10 결과](docs/PHASE_10_REPORT.md) · [시험 결제 구조](docs/COMMERCE_ARCHITECTURE.md) · [출시 전 승인표](docs/COMMERCIAL_ACTIVATION_CHECKLIST.md)
-
-최신 통합 검수에서 93건이 통과했다. Phase 11 진입 판정은 **CONDITIONAL_READY**다. 실제 출시는 보류 중이다. 별도 Docker 워커 점검에서는 Chromium의 namespace 생성이 차단됐다. 호스트에서 실행한 PDF 회귀는 통과했다.
+- PostgreSQL, 회원과 관리자 MFA, 사업자 검수, 캠페인, 리뷰와 보상, 가격·쿠폰·주문·구매 권리와 Mock 승인·환불·대사를 유지했다. [Phase 10 검수](docs/PHASE_10_REPORT.md) · [통합 이력](docs/PHASE_08_5_REPORT.md)
+- 공개 HTML, 지역·카테고리·가이드와 FAQ, 사이트맵, 예약 게시와 공유 카드, 선택 분석·UTM 및 관리자 전환 통계를 추가했다. 인증 실습의 `/admin/content`, `/admin/marketing`, `/admin/operations`에서 권한에 따라 확인한다. [검색 및 측정](docs/PHASE_11_A_REPORT.md)
+- **운영 결제는 코드로 차단한다.** 운영 인증과 공개 가입, 외부 분석·광고, 검색 등록과 실제 발송은 열지 않았다. GA4·GTM·Meta Pixel·CAPI는 로컬 데이터 형식과 대역 검증까지 지원한다. 외부 키를 Git에 넣지 않는다.
+- [등록 순서와 서비스별 안내](docs/FINAL_SERVICE_SETUP_GUIDE.md)에서 도메인, 웹·워커, 관리형 DB·인증·비공개 저장소, 이메일과 계약 PG를 준비한다. [환경 변수](docs/ENVIRONMENT_VARIABLES.md)와 [연동 상태](docs/INTEGRATION_STATUS.md)를 함께 확인한다.
+- **상용 출시 보류**. 컨테이너의 비특권 PDF 생성과 토스 최신 명세·계약 상점 검증이 남았다. 가격·세금·환불·약관·보상 공급과 소멸 등 [사업 결정](docs/BUSINESS_DECISIONS.md), 도메인과 운영 복원, 실기기, [베타](docs/BETA_OPERATION_PLAN.md)와 [출시 승인표](docs/COMMERCIAL_ACTIVATION_CHECKLIST.md)를 검토한다. 베타, 결제 활성화와 배포는 각각 별도 승인 대상이다.
 
 ### 회원과 결제 기능 실행
 
@@ -36,9 +38,10 @@ npm run build:phase02
 npm run check:public
 npm run test:infra
 npm run test:auth
+npm run test:release-readiness
 ```
 
-일반 PostgreSQL 테스트는 회원 DB와 다른 55432 포트의 전용 DB가 필요하다. [로컬 DB 준비](docs/POSTGRESQL_MIGRATION_GUIDE.md) 후 해당 셸에서 `npm run test:pg`, `npm run test:hosted`, `npm run worker -- --once`, `npm run backup:drill`을 실행한다. [나머지 전체 회귀 명령과 결과](docs/PHASE_08_5_REPORT.md#재현과-결과)를 참조한다. `npm run build`는 추적된 공개 데모 파일을 바꾸므로 검증할 때는 임시 복사본을 사용한다.
+일반 PostgreSQL 테스트는 회원 DB와 다른 55432 포트의 전용 DB가 필요하다. [로컬 DB 준비](docs/POSTGRESQL_MIGRATION_GUIDE.md) 후 해당 셸에서 `npm run test:pg`, `npm run test:hosted`, `npm run worker -- --once`, `npm run backup:drill`을 실행한다. [전체 회귀 명령과 결과](docs/FINAL_E2E_REPORT.md) 및 [항목별 증빙](docs/PHASE_11_EVIDENCE.md)을 참조한다. 종합 검사는 로컬 Docker의 회원 DB에 별도 임시 복원 DB를 만든다. 일반 DB 설정과 회원 실습은 다른 셸에서 진행한다. `npm run build`는 추적된 공개 데모 파일을 바꾸므로 검증할 때는 임시 복사본을 사용한다.
 
 ### 운영 준비 상태
 

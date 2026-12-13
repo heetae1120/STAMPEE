@@ -1,5 +1,9 @@
 # 개발 로드맵 및 검증 계획
 
+## Phase 11-A와 11-B
+
+[검색·콘텐츠와 전환](PHASE_11_A_REPORT.md) 구현, [로컬 통합 검증](PHASE_11_B_REPORT.md) 및 [결함 재검사](PHASE_11_BUG_REGISTER.md)를 수행했다. 019~021 이관을 추가했고 운영 결제는 차단 중이다. 현재 준비도는 [Phase 11 보고서](PHASE_11_REPORT.md)를 따른다. 11-C 계약과 제한 베타, 11-D 출시에는 각각 별도 사용자 승인이 필요하다.
+
 ## Phase 10 재검증 기준
 
 | 범위 | 현재 근거 | 남은 확인 |
@@ -10,7 +14,7 @@
 | [09-C 사업자·개인정보](PHASE_09_C_REPORT.md) | 합성 증빙 수동 승인, 열람 범위와 동의·보존 제어 | 실사업자 확인·비공개 저장소·법률 검토 |
 | [10-A·B·C 판매](PHASE_10_REPORT.md) | 버전 견적, Mock 승인과 공개, 환불 및 정산 대사 | 상품·세무 정책, PG 계약, 시험 승인·취소·웹훅·정산 원본 대조 |
 
-내부 검증을 마친 뒤 Phase 11 진행은 별도 지시를 기다린다. 운영 전에는 [상용 승인표](COMMERCIAL_ACTIVATION_CHECKLIST.md)와 [등록 현황](INTEGRATION_STATUS.md)을 함께 확인한다. 이번 검수에서 main 병합이나 서비스 배포를 수행하지 않는다.
+운영 전에는 [상용 승인표](COMMERCIAL_ACTIVATION_CHECKLIST.md)와 [등록 현황](INTEGRATION_STATUS.md)을 함께 확인한다. 이번 검수에서 main 병합이나 서비스 배포를 수행하지 않는다.
 
 ## 최초 상용 전환 계획과 단계별 기준
 
