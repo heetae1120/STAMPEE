@@ -1,5 +1,5 @@
 import {state,consent,receive} from './measurement.mjs';
-import {searchable,inventory,canIndex,robots,sitemap,presentation,renderPublic} from './search.mjs';
+import {publicReader,searchable,inventory,canIndex,robots,sitemap,presentation,renderPublic} from './search.mjs';
 import {webhook} from './commerce/payments.mjs';
 import {commerceRoutes} from './commerce/routes.mjs';
 import {complianceRoutes} from './compliance/routes.mjs';
@@ -117,6 +117,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
   const hosted=runtime?.hosted && runtime.mode===mode && db.native && ['staging','production'].includes(mode);
   const auth=runtime?.auth;
   const site=hosted||!!auth;
+  const readPublic=publicReader(()=>db.transaction(tx=>inventory(tx,clock().toISOString())));
   const protect=site && perimeter(runtime);
   if(!hosted && (['production','staging'].includes(process.env.APP_ENV)||!['development','test'].includes(mode)||process.env.NODE_ENV==='production'||process.env.STAMPY_ENV==='production'))throw new Error('Phase 02 server is restricted to development/test.');
   const server=createServer(async(req,res)=>{
@@ -150,14 +151,14 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           const isPublic=site&&searchable(pagePath);
           if(site&&['/robots.txt','/sitemap.xml'].includes(relative)){
             const xml=relative==='/sitemap.xml',enabled=canIndex(runtime);
-            const body=xml?sitemap(enabled?await db.transaction(tx=>inventory(tx,clock().toISOString())):[],origin,enabled):robots(origin,enabled);
+            const body=xml?sitemap(enabled?await readPublic():[],origin,enabled):robots(origin,enabled);
             res.writeHead(200,{'content-type':(xml?'application/xml':'text/plain')+'; charset=utf-8','cache-control':'no-store'});
             return res.end(body);
           }
           if((isPublic||shellPaths.test(relative))&&!(site&&/^\/(styleguide|campaign-ops)\/?$/.test(relative))){
             let html=(await readFile(resolve(root,site?'dist/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
             if(isPublic){
-              const page=(await db.transaction(tx=>inventory(tx,clock().toISOString()))).get(pagePath);
+              const page=(await readPublic()).get(pagePath);
               requireThat(page,'페이지를 찾을 수 없어요.',404,'NOT_FOUND');
               const p=presentation(page,origin,canIndex(runtime)&&!url.search&&pagePath===url.pathname);
               res.setHeader('X-Robots-Tag',p.robots);

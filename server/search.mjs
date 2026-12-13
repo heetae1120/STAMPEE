@@ -27,6 +27,12 @@ export function sitemap(pages,origin,on){
  const urls=on?[...pages.values()].filter(p=>p.index&&p.path===p.canonical).map(p=>'<url><loc>'+escape(origin+p.path)+'</loc>'+(p.modified?'<lastmod>'+p.modified+'</lastmod>':'')+'</url>'):[];
  return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.join('')+'</urlset>';
 }
+// Collapse a burst of anonymous page renders into one database transaction.
+// Per server instance, public data only. Never cache past completion or error.
+export function publicReader(load){
+ let pending;
+ return ()=>pending??=Promise.resolve().then(load).finally(()=>{pending=undefined});
+}
 export async function inventory(tx,now){
  const pages=new Map();
  function add(path,title,description,over={}){
