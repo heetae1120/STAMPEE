@@ -1,5 +1,9 @@
 # 연결 체크리스트
 
+## Phase 10 판정
+
+결제 Mock은 실제 로컬 PostgreSQL과 Chromium으로 검증했다. Toss 결제창과 서버 어댑터는 IMPLEMENTED, 외부 PG 왕복은 UNVERIFIED, 운영은 BLOCKED다. 정산은 시험 JSON 누계 대조만 지원한다. `npm run diagnose`와 관리자 매출·정산 화면은 키 값 없이 상태를 표시한다.
+
 ## Phase 09-C 판정
 
 조직 소유자 신청·최근 MFA 검수, 비공개 로컬 증빙, 권리 제한과 개인정보 요청·정책 처리는 LOCAL_VERIFIED다. 국세청과 Supabase Storage 어댑터는 코드만 구현했고 실제 연결은 꺼져 있다. 국세청은 대체 전송 함수로 계약 흐름만 확인했다. [공급자](BUSINESS_VERIFICATION_PROVIDER.md)와 [최종 보고](PHASE_09_C_REPORT.md)를 참조한다.
@@ -14,7 +18,7 @@
 | 관리자 MFA | 관리자 필수 | TOTP LOCAL_VERIFIED | 서버 암호화 키 | /admin-login | 복구 훈련·보안 검토 필요 |
 | [Storage](https://supabase.com/) | 증빙 전 필수, 09-C | 로컬 파일 LOCAL_VERIFIED | API 서버 키·버킷 정책 | 없음 | RLS·만료 검증 후 용량 비용 검토 |
 | [카카오](https://developers.kakao.com/)·[네이버](https://developers.naver.com/) | 선택, 09-B | 각 서버 어댑터 MOCK_VERIFIED, 실앱 미설정 | 앱별 ID·secret | /api/v1/auth/callback/kakao 또는 /naver 접미 경로 | 최소 동의·심사 확인, 정책별 비용 재확인 |
-| [토스](https://developers.tosspayments.com/) | 유료 모집 전 PG 필수, 10-B | 7개 메서드 MOCK_VERIFIED | 상점 API 키 쌍 | /checkout/success, /checkout/fail 및 /api/v1/payments/webhook | 주문·대사·가맹 심사·수수료 승인 |
+| [토스](https://developers.tosspayments.com/) | 유료 모집 전 PG 필수, 10-B | Mock 검증, TEST 어댑터 구현, 외부 미검증 | 상점 API 키 쌍 | /checkout/success, /checkout/fail 및 /api/v1/payments/webhook | 주문·대사·가맹 심사·수수료 승인 |
 | [Resend](https://resend.com/) | 이메일 사용 시, 09-B | 발송 코드 IMPLEMENTED, 로컬 수신함 LOCAL_VERIFIED | API Keys, EMAIL_FROM | 현재 없음 | DNS·중복 검증과 발송량 승인 |
 | [Maps](https://www.ncloud.com/) | 선택, 도메인 확정 후 | SDK 실패 MOCK_VERIFIED, 목록 LOCAL_VERIFIED | Maps 앱 Web Key ID | origin 허용 목록 | 도메인·호출 예산 승인 |
 | [Sentry](https://sentry.io/) | 선택, 11-B 전 | 로컬 로그, 외부 NOT_CONFIGURED | 프로젝트 DSN | 없음 | 보호 설정·이벤트량 승인 |

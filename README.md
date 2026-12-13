@@ -1,10 +1,18 @@
 # STAMPY 스탬피
 
+## Phase 10 모집 상품과 시험 결제
+
+[최종 보고](docs/PHASE_10_REPORT.md) · [로컬 실습](docs/COMMERCE_ARCHITECTURE.md) · [결제 등록](docs/TOSS_PAYMENTS_SETUP_GUIDE.md) · [검증 기록](docs/PAYMENT_TEST_REPORT.md)
+
+격리된 09-B 회원 실습 환경의 PostgreSQL에 018까지 적용하세요. MFA 관리자 `/admin/commerce`에서 시험 상품을 등록한 뒤 사업자 인증과 캠페인 검토를 완료한 조직 소유자가 `/business/shop`에서 견적을 확인합니다. `/business/orders`에서 Mock 승인과 공개 예약을 분리해 실행합니다. 운영자는 `/admin/orders`와 `/admin/finance`에서 환불과 대사를 확인합니다.
+
+시험 가격·정산·세무 상담은 실제 거래 효력이 없습니다. 토스 외부 테스트와 운영 결제는 미승인입니다. 실제 자료를 입력하지 마세요.
+
 ## Phase 09-C 검수와 개인정보
 
 [실습 방법](docs/BUSINESS_VERIFICATION.md) · [기술 보고서](docs/PHASE_09_C_REPORT.md) · [결정할 사항](docs/COMPLIANCE_DECISION_REGISTER.md)
 
-아래 09-B 격리 실습 서버에서 가상 정보만 사용합니다. 기존 실습 DB가 있으면 서버 시작 전 `node --env-file=.stampy-local/auth.env scripts/migrate.mjs`로 014까지 적용합니다. 운영용 빌드 후 `npm run test:auth`로 가입부터 증빙 검수, 재동의와 개인정보 처리까지 확인합니다.
+아래 09-B 격리 실습 서버에서 가상 정보만 사용합니다. 기존 실습 DB가 있으면 서버 시작 전 `node --env-file=.stampy-local/auth.env scripts/migrate.mjs`로 018까지 적용합니다. 운영용 빌드 후 `npm run test:auth`로 가입부터 증빙 검수, 재동의와 개인정보 처리까지 확인합니다.
 
 - 브랜드 소유자는 `/business/verification`에서 모의 증빙으로 신청합니다. 운영자는 MFA 후 `/admin/inbox`와 `/admin/verification`에서 검수합니다.
 - 회원은 `/account`, 방문자는 `/policies`에서 문서를 확인합니다. 관리자 메뉴는 `/admin/privacy`, `/admin/retention`, `/admin/policies`입니다.
@@ -76,7 +84,7 @@ Phase 02와 같은 개발 서버에서 [개발 계정 선택](http://127.0.0.1:8
 - [상품·견적](docs/SERVICE_PRODUCT_POLICY.md) · [화면 안내](docs/BUSINESS_UI_GUIDE.md) · [Phase 03 구현 보고](docs/PHASE_03_REPORT.md)
 - `npm run test:phase03`으로 실서버 요청과 DB를 검증합니다. 로컬 화면 빌드 `npm run build:phase02` 후 `npm run test:business-browser`로 Chrome 검증을 실행합니다. Chrome 설치 경로가 다르면 `STAMPY_CHROME`을 지정하세요.
 
-실제 가입·사업자 인증·결제는 후속 단계입니다. 공개 사이트를 배포하는 변경은 이번 작업에 포함하지 않았습니다.
+Phase 03 실습과 별도로 위 회원 실습 환경에서 가입·수동 검수·시험 결제를 확인할 수 있습니다. 공개 사이트를 배포하는 변경은 이번 작업에 포함하지 않았습니다.
 
 ## Phase 02 로컬 체험단 운영
 

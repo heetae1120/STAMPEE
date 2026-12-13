@@ -1,5 +1,9 @@
 # STAMPY 외부 서비스 등록 안내서
 
+## Phase 10 인수인계
+
+현재 외부 가입·PG 계약·운영 결제는 보류 중이다. [상점 등록 및 검증 가이드](TOSS_PAYMENTS_SETUP_GUIDE.md)와 [서비스별 승인 조건](PHASE_10_REPORT.md#h-외부-서비스-등록)을 따른다. 기존 공급자의 실제 인증·발송·증빙 저장 검증도 독립적으로 필요하다.
+
 ## 09-C 등록 전 확인
 
 현재 추가 신청·결제는 필요하지 않다. 사업자 상태는 외부 조회 없이 시험용 수동 검수로 처리한다. [공급자 계약](BUSINESS_VERIFICATION_PROVIDER.md)과 [미확정 결정](COMPLIANCE_DECISION_REGISTER.md)을 먼저 확인한다.
@@ -18,7 +22,7 @@
 4. 호스팅 설정에서 환경을 **staging**으로 먼저 선택한다. [변수표](ENVIRONMENT_VARIABLES.md)의 이름과 공급자가 발급한 값을 하나씩 등록하고 비밀값은 비밀 설정으로 표시한다. 웹과 작업자가 공유해야 하는 DB 설정은 양쪽에 넣는다. 새 프로세스에서 npm run diagnose를 확인한다. CONFIGURED는 등록 상태만 뜻한다.
 5. 운영 환경은 별도 프로젝트·앱·키를 새로 등록한다. 테스트 값을 복사해 환경 이름만 바꾸지 않는다. 각 서비스의 연결 증빙과 승인 내역을 [체크리스트](INTEGRATION_STATUS.md)에 남긴다.
 
-아래 SITE는 승인된 HTTPS 사이트 주소다. 예시 경로는 코드의 예약 계약이며 현재 로그인·결제 수신 라우트는 열리지 않는다. 공급자 콘솔에 등록하기 전 실제 구현 경로를 다시 확인한다.
+아래 SITE는 승인된 HTTPS 사이트 주소다. 회원 인증과 시험 결제 경로는 구현했고 외부 운영 연결은 비활성 상태다. 공급자 콘솔에 등록하기 전 실제 구현 경로를 다시 확인한다.
 
 ## PostgreSQL, 인증과 파일 저장소
 
@@ -37,9 +41,9 @@
 
 ## 토스페이먼츠
 
-[개발자센터](https://developers.tosspayments.com/)와 [가맹점 안내](https://www.tosspayments.com/)에서 개발 계정과 실제 계약 절차를 구분한다. 10-B에 테스트 상점에서 **개별 API** 연동용 클라이언트 키와 시크릿 키 한 쌍을 확인한다. 위젯 키와 섞지 않는다. PAYMENT_PROVIDER=toss, TOSS_CLIENT_KEY, TOSS_SECRET_KEY를 테스트 환경에 등록한다. 서버에서만 비밀키를 읽는다.
+[개발자센터](https://developers.tosspayments.com/)와 [가맹점 안내](https://www.tosspayments.com/)에서 개발 계정과 실제 계약 절차를 구분한다. 승인 후 테스트 상점에서 **개별 API** 연동용 클라이언트 키와 시크릿 키 한 쌍을 확인한다. 위젯 키와 섞지 않는다. PAYMENT_PROVIDER=toss, TOSS_CLIENT_KEY, TOSS_SECRET_KEY를 테스트 환경에 등록한다. 서버에서만 비밀키를 읽는다.
 
-- 성공·실패 이동은 SITE/checkout/success, SITE/checkout/fail, 웹훅은 SITE/api/v1/payments/webhook으로 예약했다. 실제 연결 전 이벤트별 공식 검증 또는 PG 재조회 방법을 확인한다.
+- 성공·실패 이동은 SITE/checkout/success, SITE/checkout/fail, 웹훅은 SITE/api/v1/payments/webhook으로 구현했다. 실제 연결 전 이벤트별 공식 검증 또는 PG 재조회 방법을 확인한다.
 - 테스트 주문은 조직·상품 버전·캠페인·주문번호·금액을 서버에서 고정한다. 브라우저 성공 화면만으로 권리를 지급하지 않는다. 재조회 결과와 중복·지연·취소·부분 환불·대사를 검증한다.
 - 실활성 전 판매자 정보, 이용 조건, 환불 규정, 심사 서류, 가맹 계약, 수수료와 정산 조건을 공식 안내 및 계약서에서 확인한다. 금액과 심사 조건은 미확정이다.
 

@@ -1,5 +1,9 @@
 # 운영 아키텍처
 
+## Phase 10 판매 경로
+
+회원 HTTP 계층에 [판매 모듈](COMMERCE_ARCHITECTURE.md)을 연결했다. 가격과 조직·승인 범위는 서버에서 확정한다. 결제 및 환불 요청의 의도와 결과는 PG 호출 전후 별도 트랜잭션이다. worker는 만료, 예약 시작, 알림 재처리와 결과 재조회를 담당한다. Phase 07 기간 계산을 실적에 재사용한다. 실제 PG는 [활성화 승인표](COMMERCIAL_ACTIVATION_CHECKLIST.md)가 필요하다.
+
 최신 운영 기반은 [Phase 09-A 아키텍처](PRODUCTION_ARCHITECTURE.md)를 따른다. 아래는 단계별 설계 당시의 기록이다.
 
 ## Phase 02에서 구현한 구성

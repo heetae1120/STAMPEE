@@ -1,5 +1,9 @@
 # 환경 변수와 등록 위치
 
+## Phase 10 결제 설정
+
+`PAYMENT_ENABLED=false`, `PAYMENT_MODE=OFF`, `PAYMENT_TEST_APPROVED=false`가 기본이다. `npm run auth:start`의 test 실습 전용 진입점만 별도 Mock 기본값을 사용한다. worker는 같은 시험 DB와 mock 선택값을 명시한다. [토스 설정표](TOSS_PAYMENTS_SETUP_GUIDE.md)의 staging 조건을 모두 충족해야 TEST 경로를 사용할 수 있다. 콜백과 웹훅은 APP_BASE_URL에서 유도한다. 운영 결제는 항상 차단된다.
+
 ## Phase 09-C 서버 설정
 
 | 변수 | 기본값 및 사용 조건 |
@@ -36,7 +40,7 @@
 | SUPABASE_AUTH_URL | 로컬 GoTrue의 http://127.0.0.1:59999 | 생성된 auth.env |
 | LAB_PASSWORD, LAB_JWT_SECRET | 폐기 가능한 실습 PG와 로컬 JWT 서명 전용 | 생성된 compose.env |
 | ADMIN_INVITE_EMAIL | 최초 초대 대상. 단발성 환경 변수로만 전달 | 보호된 CLI |
-| PAYMENT_PROVIDER, TOSS_CLIENT_KEY, TOSS_SECRET_KEY | mock 또는 toss 후보. 개별 API 키 쌍의 test 또는 live와 ck 또는 sk 접두 구분. 위젯 키 미지원 | 서버 비밀 설정, 향후 client만 공개 가능 |
+| PAYMENT_PROVIDER, TOSS_CLIENT_KEY, TOSS_SECRET_KEY | 로컬 mock 또는 staging toss. 개별 API 키 쌍의 test 또는 live와 ck 또는 sk 접두 구분. 위젯 키 미지원 | 서버 비밀 설정, 시험 client만 준비 응답에 공개 |
 | MAP_PROVIDER, NAVER_MAP_CLIENT_ID | naver 선택 시 브라우저용 Key ID. 비어 있으면 대체 목록 | 서버가 /assets/map-config.js로 공개. 데모는 별도 정적 설정 |
 | MONITORING_PROVIDER, SENTRY_DSN, BUILD_VERSION | local 또는 sentry 후보. DSN은 예약, 버전은 7~40자 소문자 hex | 서버·작업자 |
 | STAMPY_CHROME | 실행 가능한 Chromium 절대 경로, PDF 서버는 공통 경로 자동 탐색, Linux 화면 테스트는 명시 | 작업자 및 테스트 |

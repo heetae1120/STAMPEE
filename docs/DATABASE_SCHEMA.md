@@ -1,5 +1,16 @@
 # PostgreSQL 논리 스키마
 
+## Phase 10 이관
+
+| 이관 | 테이블과 제약 |
+| --- | --- |
+| 015 | commerce_versions 복합 기본 키와 commerce_quotes 원본 불변, coupon_claims 예약, SUPER_ADMIN에 여섯 권한 추가 |
+| 016 | sale_orders 단일 활성 주문, sale_payments 단일 승인 작업, sale_rights 복합 외래 키와 단일 배정, sale_events 추가 전용, sale_alerts 및 pg_inbox 중복 방지, simulated_pg 독립 시험 상태 |
+| 017 | sale_refunds 진행 중 한 건, 거래 참조 유일성, 요청·종료 이력 보호, sale_evidence와 조회 재시각 |
+| 018 | sale_statements 고유 참조 및 NULL 포함 중복 방지, sale_costs 귀속비. 모두 추가 전용 |
+
+실습은 PostgreSQL 17을 사용했다. 018의 NULLS NOT DISTINCT는 PostgreSQL 15 이상이 필요하다. 인증 DB는 회원 외래 키와 비공개 자료가 있어 기존 일반 이전 도구를 사용하지 않는다.
+
 ## Phase 09-C 이관 013·014
 
 [013](../server/migrations/013_compliance.sql)은 012의 조직 소속·동의·관리자 역할을 확장하고 [014](../server/migrations/014_compliance_history.sql)는 09-B 통합 문구, 이력 보호 트리거와 인덱스를 추가한다. 기존 이관 체크섬은 유지한다.

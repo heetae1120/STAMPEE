@@ -1,5 +1,23 @@
 # 운영 API 계약 초안
 
+## Phase 10 시험 전용 API
+
+아래 경로는 `/api/v1` 기준이다. 회원 쿠키, 같은 출처, 쓰기 요청의 JSON과 X-Stampy 헤더를 검증한다. 관리자 재무 경로는 최근 MFA와 해당 권한을 요구한다.
+
+| 기본 경로 | 메서드와 상대 경로 | 조건 |
+| --- | --- | --- |
+| /business/commerce | GET catalog, POST quote | 미검증 조직도 조회와 예상 견적 가능 |
+| /business/commerce | POST orders, orders/{id}/checkout, confirm, orders/{id}/publish | 검증된 조직 소유자, 캠페인·버전 검사 |
+| /business/commerce | GET orders, orders/{id}, POST orders/{id}/cancel, recover, refunds, evidence | 본인 조직의 내역·미결제 취소·조회·환불 요청·증빙 상담. 마지막 세 동작도 orders/{id} 하위 |
+| /admin/console/commerce | GET catalog, POST catalog, samples, policy | commerce.manage. samples는 로컬 test 전용 |
+| /admin/console/commerce | GET orders, orders/{id}, finance | finance.read. 정산표·원가는 finance.reconcile과 finance.cost, 리워드 공통비는 cost.read 추가 |
+| /admin/console/commerce | POST orders/{id}/refunds/{refundId}, orders/{id}/shortfall | refund.review, 금전 승인·재처리는 refund.execute 추가 |
+| /admin/console/commerce | POST orders/{id}/recover, statements | finance.reconcile |
+| /admin/console/commerce | POST orders/{id}/cost, orders/{id}/evidence | 각각 finance.cost, finance.read |
+| /payments | POST webhook | [알림 정책](PAYMENT_WEBHOOK_POLICY.md)에 따른 비세션 거래 조회 단서 |
+
+요청 예제는 `tests/auth-commerce.test.mjs`, 브라우저 요청은 `tests/auth-commerce-browser.test.mjs`에 있다. 아래 초기 설계의 조직 경로 및 201·202 응답은 Phase 10에 적용하지 않는다. 현재 시험 경로는 정상 요청에 HTTP 200과 상태를 반환한다. 주문 생성은 quote, amount, accept를 받고 confirm은 orderId, paymentKey, amount를 받는다. 유효성 오류는 422, 이전 상태와 충돌하면 409다. 결제 여부는 반환된 주문 최신 상태로 판단한다.
+
 ## Phase 09-C 검수·개인정보·정책
 
 접두 경로는 `/api/v1`이며 아래 표는 회원 서버 기준이다. 변경은 같은 Origin, JSON과 `X-Stampy: 1`이 필요하다. 응답은 data 또는 error와 요청 ID이며 바이너리 응답은 예외다. 권한은 현재 세션에서 얻는다. 아래 :id, :org는 실제 리소스 ID로 치환한다. POST는 변경 또는 민감 검색을 뜻한다.
