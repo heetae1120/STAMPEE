@@ -15,15 +15,20 @@
 | STAMPY_DB_DIR | 로컬 개발 파일 DB 기본 .stampy-local/pgdata, test 기본 메모리 | 개발만 |
 | LOCAL_PG_PASSWORD | 매 실습 세션 생성하는 Compose 임시 암호 | 로컬 셸만 |
 | APPROVE_MIGRATION | 호스팅 수동 이관 시 해당 APP_ENV와 같은 문자열. 상시 등록 금지 | 단발성 CLI |
-| SESSION_SECRET, ENCRYPTION_KEY | 09-B 이후 독립 난수와 버전 관리 키. 형식·교체 절차는 인증 구현 때 확정 | 서버 비밀 저장소 |
-| AUTH_PROVIDER, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY | supabase 후보, 프로젝트 HTTPS URL과 공개 가능 키. mock은 로컬 예약값 | 서버, 공개 키도 현재 번들에 주입하지 않음 |
-| KAKAO_CLIENT_ID, KAKAO_CLIENT_SECRET, NAVER_CLIENT_ID, NAVER_CLIENT_SECRET | 공급자별 OAuth 앱 ID·비밀값. 09-B 예약 | 인증 서버 또는 Auth 공급자 |
+| SESSION_SECRET, ENCRYPTION_KEY | 각각 독립된 32바이트 난수의 64자리 hex. 세션 HMAC과 MFA·PKCE용 AES-GCM | 서버 비밀 저장소 |
+| AUTH_PROVIDER, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY | supabase, 프로젝트 HTTPS URL과 공개 가능 키. SUPABASE_SERVER_SECRET_KEY도 필수다. mock은 로컬 예약값 | 서버, 공개 키도 현재 번들에 주입하지 않음 |
+| KAKAO_CLIENT_ID, KAKAO_CLIENT_SECRET, NAVER_CLIENT_ID, NAVER_CLIENT_SECRET | 공급자별 OAuth 앱 ID·비밀값. 각각 쌍으로 설정 | STAMPY 인증 서버만 |
 | STORAGE_PROVIDER, SUPABASE_SERVER_SECRET_KEY | local 또는 supabase 후보. 서버 비밀키는 공개 금지 | 서버 비밀 설정 |
-| EMAIL_PROVIDER, RESEND_API_KEY, EMAIL_FROM | outbox 또는 resend 후보. API 키와 검증된 발신 주소 | 작업자 |
+| EMAIL_PROVIDER, RESEND_API_KEY, EMAIL_FROM | outbox 또는 resend 후보. API 키와 검증된 발신 주소 | 인증 서버 |
+| AUTH_SEND_ENABLED | staging에서만 명시적 true와 Resend 설정이 있어야 인증을 시작한다. 기본 false | 서버 |
+| NAVER_PKCE | NAVER 웹 지원 확인 후 true. 카카오는 S256 고정 | 서버 |
+| SUPABASE_AUTH_URL | 로컬 GoTrue의 http://127.0.0.1:59999 | 생성된 auth.env |
+| LAB_PASSWORD, LAB_JWT_SECRET | 폐기 가능한 실습 PG와 로컬 JWT 서명 전용 | 생성된 compose.env |
+| ADMIN_INVITE_EMAIL | 최초 초대 대상. 단발성 환경 변수로만 전달 | 보호된 CLI |
 | PAYMENT_PROVIDER, TOSS_CLIENT_KEY, TOSS_SECRET_KEY | mock 또는 toss 후보. 개별 API 키 쌍의 test 또는 live와 ck 또는 sk 접두 구분. 위젯 키 미지원 | 서버 비밀 설정, 향후 client만 공개 가능 |
 | MAP_PROVIDER, NAVER_MAP_CLIENT_ID | naver 선택 시 브라우저용 Key ID. 비어 있으면 대체 목록 | 서버가 /assets/map-config.js로 공개. 데모는 별도 정적 설정 |
 | MONITORING_PROVIDER, SENTRY_DSN, BUILD_VERSION | local 또는 sentry 후보. DSN은 예약, 버전은 7~40자 소문자 hex | 서버·작업자 |
 | STAMPY_CHROME | 실행 가능한 Chromium 절대 경로, PDF 서버는 공통 경로 자동 탐색, Linux 화면 테스트는 명시 | 작업자 및 테스트 |
 | STAMPY_TEST_PG, STAMPY_PERF_CAMPAIGNS, STAMPY_PERF_REVIEWERS, STAMPY_PERF_LIMIT_MS | 테스트 도우미의 PG 선택 1, 성능 규모 150·20과 한도 5000 ms 기본 | 테스트만 |
 
-모든 PROVIDER 기본값은 disabled다. 로컬 mock, local, outbox는 호스팅에서 거절한다. 선택된 공급자 값과 키 존재 여부는 진단용이다. Toss 키 접두 검사 외 타 공급자의 프로젝트·키 소속은 자동 판별할 수 없으므로 환경별 계정과 비밀 저장소를 물리적으로 분리한다. 어떤 키도 실제 승인이나 전송을 활성화하지 않는다.
+모든 PROVIDER 기본값은 disabled다. 로컬 mock, local, outbox는 호스팅에서 거절한다. 선택된 공급자 값과 키 존재 여부는 진단용이다. Toss 키 접두 검사 외 타 공급자의 프로젝트·키 소속은 자동 판별할 수 없으므로 환경별 계정과 비밀 저장소를 물리적으로 분리한다. 키 등록만으로 외부 연동 검증을 인정하지 않는다. npm run auth:start와 auth:admin, test:auth는 .stampy-local/auth.env를 사용한다.

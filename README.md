@@ -1,8 +1,14 @@
 # STAMPY 스탬피
 
+## Phase 09-B 회원 인증 실습
+
+Node 24에서 npm ci, npm run auth:up, GoTrue 상태 확인 후 npm run auth:start를 실행합니다. http://127.0.0.1:3400/signup 에서 가상 회원으로 가입하고 .stampy-local/inbox의 테스트 메일을 확인합니다. PostgreSQL은 임시 저장소이며 GoTrue와 함께 로컬에서만 동작합니다. 운영 인증·실제 소셜 로그인·외부 발송은 활성화하지 않았습니다.
+
+[실행과 수신함](docs/AUTH_PROVIDER_GUIDE.md) · [관리자 초대](docs/ADMIN_AUTHENTICATION.md) · [테스트](docs/AUTH_TEST_REPORT.md) · [결과와 후속 작업](docs/PHASE_09_B_REPORT.md)
+
 ## Phase 09-A 운영 기반
 
-Node.js 24에서 npm ci 후 로컬 개발은 `PORT=3000 npm run dev:phase02`, 별도 운영 빌드는 `npm run build:production`을 사용합니다. 실제 가입과 결제는 비활성 상태입니다. 공개 데모는 기존 방식으로 유지합니다.
+Node.js 24에서 npm ci 후 로컬 개발은 `PORT=3000 npm run dev:phase02`, 별도 운영 빌드는 `npm run build:production`을 사용합니다. 기본 개발 서버에서는 개발 계정을 사용하며 결제는 비활성 상태입니다. 공개 데모는 기존 방식으로 유지합니다.
 
 - [결과 및 차단 항목](docs/PHASE_09_A_REPORT.md) · [구조](docs/PRODUCTION_ARCHITECTURE.md) · [로컬 PostgreSQL 실습](docs/POSTGRESQL_MIGRATION_GUIDE.md)
 - [외부 서비스 등록 안내](docs/EXTERNAL_SERVICE_SETUP_GUIDE.md) · [체크리스트](docs/INTEGRATION_STATUS.md) · [환경 변수](docs/ENVIRONMENT_VARIABLES.md)

@@ -6,14 +6,17 @@
 |---|---|---|---|---|---|
 | [PG / Supabase](https://supabase.com/) | 공유 DB 필수, 09-B 전 | pg LOCAL_VERIFIED, 관리형 미검증 | 프로젝트 연결 URI → DATABASE_URL, TLS·pool | 없음 | 격리·권한·복구 승인, 용량·백업 요구 시 유료 검토 |
 | [호스팅 / Render 후보](https://render.com/) | 호스트 필수, staging 전 | 웹 Docker LOCAL_VERIFIED | 서비스 환경 APP_BASE_URL, PORT | 같은 origin | TLS·상시 실행비 승인 |
-| [Auth](https://supabase.com/) | 인증 필수, 09-B | 비활성 계약 NOT_CONFIGURED | 프로젝트 API URL·publishable, 세션 키 | 중개 시 제공자 지정 URL | 세션·동의 검수, 활성 계정 한도 확인 |
+| [Auth](https://supabase.com/) | 인증 필수, 09-B | GoTrue 이메일 LOCAL_VERIFIED, 관리형 미검증 | 프로젝트 API URL·publishable·서버 키, 세션 키 | /confirm | 세션·동의 검수, 활성 계정 한도 확인 |
+| 관리자 MFA | 관리자 필수 | TOTP LOCAL_VERIFIED | 서버 암호화 키 | /admin-login | 복구 훈련·보안 검토 필요 |
 | [Storage](https://supabase.com/) | 증빙 전 필수, 09-C | 로컬 파일 LOCAL_VERIFIED | API 서버 키·버킷 정책 | 없음 | RLS·만료 검증 후 용량 비용 검토 |
-| [카카오](https://developers.kakao.com/)·[네이버](https://developers.naver.com/) | 선택, 09-B | OAuth 계약 NOT_CONFIGURED | 앱별 ID·secret | /api/v1/auth/callback/kakao 또는 /naver 접미 경로 | 최소 동의·심사 확인, 정책별 비용 재확인 |
+| [카카오](https://developers.kakao.com/)·[네이버](https://developers.naver.com/) | 선택, 09-B | 각 서버 어댑터 MOCK_VERIFIED, 실앱 미설정 | 앱별 ID·secret | /api/v1/auth/callback/kakao 또는 /naver 접미 경로 | 최소 동의·심사 확인, 정책별 비용 재확인 |
 | [토스](https://developers.tosspayments.com/) | 유료 모집 전 PG 필수, 10-B | 7개 메서드 MOCK_VERIFIED | 상점 API 키 쌍 | /checkout/success, /checkout/fail 및 /api/v1/payments/webhook | 주문·대사·가맹 심사·수수료 승인 |
-| [Resend](https://resend.com/) | 이메일 사용 시, 09-B | 로컬 outbox MOCK_VERIFIED | API Keys, EMAIL_FROM | 현재 없음 | DNS·중복 검증과 발송량 승인 |
+| [Resend](https://resend.com/) | 이메일 사용 시, 09-B | 발송 코드 IMPLEMENTED, 로컬 수신함 LOCAL_VERIFIED | API Keys, EMAIL_FROM | 현재 없음 | DNS·중복 검증과 발송량 승인 |
 | [Maps](https://www.ncloud.com/) | 선택, 도메인 확정 후 | SDK 실패 MOCK_VERIFIED, 목록 LOCAL_VERIFIED | Maps 앱 Web Key ID | origin 허용 목록 | 도메인·호출 예산 승인 |
 | [Sentry](https://sentry.io/) | 선택, 11-B 전 | 로컬 로그, 외부 NOT_CONFIGURED | 프로젝트 DSN | 없음 | 보호 설정·이벤트량 승인 |
 | Worker | PG 예약 처리 필수 | LOCAL_VERIFIED | 웹과 같은 DB, 독립 풀 | 없음 | 상시 프로세스 비용과 실패 대응 승인 |
 | PDF | 보고서 제공 시 필수 | 호스트 LOCAL_VERIFIED, Docker BLOCKED | STAMPY_CHROME | 공개 링크 없음 | namespace 지원 호스트에서 재검증 |
 
 NOT_CONFIGURED는 미설정, CONFIGURED는 설정 존재, MOCK_VERIFIED는 모의 시나리오, LOCAL_VERIFIED는 실제 로컬 동작이다. SANDBOX_VERIFIED는 외부 테스트, LIVE_VERIFIED는 승인된 실제 운영 증거가 필요하다. BLOCKED는 선결 조건이 남은 상태다. CLI는 현재 프로세스와 로컬 DB만 확인한다. 외부 상태를 자동 승격하지 않는다.
+
+09-B의 scripts/diagnose.mjs는 Email Auth, Kakao, Naver, Admin MFA별 현재 설정 상태와 phase09bTestEvidence를 구분한다. IMPLEMENTED는 코드가 있고 기본 설정이 충족된 상태다. 증빙 필드는 [회귀 검증 이력](AUTH_TEST_REPORT.md)을 가리키며 현재 환경 연결 결과가 아니다. 운영 인증은 정책 확정 전 BLOCKED다.

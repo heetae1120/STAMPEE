@@ -28,3 +28,7 @@ UI를 만들거나 고치기 전에 반드시 DESIGN.md를 읽고, 규칙과 다
 ## Phase 09-A 운영 기반
 
 [환경 구분](docs/PRODUCTION_ARCHITECTURE.md)과 [작업자](docs/WORKER_ARCHITECTURE.md)를 확인한다. 개발 전용 진입점과 운영 진입점을 분리한다. 운영 라우트를 추가할 때는 익명 GET 허용 목록·인증·서버 권한·데이터 격리를 함께 검토한다. DB 변경 후 PGlite와 실제 PG 양쪽에서 검증한다. 검증 결과의 로컬·모의·외부 범위를 구분한다.
+
+## Phase 09-B 회원 화면
+
+app/auth/Gate.tsx와 app/styles/auth.css는 인증 실습과 승인된 staging에서 사용한다. /login과 /admin-login을 분리하고 /account에서 세션과 정책 이력을 관리한다. 기존 회원 역할·멤버십과 운영자 권한을 서버에서 확인한다. 미설정 소셜 버튼은 비활성 상태다. [실행 방법](docs/AUTH_PROVIDER_GUIDE.md)과 [인계](docs/PHASE_09_B_REPORT.md)를 참조한다.

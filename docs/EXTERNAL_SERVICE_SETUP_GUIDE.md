@@ -17,8 +17,8 @@
 [Supabase](https://supabase.com/)에서 조직과 프로젝트를 만들 때 환경을 이름에 넣는다. 한국 사용자와 API 서버의 지연 시간, 개인정보 국외 이전 조건, 재해 복구 리전을 비교한다. 무료 테스트는 합성 데이터로만 진행하고 운영 전 중지 정책, 동시 연결, 저장·전송량, 백업 보존과 복구 지원을 확인한다. 요구량이나 서비스 수준이 무료 범위를 넘을 때만 유료 승인을 요청한다.
 
 - 프로젝트 연결 정보에서 PostgreSQL URI를 찾는다. 상주 서버는 직접 연결을 우선하고 IPv4 전용 환경에서는 세션 풀러를 검토한다. 이관과 pg_dump는 직접 연결이 우선이다. 비밀번호를 URI 인코딩하고 쿼리 옵션은 별도 DATABASE_SSL_MODE=verify-full로 분리한다. 연결 수는 [DB 안내](POSTGRESQL_MIGRATION_GUIDE.md)를 따른다.
-- 전용 DB에서 Data API 공개 범위와 public 스키마 권한을 먼저 제한한다. staging 승인 시에만 단발성 작업으로 `APPROVE_MIGRATION=staging npm run db:migrate`를 수행한다. 11개 이력과 체크섬, 계정 0건, 상태 API를 검증한다. 프로젝트 내 기존 테이블·확장과의 충돌은 관리형 환경에서 아직 확인하지 않았다.
-- 프로젝트 API 설정에서 프로젝트 URL, publishable 키와 서버 비밀키를 구분한다. SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY와 SUPABASE_SERVER_SECRET_KEY에 매핑한다. DB 비밀번호와 서버 비밀키는 서로 다른 용도다. Auth 제공자 설정과 허용 리디렉션에 테스트 사이트만 추가하고 가입·인증·탈퇴는 09-B 구현 후 검증한다.
+- 전용 DB에서 Data API 공개 범위와 public 스키마 권한을 먼저 제한한다. staging 승인 시에만 단발성 작업으로 `APPROVE_MIGRATION=staging npm run db:migrate`를 수행한다. 12개 이력과 체크섬, 계정 0건, 상태 API를 검증한다. 프로젝트 내 기존 테이블·확장과의 충돌은 관리형 환경에서 아직 확인하지 않았다.
+- 프로젝트 API 설정에서 프로젝트 URL, publishable 키와 서버 비밀키를 구분한다. SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY와 SUPABASE_SERVER_SECRET_KEY에 매핑한다. DB 비밀번호와 서버 비밀키는 서로 다른 용도다. Auth 제공자 설정과 허용 리디렉션에 테스트 사이트만 추가하고 가입·인증·탈퇴를 관리형 프로젝트에서도 재검증한다.
 - Storage에서 캠페인·브랜드·매장·리워드용 공개 버킷과 증빙·문의·보고서용 비공개 버킷을 분리한다. 사용자·조직 단위 정책으로 읽기와 쓰기를 나누고 익명·다른 조직 접근 거절, 제한 시간 서명 URL과 삭제를 확인한다. 현재 PDF 보관 위치는 PostgreSQL이다.
 
 ## 호스팅, 도메인과 HTTPS
@@ -35,15 +35,41 @@
 - 테스트 주문은 조직·상품 버전·캠페인·주문번호·금액을 서버에서 고정한다. 브라우저 성공 화면만으로 권리를 지급하지 않는다. 재조회 결과와 중복·지연·취소·부분 환불·대사를 검증한다.
 - 실활성 전 판매자 정보, 이용 조건, 환불 규정, 심사 서류, 가맹 계약, 수수료와 정산 조건을 공식 안내 및 계약서에서 확인한다. 금액과 심사 조건은 미확정이다.
 
-## 카카오와 네이버 로그인
+## 09-B 인증 등록 순서
 
-[카카오 Developers](https://developers.kakao.com/)와 [네이버 Developers](https://developers.naver.com/)에서 개발자 등록 후 환경별 앱을 만든다. 서비스 이름·웹 origin을 입력하고 앱 인증 설정에서 클라이언트 식별자와 비밀값을 확인한다. 카카오 REST API 키 사용 방식과 비밀키 활성화 조건은 실제 연동 시 재확인한다. KAKAO_CLIENT_ID, KAKAO_CLIENT_SECRET 또는 NAVER_CLIENT_ID, NAVER_CLIENT_SECRET에 대응시킨다.
+이 절차는 향후 승인된 환경에서 사용하는 안내다. 이번 실습에서는 외부 가입·앱 생성·메일 발송을 하지 않았다. SITE는 경로와 끝 슬래시가 없는 APP_BASE_URL이며 테스트와 운영은 프로젝트·앱·키·도메인을 각각 분리한다. 예시 도메인은 등록할 주소가 아니다.
 
-직접 OAuth를 구현할 때는 SITE/api/v1/auth/callback/kakao 또는 SITE/api/v1/auth/callback/naver를 정확히 일치시킨다. Supabase Auth가 중개할 경우 공급자 앱에는 Supabase가 제시하는 콜백을 등록하고 최종 SITE 복귀 경로는 Auth 쪽에서 제한한다. 두 공급자의 기본 지원을 가정하지 않는다. 이메일 등 필수 최소 동의 항목, 테스트 팀원, 동의 거부·재로그인·탈퇴를 확인한다. 공개 전 양사 최신 검수·동의 항목별 별도 승인 여부를 확인한다.
+### Supabase Auth
 
-## 이메일
+1. Supabase에서 승인된 조직과 전용 프로젝트를 선택한다. 새 프로젝트가 필요하면 데이터 위치, 예산과 사용량 제한부터 확인한다. Connect와 API Keys에서 프로젝트 URL, publishable 키, 서버 전용 secret 키를 확인한다. SUPABASE_URL에는 https://프로젝트참조.supabase.co 형식의 origin만 입력한다. 서버가 /auth/v1을 더한다. 키는 위 등록표대로 서버에만 둔다.
+2. 이메일 인증 방식을 켜고 자동 확인과 외부 직접 가입을 끈다. 미확인 사용자는 관리자 API로만 만든다. 이메일 확인은 활성화한 채 유지한다. 서버가 확인·재설정 링크를 발급하고 GoTrue의 관리자 API로 반영한다. 관리형 버전에서 미확인 오류, password 정책, 토큰 issuer, 이메일 변경과 중복 알림 여부를 확인한다. 공급자의 자체 발송은 승인 전 테스트 수신함으로 격리한다.
+3. URL Configuration에 Site URL을 SITE로 두고 필요한 정확한 Redirect URL만 허용한다. 이 구현의 메일은 자체 SITE/confirm으로 돌아온다. 와일드카드와 개발 주소를 호스팅 목록에 넣지 않는다. 카카오·NAVER 및 불필요한 소셜·익명 로그인은 끈다.
+4. [세션](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/auth/sessions.mdx)과 [MFA](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/auth/auth-mfa.mdx) 설정을 확인한다. 공급자 토큰 수명과 재사용 방지를 검토한다. 앱은 로그인 확인 직후 공급자 세션을 종료한다. 운영자는 STAMPY의 독립된 TOTP 검증을 통과해야 한다. 공급자 계정과 프로젝트 관리자도 별도 MFA를 적용한다.
+5. AUTH_PROVIDER=supabase, 독립적인 SESSION_SECRET과 ENCRYPTION_KEY, PostgreSQL과 아래 메일 설정이 필요하다. [로컬 구성](AUTH_PROVIDER_GUIDE.md)은 Supabase 가입 없이 실행한다. 관리형 왕복·정책 검수·Data API 경계·비밀키 교체를 승인하기 전에는 production 활성화를 차단한다.
 
-[Resend](https://resend.com/) 가입 후 [발송 도메인](https://resend.com/domains)을 추가한다. DNS 관리 화면에 공급자가 실제 제시한 레코드를 입력하고 인증 완료를 기다린다. SPF·DKIM 충돌과 DMARC 정책을 확인한다. [API 키](https://resend.com/api-keys)에서 범위가 제한된 키를 발급해 작업자의 RESEND_API_KEY에 저장한다. EMAIL_FROM에는 검증된 주소를 지정한다. 현재는 EMAIL_PROVIDER=outbox로 템플릿과 중복 키만 확인한다. 향후 테스트 발송은 공급자 테스트 주소·한도와 승인을 확인한 다음 진행한다. 실제 수신자 목록은 사용하지 않는다.
+### 카카오 로그인
+
+1. [카카오 Developers](https://developers.kakao.com/)에서 승인된 환경의 앱을 등록하고 앱 이름, 운영 주체, 웹 플랫폼 도메인과 서비스 정보를 설정한다. 카카오 로그인을 활성화하고 REST API 키를 KAKAO_CLIENT_ID로 저장한다. Client Secret을 발급·활성화하고 KAKAO_CLIENT_SECRET에 저장한다. JavaScript 키와 구분한다.
+2. 웹 Redirect URI를 SITE/api/v1/auth/callback/kakao로 정확히 등록한다. 예를 들어 https://staging.example.invalid/api/v1/auth/callback/kakao 형식이다. 카카오 계정의 앱별 고유 ID만 사용한다. 이메일·프로필·전화번호를 필수 동의로 요청하지 않는다. OIDC는 사용하지 않는다. 추가 정보가 필요해지면 비즈 앱 전환, 사업자 등록, 동의 항목 심사와 개인정보 처리방침 요건을 먼저 확인한다.
+3. Supabase 기본 Kakao Provider도 검토했다. 중개 방식은 Supabase의 provider 설정에 REST API 키·secret과 대시보드가 제시하는 callback을 사용한다. 이번 방식은 [자동 계정 연결](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/auth/auth-identity-linking.mdx)을 피하기 위해 중개를 끄고 STAMPY 서버 한 곳에서만 키를 관리한다.
+4. S256 PKCE를 포함한 승인, 승인 취소, 코드 교환, /v2/user/me의 id, 이메일 미제공, 중복 연결과 재로그인을 테스트 멤버로 확인한다. 웹 REST에서 PKCE와 필수 매개변수 동작, 공식 버튼 에셋·간격과 심사 요건을 확인한 뒤 공개한다. 현재 화면은 설정 대기 및 텍스트 버튼이다.
+
+### 네이버 로그인
+
+1. [네이버 Developers](https://developers.naver.com/)에서 별도 애플리케이션을 등록한다. 네이버 로그인 사용 API와 PC·모바일 웹 서비스 환경을 지정한다. 서비스 URL에 SITE, Callback URL에 SITE/api/v1/auth/callback/naver를 입력한다. staging 예시는 https://staging.example.invalid/api/v1/auth/callback/naver 다. Client ID와 Client Secret을 각각 NAVER_CLIENT_ID와 NAVER_CLIENT_SECRET에 저장한다. 지도 키는 별개다.
+2. 추가 프로필 항목은 최소화한다. 앱 단위 식별자만 사용하고 이메일은 STAMPY에서 별도 확인한다. 개발 상태의 멤버와 테스트 계정을 지정한다. Supabase 기본 공급자 이름을 임의로 입력하지 않는다. [Custom OAuth2 매핑 검토](ACCOUNT_LINKING_POLICY.md)에 따라 직접 어댑터를 사용한다.
+3. 승인 코드와 state를 교환하고 Bearer 토큰으로 /v1/nid/me를 조회한다. 성공 코드 00과 response.id를 확인한다. 실제 앱의 PKCE 지원과 강제 여부를 확인한 뒤 NAVER_PKCE=true 적용을 평가한다. 거절, 만료, 동일 회원 재로그인, 권한 철회 후 동작도 확인한다.
+4. 서비스 소개, 사용 목적, 로그인 화면·동의 항목 사용 증빙과 개인정보 처리방침 등 콘솔의 최신 검수 자료를 제출한다. 공식 버튼 규격을 확인하고 승인 및 운영 전환 후 허용 사용자 범위를 재검증한다.
+
+### Resend 이메일
+
+1. 승인된 [Resend](https://resend.com/) 계정에서 테스트 발송용 [도메인](https://resend.com/domains)을 추가한다. DNS 관리 화면에 콘솔이 제시한 레코드를 입력한다. 발송 하위 도메인을 분리하고 SPF·DKIM과 요구되는 MX, DMARC 정책 및 중복 레코드를 확인한다. 인증 완료 후 진행한다.
+2. [API Keys](https://resend.com/api-keys)에서 대상 도메인 발송 전용 키를 발급한다. STAMPY 서버에 RESEND_API_KEY와 인증 도메인의 EMAIL_FROM을 저장한다. 클릭 추적·링크 재작성은 비활성화한다. API 키를 Supabase에 중복 저장하지 않는다.
+3. 승인된 staging에서만 EMAIL_PROVIDER=resend와 AUTH_SEND_ENABLED=true를 함께 사용한다. 코드가 POST /emails로 검증·재설정·주소 변경·조직 및 관리자 초대 메일을 발송한다. 공급자 승인 테스트 주소와 예산 상한을 확인한 뒤 도달, 링크의 fragment 보존, 만료, 중복, 반송과 재시도를 검증한다. 로컬은 EMAIL_PROVIDER=outbox로 실제 외부 발송이 없다.
+
+### 확인 근거와 한계
+
+2026-12-13 기준 직접 문서 사이트는 연결 정책상 403을 반환했다. 공식 저장소에서 위 Supabase 소스 외에 [Kakao SDK 인증 코드](https://github.com/kakao/kakao_flutter_sdk/blob/master/packages/kakao_flutter_sdk_auth/lib/src/auth_code_client.dart), [Kakao SDK 토큰 요청](https://github.com/kakao/kakao_flutter_sdk/blob/master/packages/kakao_flutter_sdk_auth/lib/src/auth_api.dart), [Supabase Kakao 구현](https://github.com/supabase/auth/blob/master/internal/api/provider/kakao.go), [NAVER 코드 교환](https://github.com/naver/naver-openapi-guide/blob/master/ko/login/api/api.md), [NAVER 프로필](https://github.com/naver/naver-openapi-guide/blob/master/ko/login/profile/profile.md), [Resend 공식 SDK](https://github.com/resend/resend-node)와 도메인 옵션을 확인했다. 각 저장소의 최신 소스와 로컬 이미지 버전은 다를 수 있다. [Kakao REST](https://developers.kakao.com/docs/latest/ko/kakaologin/rest-api), [NAVER 콘솔](https://developers.naver.com/), [Resend 발송 규격](https://resend.com/docs/api-reference/emails/send-email)의 최신 웹 세부 사항, 가격, 검수 기준은 실제 등록 시 재확인한다.
 
 ## 지도
 

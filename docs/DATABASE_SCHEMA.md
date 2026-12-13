@@ -1,5 +1,9 @@
 # PostgreSQL 논리 스키마
 
+## Phase 09-B 이관 012
+
+[계정 모델](ACCOUNT_MODEL.md)과 server/migrations/012_identity.sql을 기준으로 한다. accounts와 account_roles, memberships의 키를 그대로 유지하고 members와 organization_checks로 확장한다. 외부 subject, 동의, 세션과 일회용 인증 데이터는 분리한다. 브라우저에 DB를 직접 공개하지 않는다. identity_runtime이 설정된 DB는 휴대용 개발 스냅샷에서 제외한다. 운영 이관에는 별도 백업, 접근 권한 및 복원 검증이 필요하다.
+
 ## Phase 02 구현 스키마
 
 실제 DDL은 [001_campaign_core.sql](../server/migrations/001_campaign_core.sql)에 있다. 테스트 계정 식별자·역할·조직 멤버십을 분리했고, 향후 인증 연결은 `accounts.auth_subject`로 고려했다. `dev_sessions`는 개발 환경에 한정된다. 캠페인·신청·체험 상태는 관계형 테이블이며 상세 조건·검수 체크와 가상 배송 정보에 JSONB를 사용한다. 신청 고유 키는 캠페인+리뷰어이고, 원장의 승인 리뷰 FK와 계정+스티커 조합도 고유하다. 수정 이력·알림을 별도 테이블에 기록하고, 마이그레이션은 체크섬과 적용일을 저장한다.

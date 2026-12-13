@@ -1,5 +1,26 @@
 # 운영 API 계약 초안
 
+## Phase 09-B 회원 API
+
+공통 접두 경로는 /api/v1/auth다. 인증을 활성화한 서버에서는 모든 변경에 동일 Origin과 application/json, X-Stampy 값 1이 필요하다. 실패는 400 링크 오류, 401 세션·자격 오류, 403 역할·추가 인증·소속 오류, 404 비공개 자원, 409 중복, 422 형식, 429 횟수 제한, 503 공급자 차단 등으로 구분한다.
+
+| 메서드 | 경로 이름 | 계약 |
+|---|---|---|
+| GET | status | user, policy, providers 및 가입 대기 공급자 |
+| POST | signup | email, password, confirm, role, service, privacy, marketing, version과 선택 social |
+| POST | verify, resend, forgot, reset | email 기본. verify에 token과 password, reset에 token과 새 password·confirm 추가 |
+| POST | login, logout, logout-all | 로그인 시 email, password와 운영자 화면의 admin 플래그. 실제 역할은 서버가 조회 |
+| POST | social | provider, 연결 시 link와 password. 승인 URL 반환 |
+| GET | callback/kakao, callback/naver | state, code 또는 거절 결과. 내부 경로로 303 |
+| POST | onboard, team, join, switch | nickname과 유형별 프로필, 초대 email, 수락 token·nickname, 전환 organization |
+| GET | account, impact | 내 설정·세션 관리 ID·정책 이력, 탈퇴 검토 항목 |
+| POST | revoke, preferences | 본인 세션 id, notifications와 marketing |
+| POST | email, change, password, unlink, withdraw | current와 각각 새 email, 확인 token, password·confirm, provider, confirm 참값 |
+| POST | admin-invite, admin-accept | 초대에는 email·role 및 최근 MFA, 수락에는 token·nickname·password·confirm |
+| POST | mfa-enroll, mfa, suspend | 미등록 관리자에게 설정 키 1회 전달, code 검증, 최고 관리자가 대상 id와 reason으로 정지 |
+
+기존 /api/v1/me와 서비스 경로는 서버가 만든 actor를 받는다. /api/v1/dev는 인증 실습·호스팅에서 404다. 아래 개발 세션 설명은 기존 개발 모드에만 해당한다.
+
 ## Phase 02 구현 API
 
 Node 서버의 실제 경로는 모두 `/api/v1` 아래다. 성공 응답은 `{data}`, 오류는 `{error:{code,message,fields},requestId}`다. 변경 API는 동일 출처 JSON과 발급된 개발 세션을 사용한다. 개발 계정 선택과 종료에는 이전 토큰을 폐기한다. 크로스 조직 및 다른 리뷰어 객체는 조회·변경할 수 없다.
