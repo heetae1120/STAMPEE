@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {randomUUID} from 'node:crypto';
 import {inbox,lab,signup} from './helpers/identity.mjs';
 import {standardCampaign} from './helpers/server.mjs';
+import {snapshot} from '../server/transfer.mjs';
 import {security} from '../server/auth/security.mjs';
 import {identityProvider} from '../server/auth/provider.mjs';
 import {config} from '../server/config.mjs';
@@ -23,6 +24,8 @@ test('GoTrue signup, verification, origin, limits and session lifetimes',async t
   await r('a','/auth/login',b,403);
   await r('a','/reviewer/profile',undefined,401);
   const first=(await inbox(b.email,'verify')).token;
+  assert((await db.query('SELECT digest FROM auth_links')).rows.every(v=>v.digest!==first));
+  await assert.rejects(snapshot(db),/Identity databases/);
   await db.exec("UPDATE auth_links SET expires_at=now()-interval '1 minute'");
   await r('a','/auth/verify',{...b,token:first},400);
   await r('a','/auth/resend',b);
@@ -37,6 +40,12 @@ test('GoTrue signup, verification, origin, limits and session lifetimes',async t
   await r('a','/auth/onboard',{nickname:'테스트',role:'admin'});
   assert(before!==cookies.a.stampy_sid);
   const actor=await r('a','/me');
+  assert(!('email' in actor||'auth_subject' in actor||'factor' in actor));
+  const sess=await db.query('SELECT digest FROM login_sessions');
+  assert(sess.rowCount===1&&sess.rows[0].digest!==cookies.a.stampy_sid);
+  const stored=await db.query('SELECT to_jsonb(m)::text AS member FROM members m WHERE account_id=$1',[actor.id]);
+  assert(!stored.rows[0].member.includes(b.password));
+  await assert.rejects(db.query('UPDATE consent_events SET accepted=false WHERE account_id=$1',[actor.id]));
   assert.equal(actor.role,'reviewer');
   assert.equal((await r('a','/reviewer/rewards')).balance,0);
   await r('a','/admin/console/inbox',undefined,403);
@@ -106,6 +115,10 @@ test('MFA bootstrap and role revocation, step-up, suspension and expiry',async t
   await assert.rejects(runtime.auth.bootstrap(signup().email));
   await r('ops','/admin/console/inbox');
   await r('ops','/auth/mfa-enroll',{},403);
+  const encrypted=(await db.query('SELECT factor FROM members WHERE account_id=$1',[a.id])).rows[0].factor;
+  assert(encrypted&&!encrypted.includes(a.totp.secret.base32));
+  const before=(await db.query("SELECT changes,reason,target FROM audit_events WHERE action LIKE 'admin.%'")).rows;
+  assert(!JSON.stringify(before).includes(a.totp.secret.base32));
   await r('ops','/admin/console/admins/'+a.id+'/roles',{roleId:'SUPER_ADMIN',action:'grant',reason:'test'},403);
   await r('ops','/auth/suspend',{id:a.id,reason:'test'},403);
   const b=signup();
@@ -192,4 +205,3 @@ test('Insecure hosted configuration rejected and __Host cookie attributes enforc
   assert.throws(()=>config({APP_ENV:'production',AUTH_PROVIDER:'mock',APP_BASE_URL:'https://example.test',DATABASE_URL:'postgres://localhost/hosted'}));
   security(hosted,process.env).set({appendHeader:(_,value)=>assert.match(value,/^__Host-stampy_sid=.*; Path=\/; HttpOnly; SameSite=Lax; Max-Age=60; Secure$/)},'sid',randomUUID(),60);
 });
-

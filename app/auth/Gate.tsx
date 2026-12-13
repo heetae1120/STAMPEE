@@ -275,4 +275,3 @@ export default function Gate({children}:{children:ReactNode}){
     {!u&&path!=='/login'&&<a href="/login">회원 로그인</a>}
   </section></Layout>;
 }
-

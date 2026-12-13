@@ -11,4 +11,3 @@ await attachAuth(db,c);
 const app=createAppServer(db,{mode:c.mode,runtime:c,reportError:(_,id)=>log('api_error',c.mode,id)});
 app.listen(c.port,'127.0.0.1',()=>console.log('STAMPY Auth '+c.origin));
 for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>app.close(()=>db.close()));
-

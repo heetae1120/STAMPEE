@@ -93,4 +93,3 @@ for(const name of ['kakao','naver']){
     assert.equal((await db.query('SELECT * FROM members')).rowCount,2);
   });
 }
-

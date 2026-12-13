@@ -12,4 +12,3 @@ try{
   console.error('Invitation unavailable. Check configuration, address and existing administrator.');
   process.exitCode=1;
 }finally{await db.close()}
-

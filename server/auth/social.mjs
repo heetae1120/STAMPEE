@@ -79,4 +79,3 @@ export function social(c,e,sec,mock){
   }
   return {enabled:Object.keys(configured),begin,exchange,hold,pending,link};
 }
-

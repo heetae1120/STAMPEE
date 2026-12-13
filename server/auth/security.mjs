@@ -105,4 +105,3 @@ export function security(c,e){
   }
   return {accepted,digest,read,set,encrypt,decrypt,limit,load,logout,rotate,factor};
 }
-

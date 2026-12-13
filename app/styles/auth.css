@@ -31,4 +31,3 @@
 .auth-box [role=alert] { color: var(--ink); background: var(--peach-l); }
 .auth-box fieldset legend { font-weight: 700; }
 .auth-box :is(form, label, fieldset, details, .auth-social) { min-width: 0; }
-

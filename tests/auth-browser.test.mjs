@@ -88,4 +88,3 @@ test('Mobile Chromium verifies reviewer recovery, brand onboarding and administr
   assert.equal(await evaluate('document.querySelectorAll("a[href*=campaign-ops]").length'),0);
   assert.deepEqual(exceptions,[]);
 });
-

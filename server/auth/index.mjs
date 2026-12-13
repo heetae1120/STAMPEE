@@ -265,4 +265,3 @@ export async function authentication(db,c,{env=process.env,mock}={}){
   }
   return {request,callback,actor,bootstrap};
 }
-

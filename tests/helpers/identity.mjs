@@ -76,4 +76,3 @@ export async function lab(t,mock){
   };
   return {db,runtime,at,clock,origin,raw,request,cookies,member,admin,draft:draftFor(at)};
 }
-
