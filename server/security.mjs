@@ -5,10 +5,12 @@ export function log(event,mode,requestId){
   console.error(JSON.stringify({at:new Date().toISOString(),event,mode,requestId,
     version:/^[a-f0-9]{7,40}$/.test(process.env.BUILD_VERSION)?process.env.BUILD_VERSION:undefined}));
 }
-export function perimeter({origin,mapKey}){
+export function perimeter(runtime){
+  const {mapKey}=runtime;
   const maps=mapKey?' https://*.map.naver.com https://*.pstatic.net':'';
   const buckets=new Map();
   return (req,res,url)=>{
+    const {origin}=runtime;
     res.setHeader('Strict-Transport-Security','max-age=31536000');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');

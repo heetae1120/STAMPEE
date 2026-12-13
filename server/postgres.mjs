@@ -32,6 +32,6 @@ export async function connect(c,apply=!c.hosted){
     return openDatabase(c.location);
   }
   const db=postgres(c);
-  try{await migrate(db,{checkOnly:!apply});return db}
+  try{await migrate(db,{checkOnly:!apply,mode:c.mode});return db}
   catch(error){await db.close();throw error}
 }

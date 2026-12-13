@@ -30,7 +30,7 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
 
 export const KIND_LABEL = { delivery: '배송형', visit: '방문형', editorial: '기자단' } as const;
 
-export const BRANDS: Brand[] = [
+export const BRANDS: Brand[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? [] : [
   { id: 'malang', name: '말랑공방', tagline: '피부에 닿는 순한 하루', intro: '순한 성분의 스킨케어를 만드는 데모 브랜드예요.', demo: true },
   { id: 'dalcom', name: '달콤정류장', tagline: '동네 디저트 카페', intro: '제철 과일 디저트를 굽는 데모 카페예요.', demo: true },
   { id: 'sooprim', name: '숲속살림', tagline: '오래 쓰는 생활 도구', intro: '천연 소재 생활용품을 소개하는 데모 브랜드예요.', demo: true },
@@ -102,7 +102,7 @@ export const venueCategoryLabel = (id: VenueCategory) => VENUE_CATEGORIES.find(c
 // DEMO VENUES — fictional stores. Coordinates are rough neighbourhood centres, not the
 // position of any real business, so they are only shown in the labelled demo preview.
 // Real partner venues are added through the operator console after verification.
-export const VENUES: Venue[] = [
+export const VENUES: Venue[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? [] : [
   { id: 'v-dalcom-mangwon', brandId: 'dalcom', name: '달콤정류장 망원점', category: 'cafe', address: '서울 마포구 망원동 (가상 주소)', roadAddress: '서울 마포구 (가상 매장)', region: { sido: '서울', sigungu: '마포구' }, latitude: 37.556, longitude: 126.902, isVerified: false, verificationStatus: 'demo', mapApproved: false, representativeImage: 'assets/hero-03/cafe.jpg', demo: true },
   { id: 'v-gungguk-ikseon', brandId: 'gungguk', name: '국수한그릇 익선점', category: 'restaurant', address: '서울 종로구 익선동 (가상 주소)', roadAddress: '서울 종로구 (가상 매장)', region: { sido: '서울', sigungu: '종로구' }, latitude: 37.574, longitude: 126.9895, isVerified: false, verificationStatus: 'demo', mapApproved: false, representativeImage: 'assets/hero-03/food.jpg', demo: true },
   { id: 'v-mulgyeol-seongsu', brandId: 'mulgyeol', name: '물결헤어 성수', category: 'beauty', address: '서울 성동구 성수동 (가상 주소)', roadAddress: '서울 성동구 (가상 매장)', region: { sido: '서울', sigungu: '성동구' }, latitude: 37.5445, longitude: 127.056, isVerified: false, verificationStatus: 'demo', mapApproved: false, demo: true },
@@ -114,7 +114,7 @@ type Seed = Omit<Campaign, 'id' | 'notices' | 'demo' | 'announceAt' | 'reviewDea
   start: number; end: number; notices?: string[]; visit?: [number, number];
 };
 
-const seeds: Seed[] = [
+const seeds: Seed[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? [] : [
   { slug: 'green-serum-first-week', brandId: 'malang', category: 'beauty', kind: 'delivery', title: '초록빛 세럼 첫 일주일 체험', summary: '가벼운 제형의 세럼을 일주일 동안 쓰고 사용감을 기록해요.', image: 'assets/hero-03/skincare.jpg', channels: ['blog', 'instagram'], quota: 10, start: -6, end: 5, stamps: 3, stickerId: 'st-serum', benefit: '세럼 30ml 본품', conditions: ['최근 3개월 안에 뷰티 글을 쓴 채널', '공개 계정'], mission: BASIC_MISSION, eligibility: ['만 19세 이상', '국내 배송 가능 주소'] },
   { slug: 'cloud-cream-two-weeks', brandId: 'malang', category: 'beauty', kind: 'delivery', title: '구름 크림 2주 보습 기록', summary: '아침저녁으로 바르며 피부 변화를 사진으로 남겨요.', image: 'assets/review-tree/review-7.webp', channels: ['blog'], quota: 8, start: -3, end: 9, stamps: 3, stickerId: 'st-mirror', benefit: '크림 50ml 본품', conditions: ['블로그 이웃 100명 이상'], mission: BASIC_MISSION, eligibility: ['만 19세 이상'] },
   { slug: 'morning-mist', brandId: 'malang', category: 'beauty', kind: 'delivery', title: '아침 미스트 출근길 체험', summary: '가방 속 미스트를 하루 세 번 써보고 느낌을 남겨요.', image: 'assets/review-tree/review-15.webp', channels: ['instagram', 'shortform'], quota: 15, start: 4, end: 14, stamps: 2, stickerId: 'st-perfume', benefit: '미스트 100ml', conditions: ['인스타그램 공개 계정'], mission: ['사용 장면이 담긴 릴스 또는 사진 3장', '광고(제공) 표기 포함'], eligibility: ['만 19세 이상'] },
@@ -156,7 +156,7 @@ export const CAMPAIGNS: Campaign[] = seeds.map(({ start, end, notices, visit, ..
   demo: true,
 }));
 
-export const REWARDS: Reward[] = [
+export const REWARDS: Reward[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? [] : [
   { id: 'rw-01', slug: 'ceramic-mug-set', brandId: 'jibkkumi', name: '도자기 머그 1개', intro: '손에 감기는 둥근 머그예요. 색상은 랜덤이 아닌 신청 시 선택한 색으로 보내요.', image: 'assets/review-tree/review-8.webp', cost: 4, initialStock: 12, limitPerUser: 2, shipping: '신청 후 7일 안에 발송 (데모: 실제 발송 없음)', conditions: ['국내 배송지', '교환 신청 후 취소는 준비 전까지'], notices: ['상품 이미지는 예시예요.'], demo: true },
   { id: 'rw-02', slug: 'travel-hand-cream', brandId: 'malang', name: '여행용 핸드크림 3종', intro: '가방에 쏙 들어가는 30ml 핸드크림 세트예요.', image: 'assets/review-tree/review-11.webp', cost: 3, initialStock: 20, limitPerUser: 1, shipping: '신청 후 5일 안에 발송 (데모)', conditions: ['국내 배송지'], notices: ['피부에 이상이 있으면 사용을 멈춰 주세요.'], demo: true },
   { id: 'rw-03', slug: 'cotton-tote', brandId: 'ribbonday', name: '산책 면 가방', intro: '가볍고 튼튼한 데일리 면 가방이에요.', image: 'assets/review-tree/review-16.webp', cost: 6, initialStock: 8, limitPerUser: 1, shipping: '신청 후 7일 안에 발송 (데모)', conditions: ['국내 배송지'], notices: ['세탁 시 찬물 손세탁을 권해요.'], demo: true },

@@ -31,12 +31,13 @@ export async function renderPdf(html, { footer = 'STAMPY', timeoutMs = PDF_TIMEO
   const chrome = chromePath();
   if (!chrome) throw unavailable('PDF를 만들 브라우저(Chromium)를 찾지 못했어요. STAMPY_CHROME 경로를 설정해 주세요.');
   await slot();
-  const dir = await mkdtemp(join(tmpdir(), 'stampy-pdf-'));
+  let dir;
   let proc, ws, timer;
   try {
+    dir = await mkdtemp(join(tmpdir(), 'stampy-pdf-'));
     const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
       '--remote-debugging-port=0', '--user-data-dir=' + join(dir, 'profile'), 'about:blank'];
-    if (process.getuid?.() === 0) args.unshift('--no-sandbox');
+
     proc = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'] });
     const work = (async () => {
       const url = await new Promise((resolve, reject) => {
@@ -83,12 +84,12 @@ export async function renderPdf(html, { footer = 'STAMPY', timeoutMs = PDF_TIMEO
     if (pdf.subarray(0, 5).toString() !== '%PDF-') throw unavailable('PDF 결과가 올바르지 않아요.');
     return pdf;
   } catch (error) {
-    throw error instanceof HttpError ? error : unavailable('PDF를 만들지 못했어요: ' + error.message);
+    throw error instanceof HttpError ? error : unavailable('PDF를 만들지 못했어요.');
   } finally {
     clearTimeout(timer);
     try { ws?.close(); } catch {}
     if (proc && proc.exitCode === null) proc.kill('SIGKILL');
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
+    if(dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
     release();
   }
 }

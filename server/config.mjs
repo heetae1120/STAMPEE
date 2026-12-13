@@ -19,7 +19,7 @@ export function config(e=process.env) {
   const max=Number(e.DATABASE_POOL_SIZE || 5);
   if (![port,max].every(Number.isInteger)||port<1||port>65535||max<1||max>50) throw Error('Invalid port/pool');
   const origin=hosted?e.APP_BASE_URL:'http://127.0.0.1:'+port;
-  if(hosted && (!origin || !origin.startsWith('https://') || new URL(origin).origin!==origin ||
+  if(hosted && (!origin || !URL.canParse(origin) || !origin.startsWith('https://') || new URL(origin).origin!==origin ||
       (e.PUBLIC_SITE_URL && e.PUBLIC_SITE_URL!==origin) || (e.API_BASE_URL && e.API_BASE_URL!==origin+'/api/v1')))
     throw Error('HTTPS same-origin required');
   const ssl=e.DATABASE_SSL_MODE || (hosted?'verify-full':'disable');
@@ -27,6 +27,7 @@ export function config(e=process.env) {
   const url=e.DATABASE_URL;
   if (hosted&&!url) throw Error('DATABASE_URL required');
   if(url){
+    if(!URL.canParse(url))throw Error('Invalid database URL');
     const u=new URL(url);
     if(!['postgres:','postgresql:'].includes(u.protocol)||u.search||u.hash||
        (!hosted&&(!['127.0.0.1','localhost','[::1]'].includes(u.hostname)||!u.pathname.startsWith('/stampy_'+mode))) ||

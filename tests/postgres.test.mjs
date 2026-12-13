@@ -123,3 +123,12 @@ test('production route boundary ignores even valid development cookies',async t=
   assert.equal((await send('/api/v1/health','GET','https://outside.invalid')).status,403);
   assert.deepEqual(JSON.parse((await send('/api/v1/campaigns')).body).data,[]);
 });
+
+test('hosted binding excludes seeds, inactive draft products and environment reuse',async t=>{
+  const db=await isolated(t);
+  await migrate(db,{mode:'staging'});
+  await assert.rejects(migrate(db,{mode:'production'}),/mismatch/);
+  await assert.rejects(migrate(db,{mode:'test'}),/mismatch/);
+  assert.equal((await db.query('SELECT * FROM service_products WHERE active')).rows.length,0);
+  for(const name of ['accounts','campaigns','reward_items','dev_sessions'])assert.equal((await db.query('SELECT * FROM '+name)).rows.length,0);
+});

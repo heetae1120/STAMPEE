@@ -327,7 +327,7 @@ export default function Home() {
             <h2 id="final-title" className="h1">당신의 첫 번째 보물은<br />무엇일까요?</h2>
             <p className="lead">지도를 펼치고, 마음이 가는 섬부터 들러보세요.</p>
             <Link className="btn btn-primary" to={user ? '/explore' : '/login?next=/explore'}>보물지도에서 체험단 고르기 <span className="arrow" aria-hidden="true">→</span></Link>
-            <p className="tiny muted" style={{ marginTop: 12 }}>스티커 {STICKERS.length}종 · {localCampaignMode ? '개발 서버의 가상 체험단으로 전체 과정을 확인할 수 있어요' : '데모 체험단과 상품으로 전체 과정을 체험해 볼 수 있어요'}</p>
+            <p className="tiny muted" style={{ marginTop: 12 }}>스티커 {STICKERS.length}종 · {__HOSTED__ ? '스티커북에서 모은 스티커를 확인할 수 있어요' : localCampaignMode ? '개발 서버의 가상 체험단으로 전체 과정을 확인할 수 있어요' : '데모 체험단과 상품으로 전체 과정을 체험해 볼 수 있어요'}</p>
           </Reveal>
         </div>
       </section>

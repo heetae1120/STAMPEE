@@ -1,7 +1,7 @@
 // Portable snapshots for small, trusted, non-production databases only.
 // SQL identifiers come from the destination catalog, never from the file.
 import {isDeepStrictEqual} from 'node:util';
-const skip=new Set(['schema_migrations','dev_sessions','email_outbox','background_jobs','worker_alerts']);
+const skip=new Set(['runtime_environment','schema_migrations','dev_sessions','email_outbox','background_jobs','worker_alerts']);
 const defaults=new Set(['admin_roles','reviewer_levels','reviewer_achievement_definitions','reviewer_policy',
   'automation_rules','platform_setting_versions','platform_settings','service_products','service_product_versions']);
 async function tables(tx){
