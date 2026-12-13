@@ -10,7 +10,8 @@ import {
 } from './types';
 import { BRANDS, CAMPAIGNS, REWARDS, STICKERS, VENUES, campaignStatus } from '../data/catalog';
 
-const KEY = 'stampy.demo.v1';
+
+const KEY = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? '' : 'stampy.demo.v1';
 
 export interface DemoState {
   v: 1;
@@ -35,7 +36,7 @@ function fresh(): DemoState {
   return {
     v: 1, seq: 1, users: [], sessionUserId: null, campaignEdits: {}, applications: [], reviews: [],
     ledger: [], userStickers: [], redemptions: [], inquiries: [], adminActions: [], venues: [], venueEdits: {},
-    stock: Object.fromEntries(REWARDS.map(r => [r.id, r.initialStock])),
+    stock: (typeof __HOSTED__ !== 'undefined' && __HOSTED__) ? {} : Object.fromEntries(REWARDS.map(r => [r.id, r.initialStock])),
   };
 }
 
@@ -43,6 +44,7 @@ let cache: DemoState | null = null;
 const listeners = new Set<() => void>();
 
 function read(): DemoState {
+  if (typeof __HOSTED__ !== 'undefined' && __HOSTED__) return fresh();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
@@ -70,6 +72,7 @@ export function snapshot(): DemoState {
 }
 
 function write(state: DemoState) {
+  if (typeof __HOSTED__ !== 'undefined' && __HOSTED__) throw new Error('Demo disabled');
   cache = state;
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* memory only */ }
   listeners.forEach(l => l());
@@ -80,7 +83,7 @@ export function subscribe(fn: () => void) {
   return () => { listeners.delete(fn); };
 }
 
-if (typeof window !== 'undefined') {
+if ((typeof __HOSTED__ === 'undefined'||!__HOSTED__) && typeof window !== 'undefined') {
   window.addEventListener('storage', e => {
     if (e.key === KEY) { cache = read(); listeners.forEach(l => l()); }
   });

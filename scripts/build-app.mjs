@@ -5,10 +5,11 @@ import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const BASE = process.env.BASE ?? '/STAMPY/';
+const hosted = process.argv.includes('--production');
+const BASE = hosted ? '/' : process.env.BASE ?? '/STAMPY/';
 const OUT = 'assets/app';
 const local = process.argv.includes('--phase02');
-const target = local ? '.stampy-local/web' : '.';
+const target = hosted ? 'dist' : local ? '.stampy-local/web' : '.';
 const outputDir = join(target, OUT);
 rmSync(outputDir, { recursive: true, force: true });
 
@@ -21,7 +22,7 @@ const result = await build({
   minify: true,
   target: ['es2020'],
   jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local) },
+  define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local || hosted), __HOSTED__: String(hosted) },
   legalComments: 'linked',
   chunkNames: 'chunks/[name]-[hash]',
   loader: { '.woff2': 'file' },
@@ -66,7 +67,7 @@ const shell = (title, description) => `<!doctype html>
 </html>
 `;
 const description = '새로운 브랜드를 발견하고, 직접 경험한 이야기를 남겨보세요. 차곡차곡 모은 스탬프가 진짜 선물이 됩니다.';
-for (const [path, title] of pages) {
+for (const [path, title] of hosted ? pages.slice(0,1) : pages) {
   const file = join(target, path, 'index.html');
   mkdirSync(dirname(file) || '.', { recursive: true });
   writeFileSync(file, shell(title, description));
@@ -76,4 +77,4 @@ writeFileSync(join(outputDir, 'favicon.svg'), readFileSync('app/art/favicon.svg'
 
 const bytes = Object.entries(result.metafile.outputs).filter(([f]) => f.endsWith('.js')).map(([f, o]) => [f, o.bytes]);
 const main = bytes.find(([f]) => f.endsWith('main.js'));
-console.log(`Built app: main ${Math.round(main[1] / 1024)} KiB, ${bytes.length} JS files, ${pages.length} route shells + 404.html (base ${BASE}).`);
+console.log(`Built app: main ${Math.round(main[1] / 1024)} KiB, ${bytes.length} JS files, ${(hosted?1:pages.length)} route shells + 404.html (base ${BASE}).`);

@@ -201,7 +201,7 @@ export default function Brands() {
 
         <section id="cost" className="section" aria-labelledby="cost-title">
           <h2 id="cost-title" className="h2">서비스 상품 및 예상 비용</h2>
-          {localCampaignMode&&LocalServices?<><p>개발 환경에서 예시 조건으로 계산하고 상담을 접수할 수 있어요.</p>
+          {__HOSTED__?<p>상담 서비스 준비 중이에요.</p>:localCampaignMode&&LocalServices?<><p>개발 환경에서 예시 조건으로 계산하고 상담을 접수할 수 있어요.</p>
             <Suspense fallback={<p role="status">상품을 불러오는 중…</p>}><LocalServices publicPage/></Suspense></>:
             <><p>모집 인원, 콘텐츠 채널과 운영 기간에 따라 구성이 달라져요. 비용은 상담에서 확인해 주세요.</p>
               <ul className="brands-challenges">{catalog.map(name=><li key={name}>{name} <small>상담 필요</small></li>)}</ul></>}

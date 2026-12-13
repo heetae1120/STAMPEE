@@ -143,7 +143,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
        <option value="">전체 매장</option>{venues.data?.filter(v=>!query.get('brand_id')||v.brand_id===query.get('brand_id')).map(v=><option key={v.id} value={v.id}>{v.profile.name}</option>)}
      </select></label></div>
      <Link to="/business/notifications">알림 {notices.data?.filter(n=>!n.read_at).length||''}</Link>
-     <Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>
+     {!__HOSTED__&&<Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>}
     </header>
     <main id="main" tabIndex={-1} className="biz-main">
      <p className="biz-environment">개발 환경 · 테스트 데이터만 사용</p>
@@ -181,7 +181,7 @@ export default function Portal(){
  const [revision,setRevision]=useState(0), refresh=()=>setRevision(v=>v+1);
  const auth=useBusinessData<Actor>('/me',revision);
  if(auth.error instanceof LocalError&&auth.error.status===401||auth.data&&auth.data.role!=='business')
-   return <main id="main" className="biz-signin"><h1>STAMPY 사업자 센터</h1><p>사업자 개발 계정으로 이용할 수 있어요.</p>
-     <Link className="biz-primary" to="/campaign-ops">개발 계정 선택</Link> <Link to="/brands">서비스 소개</Link></main>;
+   return <main id="main" className="biz-signin"><h1>STAMPY 사업자 센터</h1>{__HOSTED__?<p>로그인 서비스 준비 중이에요.</p>:<><p>사업자 개발 계정으로 이용할 수 있어요.</p>
+     <Link className="biz-primary" to="/campaign-ops">개발 계정 선택</Link></>} <Link to="/brands">서비스 소개</Link></main>;
  return <DataState state={auth} retry={refresh}>{actor=><Workspace actor={actor} path={path} query={query} revision={revision} refresh={refresh}/>}</DataState>;
 }

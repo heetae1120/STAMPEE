@@ -22,7 +22,15 @@
     "test:phase07": "node --test tests/phase07.test.mjs",
     "test:phase07-perf": "node --test tests/phase07-perf.test.mjs",
     "test:phase08": "node --test tests/phase08.test.mjs",
-    "test:phase08-browser": "node --test tests/phase08-browser.test.mjs"
+    "test:phase08-browser": "node --test tests/phase08-browser.test.mjs",
+    "build:production": "node scripts/build-app.mjs --production",
+    "start": "node server/hosted.mjs",
+    "start:test": "APP_ENV=test node server/start.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "worker": "node server/worker.mjs",
+    "diagnose": "node scripts/diagnose.mjs",
+    "test:infra": "node --test tests/infra.test.mjs",
+    "test:pg": "APP_ENV=test STAMPY_TEST_PG=1 node --test --test-concurrency=1 tests/postgres.test.mjs tests/phase07.test.mjs tests/phase08.test.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.1",

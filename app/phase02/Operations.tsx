@@ -49,8 +49,8 @@ export default function Operations(){
  const campaigns=useRemote<Campaign[]>(browse&&!recommended?'/campaigns?'+filters:'',rev);
  const banners=usePublishedBanners(browse?(actor?.role==='business'?'business':'reviewer'):'');
  const campaign=useRemote<Campaign>(detail?'/campaigns/'+path.split('/').pop():'',rev);
- const accounts=useRemote<Actor[]>(path==='/campaign-ops'||path==='/login'?'/dev/identities':'',rev);
- const adminAccounts=useRemote<(Actor&{adminRole:string})[]>(path==='/campaign-ops'||path==='/login'?'/dev/admin-identities':'',rev);
+ const accounts=useRemote<Actor[]>(!__HOSTED__ && (path==='/campaign-ops'||path==='/login')?'/dev/identities':'',rev);
+ const adminAccounts=useRemote<(Actor&{adminRole:string})[]>(!__HOSTED__ && (path==='/campaign-ops'||path==='/login')?'/dev/admin-identities':'',rev);
  const meta=useRemote<Meta>(campaignsView?'/meta':'',rev);
  const manage=useRemote<Campaign[]>(campaignsView&&!id?'/manage/campaigns':'',rev);
  const managed=useRemote<Management>(campaignsView&&id?'/business/campaigns/'+id+'?'+selectors:'',rev);
@@ -64,7 +64,8 @@ export default function Operations(){
  return <div className="wrap p2">
    <LocalNav actor={actor}/>
    <ErrorMessage error={error}/>
-   {accounts.key&&accounts.data&&<section><h1 className="h1">개발 계정 선택</h1>
+   {__HOSTED__ && (path==='/login'||adminPath||reviewerPath) && !actor && <p>로그인 서비스 준비 중이에요.</p>}
+   {!__HOSTED__&&accounts.key&&accounts.data&&<section><h1 className="h1">개발 계정 선택</h1>
     {actor&&<p>현재 계정: {actor.nickname}</p>}
     <div className="p2-grid">{accounts.data.map(account=><div className="card p2-panel" key={account.id}>
       <h2>{account.nickname}</h2><p>{{reviewer:'리뷰어',admin:'운영자',business:'사업자'}[account.role]}</p>
@@ -93,7 +94,7 @@ export default function Operations(){
      business:<AdminBusiness revision={rev} refresh={refresh}/>,
    }}/>}
    {my&&<ReviewerWorkspace path={path} query={query} revision={rev} refresh={refresh} account={actor?.id}/>}
-   {(adminPath&&!admin||reviewerPath&&!my)&&identity.error&&<p><Link to="/campaign-ops">역할에 맞는 개발 계정을 선택해 주세요</Link></p>}
-   {actor&&(adminPath&&!admin||reviewerPath&&!my)&&<p><Link to="/campaign-ops">이 화면에 접근할 수 있는 개발 계정 선택</Link></p>}
+   {!__HOSTED__&&(adminPath&&!admin||reviewerPath&&!my)&&identity.error&&<p><Link to="/campaign-ops">역할에 맞는 개발 계정을 선택해 주세요</Link></p>}
+   {!__HOSTED__&&actor&&(adminPath&&!admin||reviewerPath&&!my)&&<p><Link to="/campaign-ops">이 화면에 접근할 수 있는 개발 계정 선택</Link></p>}
  </div>;
 }

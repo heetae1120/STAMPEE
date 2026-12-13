@@ -276,7 +276,7 @@ export default function Home() {
           <div className="featured-head">
             <Reveal>
               <h2 id="featured-title" className="h2">지금 신청할 수 있는 체험단</h2>
-              <p className="lead">{localCampaignMode ? '개발 서버에 등록된 모집 중 체험단을 마감이 가까운 순서로 모았어요.' : '마감이 가까운 순서로 모았어요. 모든 체험단과 상품은 데모 예시예요.'}</p>
+              <p className="lead">{localCampaignMode ? '모집 중 체험단을 마감이 가까운 순서로 모았어요.' : '마감이 가까운 순서로 모았어요. 모든 체험단과 상품은 데모 예시예요.'}</p>
             </Reveal>
             <Link className="btn btn-sm" to="/experiences">전체 체험단 보기 →</Link>
           </div>

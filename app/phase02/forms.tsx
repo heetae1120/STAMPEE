@@ -110,7 +110,7 @@ export function ReviewForm({a,save}:{a:Application;save:(body:unknown)=>Promise<
 }
 export function LocalNav({actor}:{actor?:{role:string;nickname:string}}){
  return <nav className="p2-nav" aria-label="개발 체험단"><Link to="/experiences">체험단 찾기</Link>
-  <Link to="/campaign-ops">개발 계정{actor?' · '+actor.nickname:''}</Link>
+  {!__HOSTED__&&<Link to="/campaign-ops">개발 계정{actor?' · '+actor.nickname:''}</Link>}
   {actor?.role==='reviewer'&&<Link to="/my">내 체험·알림</Link>}
   {actor?.role==='admin'&&<Link to="/admin">체험단 운영</Link>}
   {actor?.role==='business'&&<Link to="/business">사업자 센터</Link>}

@@ -12,12 +12,15 @@ export const ROUTES: [string, Page][] = [
   ['/about', page(() => import('./pages/About'))],
   ['/how-it-works', page(() => import('./pages/HowItWorks'))],
   ['/explore', page(() => import('./pages/Explore'))],
+  ...(__HOSTED__ ? [] : [
   ['/experiences', page(() => import('./pages/Experiences'))],
   ['/experiences/:slug', page(() => import('./pages/ExperienceDetail'))],
   ['/rewards', page(() => import('./pages/Rewards'))],
   ['/rewards/:slug', page(() => import('./pages/RewardDetail'))],
+  ] as [string, Page][]),
   ['/brands', page(() => import('./pages/Brands'))],
   ['/faq', page(() => import('./pages/Faq'))],
+  ...(__HOSTED__ ? [] : [
   ['/login', page(() => import('./pages/Login'))],
   ['/my', page(() => import('./pages/my/MyHome'))],
   ['/my/profile', page(() => import('./pages/my/Profile'))],
@@ -27,10 +30,11 @@ export const ROUTES: [string, Page][] = [
   ['/my/reviews', page(() => import('./pages/my/MyReviews'))],
   ['/my/redemptions', page(() => import('./pages/my/Redemptions'))],
   ['/admin', page(() => import('./pages/admin/Admin'))],
+  ] as [string, Page][]),
 ];
 declare const __STAMPY_PHASE02__: boolean;
 // The design-system preview is a development tool: only the local build routes it.
-if (__STAMPY_PHASE02__) ROUTES.push(['/styleguide', page(() => import('./pages/Styleguide'))]);
+if (!__HOSTED__ && __STAMPY_PHASE02__) ROUTES.push(['/styleguide', page(() => import('./pages/Styleguide'))]);
 const NotFound = page(() => import('./pages/NotFound'));
 const LocalOperations = __STAMPY_PHASE02__ ? page(() => import('./phase02/Operations')) : null;
 

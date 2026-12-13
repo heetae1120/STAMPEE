@@ -1,3 +1,4 @@
+import {perimeter} from './security.mjs';
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -44,7 +45,7 @@ async function readBody(req) {
 function sessionCookie(value,maxAge){return 'phase02='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge;}
 function sessionToken(req){return /(?:^|;\s*)phase02=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie??'')?.[1];}
 
-route('GET',/^\/health$/,async ({tx})=>({status:'ok',database:(await tx.query('SELECT 1 AS ok')).rows[0].ok,mode:'local'}),false);
+route('GET',/^\/health$/,async ({tx,mode})=>({status:'ok',database:(await tx.query('SELECT 1 AS ok')).rows[0].ok,mode:['production','staging'].includes(mode)?mode:'local'}),false);
 route('GET',/^\/dev\/identities$/, async()=>identities,false);
 route('GET',/^\/dev\/admin-identities$/, async()=>adminIdentities.map(({id,nickname,role,adminRole})=>({id,nickname,role,adminRole})),false);
 route('POST',/^\/dev\/session$/,async({tx,b,req,res})=>{
@@ -100,8 +101,10 @@ registerReportRoutes(route);
 registerReviewerRoutes(route);
 registerAdminConsoleRoutes(route);
 
-export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd(),reportError=()=>{}}={}) {
-  if(!['development','test'].includes(mode)||process.env.NODE_ENV==='production'||process.env.STAMPY_ENV==='production')throw new Error('Phase 02 server is restricted to development/test.');
+export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=process.cwd(),reportError=()=>{}}={}) {
+  const hosted=runtime?.hosted && runtime.mode===mode && db.native && ['staging','production'].includes(mode);
+  const protect=hosted && perimeter(runtime);
+  if(!hosted && (['production','staging'].includes(process.env.APP_ENV)||!['development','test'].includes(mode)||process.env.NODE_ENV==='production'||process.env.STAMPY_ENV==='production'))throw new Error('Phase 02 server is restricted to development/test.');
   const server=createServer(async(req,res)=>{
     const requestId=randomUUID();
     const send=(status,body)=>{
@@ -110,18 +113,24 @@ export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd()
     };
     try {
       const bound=server.address();
-      const origin='http://127.0.0.1:'+bound.port;
-      requireThat(req.headers.host==='127.0.0.1:'+bound.port,'허용되지 않은 개발 서버 주소예요.',403,'FORBIDDEN');
+      res.setHeader('X-Request-Id',requestId);
+      const origin=hosted?runtime.origin:'http://127.0.0.1:'+bound.port;
+      if(!hosted)requireThat(req.headers.host==='127.0.0.1:'+bound.port,'허용되지 않은 개발 서버 주소예요.',403,'FORBIDDEN');
       const url=new URL(req.url,origin);
+      if(hosted)protect(req,res,url);
       if(!url.pathname.startsWith('/api/')){
         requireThat(req.method==='GET','허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
-        if(url.pathname==='/'){res.writeHead(302,{location:'/STAMPY/'});return res.end();}
-        if(url.pathname.startsWith('/STAMPY/')){
-          const relative=decodeURIComponent(url.pathname.slice('/STAMPY'.length));
-          if(shellPaths.test(relative)){
-            const html=(await readFile(resolve(root,'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
+        if(!hosted&&url.pathname==='/'){res.writeHead(302,{location:'/STAMPY/'});return res.end();}
+        if(hosted||url.pathname.startsWith('/STAMPY/')){
+          const relative=decodeURIComponent(hosted?url.pathname:url.pathname.slice('/STAMPY'.length));
+          if(hosted&&relative==='/assets/map-config.js'){
+            res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'});
+            return res.end('window.STAMPY_MAP_CONFIG='+JSON.stringify({naverKeyId:runtime.mapKey})+';');
+          }
+          if(shellPaths.test(relative)&&!(hosted&&/^\/(styleguide|campaign-ops)\/?$/.test(relative))){
+            const html=(await readFile(resolve(root,hosted?'dist/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
             res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
-            return res.end(html);
+            return res.end(hosted?html.replaceAll('/STAMPY/assets/','/assets/'):html);
           }
           if(/^\/(assets|vendor)\/[\w./-]+$/.test(relative)&&!relative.split('/').includes('..')){
             const file=relative==='/assets/app/phase02.css' ? resolve(root,'app/phase02/operations.css') :
@@ -129,7 +138,7 @@ export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd()
               relative==='/assets/app/business.css' ? resolve(root,'app/business/business.css') :
               relative==='/assets/app/admin.css' ? resolve(root,'app/admin/admin.css') :
               relative==='/assets/app/analytics.css' ? resolve(root,'app/analytics/analytics.css') :
-              resolve(root,relative.startsWith('/assets/app/')?'.stampy-local/web'+relative:'.'+relative);
+              resolve(root,relative.startsWith('/assets/app/')?(hosted?'dist':'.stampy-local/web')+relative:'.'+relative);
             const type=staticFiles.get(file.split('.').pop());
             if(type&&file.startsWith(resolve(root)+sep)){
               const data=await readFile(file).catch(()=>null);
@@ -142,12 +151,16 @@ export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd()
       requireThat(methods.has(req.method),'허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
       if(req.method!=='GET') requireThat(req.headers.origin===origin,'같은 개발 사이트에서 요청해 주세요.',403,'ORIGIN');
       const path=url.pathname.replace(/^\/api\/v1(?=\/)/,'');
+      if(hosted){
+        requireThat(!path.startsWith('/dev/'),'페이지를 찾을 수 없어요.',404,'NOT_FOUND');
+        requireThat(req.method==='GET' && /^\/(health|content|campaigns(?:\/[^/]+)?)$/.test(path),'인증 서비스 준비 중이에요.',401,'AUTH_REQUIRED');
+      }
       const item=routes.find(r=>r.method===req.method&&r.pattern.test(path));
       requireThat(item,'API를 찾을 수 없어요.',404,'NOT_FOUND');
       const body=req.method==='GET'?{}:await readBody(req);
       const now=clock().toISOString();
       const data=await db.transaction(async tx=>{
-        const token=sessionToken(req);
+        const token=hosted?null:sessionToken(req);
         const actor=token?(await tx.query(`SELECT u.id,u.nickname,r.role,m.organization_id FROM dev_sessions s
           JOIN accounts u ON u.id=s.account_id JOIN account_roles r ON r.account_id=u.id
           LEFT JOIN memberships m ON m.account_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(token)])).rows[0]:null;
@@ -158,8 +171,8 @@ export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd()
           requireThat(permission,'이 작업을 할 권한이 없어요.',403,'PERMISSION_DENIED');
           requirePermission(actor,permission);
         }
-        if(/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,now);
-        return item.fn({tx,actor,m:path.match(item.pattern),b:body,req,res,query:url.searchParams,now});
+        if(!hosted&&/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,now);
+        return item.fn({tx,actor,mode,m:path.match(item.pattern),b:body,req,res,query:url.searchParams,now});
       });
       const result=data instanceof AfterCommit?await data.run(db):data;
       if(result instanceof FileResult){
