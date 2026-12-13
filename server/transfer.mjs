@@ -5,6 +5,7 @@ const skip=new Set(['runtime_environment','schema_migrations','dev_sessions','em
 const defaults=new Set(['admin_roles','reviewer_levels','reviewer_achievement_definitions','reviewer_policy',
   'automation_rules','platform_setting_versions','platform_settings','service_products','service_product_versions']);
 async function tables(tx){
+  if((await tx.query('SELECT 1 FROM identity_runtime')).rows.length)throw Error('Identity databases cannot use portable snapshots');
   const rows=(await tx.query(`SELECT c.relname AS name, p.relname AS parent
     FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace
     LEFT JOIN pg_constraint k ON k.conrelid=c.oid AND k.contype='f'

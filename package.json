@@ -33,11 +33,20 @@
     "test:pg": "APP_ENV=test STAMPY_TEST_PG=1 node --test --test-concurrency=1 tests/postgres.test.mjs tests/phase07.test.mjs tests/phase08.test.mjs",
     "test:hosted": "APP_ENV=test node --test tests/hosted-browser.test.mjs",
     "check:public": "node scripts/check-public.mjs",
-    "backup:drill": "node scripts/backup-drill.mjs"
+    "backup:drill": "node scripts/backup-drill.mjs",
+    "auth:prepare": "node scripts/auth-lab.mjs",
+    "auth:up": "npm run auth:prepare && docker compose -p stampy-auth --env-file .stampy-local/compose.env -f compose.auth.yaml up -d",
+    "auth:start": "npm run build:production && node --env-file=.stampy-local/auth.env server/auth/local.mjs",
+    "auth:admin": "node --env-file=.stampy-local/auth.env scripts/admin-invite.mjs",
+    "test:auth": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/auth*.test.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.1",
+    "@supabase/auth-js": "2.120.0",
     "gsap": "3.15.1",
+    "jose": "6.3.1",
+    "oauth4webapi": "3.8.9",
+    "otpauth": "9.6.0",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
