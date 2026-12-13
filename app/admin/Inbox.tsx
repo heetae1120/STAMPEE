@@ -1,3 +1,4 @@
+import {checks,Checklist} from '../compliance/Campaign';
 import { Link, navigate } from '../router';
 import { displayTime } from '../phase02/model';
 import { DataState, useBusinessData } from '../business/model';
@@ -30,8 +31,8 @@ function Triage({item,refresh}:{item:Item;refresh:()=>void}){
 // stamps and stickers exactly once through the Phase 04 path.
 function Decide({item,refresh}:{item:Item;refresh:()=>void}){
  if(item.kind==='campaign_review')return <ConsoleForm button="검토 결과 저장" onDone={refresh} confirm="캠페인 검토 결과를 저장할까요?"
-  run={f=>send('/manage/campaigns/'+item.target+'/state',{state:f.get('state'),version:item.record_version,reason:f.get('reason')})}>
-  <div className="ac-fields"><Choice label="결과" name="state" options={{approved:'승인',changes:'보완 요청'}}/></div>
+  run={f=>send('/manage/campaigns/'+item.target+'/state',{checks:checks(f),state:f.get('state'),version:item.record_version,reason:f.get('reason')})}>
+  <Checklist/><div className="ac-fields"><Choice label="결과" name="state" options={{approved:'승인',changes:'보완 요청'}}/></div>
   <TextArea label="사유 (사업자에게 전달돼요)" name="reason" required/>
  </ConsoleForm>;
  if(item.kind==='review_moderation')return <ConsoleForm button="검수 결과 저장" onDone={refresh} confirm="리뷰 검수 결과를 저장할까요? 승인하면 스탬프가 지급돼요."

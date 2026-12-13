@@ -19,6 +19,7 @@ export const ROUTES: [string, Page][] = [
   ['/rewards/:slug', page(() => import('./pages/RewardDetail'))],
   ] as [string, Page][]),
   ['/brands', page(() => import('./pages/Brands'))],
+  ['/policies',page(()=>import('./compliance/Policies'))],
   ['/faq', page(() => import('./pages/Faq'))],
   ...(__HOSTED__ ? [] : [
   ['/login', page(() => import('./pages/Login'))],

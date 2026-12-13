@@ -12,6 +12,12 @@ export const can=(session:ConsoleSession|undefined,...permissions:string[])=>!!s
 
 export interface ConsoleSection {path:string;label:string;group:string;any:string[]}
 export const SECTIONS:ConsoleSection[]=[
+ ...(__HOSTED__?[
+  {path:'/admin/verification',label:'사업자 인증',group:'검수·정책',any:['verification.review']},
+  {path:'/admin/privacy',label:'개인정보 요청',group:'검수·정책',any:['privacy.manage']},
+  {path:'/admin/retention',label:'보존 및 파기',group:'검수·정책',any:['retention.manage']},
+  {path:'/admin/policies',label:'정책 관리',group:'검수·정책',any:['policy.manage']},
+ ]:[]),
  {path:'/admin',label:'대시보드',group:'운영',any:['dashboard.read']},
  {path:'/admin/inbox',label:'작업함',group:'운영',any:['inbox.read']},
  {path:'/admin/analytics',label:'분석 센터',group:'운영',any:['analytics.read']},

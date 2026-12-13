@@ -16,7 +16,7 @@ export async function reviewerDashboard(tx,actor){
 }
 export async function applicationDetail(tx,actor,id){
   const a=await ownApplication(tx,actor,uuid(id));
-  const {rows}=await tx.query(`SELECT c.title,c.details->>'brand' AS brand,c.announce_at,c.recruit_end,o.scheduled_at,o.preferred_at,
+  const {rows}=await tx.query(`SELECT c.title,c.stamps,c.details->>'brand' AS brand,c.announce_at,c.recruit_end,o.scheduled_at,o.preferred_at,
     o.schedule_request,o.tracking,o.shipping,o.shipped_at,o.received_at,
     r.id AS review_id,s.content,d.reason AS review_reason,rd.content AS draft
     FROM campaigns c LEFT JOIN operations o ON o.application_id=$2 LEFT JOIN reviews r ON r.application_id=$2

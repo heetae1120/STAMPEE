@@ -1,3 +1,4 @@
+import {checks,Checklist} from '../compliance/Campaign';
 
 import { auditLabel } from '../admin/auditLabels';
 import { PublicReviewer } from '../reviewer/AdminReviewer';
@@ -103,8 +104,8 @@ export function ManagerDetail({data,actor,meta,report,change,query}:{data:Manage
  return <>
   <Link to="/admin/campaigns">← 캠페인 목록</Link>
   <h1 className="h1">{c.title}</h1><p>{kinds[c.kind]} · {label(c.state)} · 기준 버전 {c.version}</p>
-  {states.length>0&&<ActionForm button="캠페인 상태 변경" run={f=>change('/manage/campaigns/'+c.id+'/state',{state:f.get('state'),version:c.version,reason:f.get('reason')})}>
-   <Select label="다음 상태" name="state" options={choices(states)}/><Area label="변경 사유" name="reason" required/>
+  {states.length>0&&<ActionForm button="캠페인 상태 변경" run={f=>change('/manage/campaigns/'+c.id+'/state',{checks:checks(f),state:f.get('state'),version:c.version,reason:f.get('reason')})}>
+   {states.includes("approved")&&<Checklist/>}<Select label="다음 상태" name="state" options={choices(states)}/><Area label="변경 사유" name="reason" required/>
   </ActionForm>}
   {(['draft','changes'].includes(c.state)||c.state==='pending'&&actor.role==='admin')&&<details className="card p2-panel"><summary>등록 내용 수정</summary>
    <CampaignForm key={c.version} campaign={c} meta={meta} admin={actor.role==='admin'} save={body=>change('/manage/campaigns/'+c.id,body,'PATCH')}/>

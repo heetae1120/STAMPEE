@@ -37,7 +37,7 @@ const mod = await import('data:text/javascript;base64,' + Buffer.from(routesBund
 const pages = [
   ['', 'STAMPY 스탬피 | 리뷰하고 스탬프 모으는 체험단'],
   ['about', 'STAMPY 소개'], ['how-it-works', '이용 방법'], ['explore', '보물지도 탐험'],
-  ['experiences', '체험단 모집'], ['rewards', '리워드샵'], ['brands', '브랜드 제휴'], ['faq', 'FAQ'],
+  ['experiences', '체험단 모집'], ['rewards', '리워드샵'], ['brands', '브랜드 제휴'], ['faq', 'FAQ'], ['policies', '약관 및 운영 정책'],
   ['login', '탐험 시작하기'], ['my', '마이페이지'], ['my/profile', '프로필'], ['my/stickerbook', '나의 스티커북'],
   ['my/stamps', '스탬프 내역'], ['my/experiences', '체험단 활동'], ['my/reviews', '리뷰 미션'],
   ['my/redemptions', '교환 신청 내역'], ['admin', '운영 대시보드'],

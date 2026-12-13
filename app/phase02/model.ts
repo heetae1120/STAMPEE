@@ -15,9 +15,10 @@ export const timing={recruit_start:'모집 시작',recruit_end:'모집 마감',a
 export const timeKeys=Object.keys(timing) as (keyof typeof timing)[];
 export type Kind=keyof typeof kinds;
 export type ChannelKey=keyof typeof channels;
-export interface Actor {verification?:string;id:string; nickname:string; role:'reviewer'|'business'|'admin'; organization_id?:string}
+export interface Actor {owner?:boolean;verification?:string;id:string; nickname:string; role:'reviewer'|'business'|'admin'; organization_id?:string}
 export interface Meta {stickers:{id:string;name:string}[]; organizations:{id:string;name:string}[]}
-export interface Campaign extends Record<keyof typeof timing,string> {
+export interface DisclosureInfo {guides?:{channel:ChannelKey;guidance:string}[];terms?:{policy:string;version:string}[]}
+export interface Campaign extends DisclosureInfo, Record<keyof typeof timing,string> {
   id:string; title:string; state:string; version:number; organization_id:string; kind:Kind; category:keyof typeof categories;
   quota:number; stamps:number; sticker_id:string; channels:ChannelKey[]; applicants?:number; distanceKm?:number|null; mapEligible?:boolean;
   application?:{id:string;status:string};
@@ -26,7 +27,8 @@ export interface Campaign extends Record<keyof typeof timing,string> {
     visit?:{address:string;latitude:number;longitude:number;naverUrl:string;hours:string;reservation:boolean;companions:number;excludedDays:number[];menu:string;extraCost:string};
     delivery?:{options:string[];method:string;expectedAt:string;feePayer:string}}
 }
-export interface Application {
+export interface Application extends DisclosureInfo {
+ stamps?:number;usage?:{conditions:string;purpose:string;channel:string;expires_at:string};
  id:string; campaign_id:string; reviewer_id:string; nickname:string; status:string; channel:ChannelKey; channel_url:string;
  message:string; plan:string; availability:string; created_at:string; title:string; kind:Kind;
  mission:string[]; benefit?:string; campaign_state?:string; experience_state?:string; scheduled_at?:string; tracking?:string; schedule_request?:string; shipping_registered?:boolean;

@@ -1,11 +1,13 @@
+import {Privacy} from '../compliance/Privacy';
+import {policyUrl,type Doc} from '../compliance/Common';
 import {useState,useEffect,type ReactNode} from 'react';
 import {api,type Actor} from '../phase02/model';
 import {Mascot} from '../art/Mascot';
 import {Layout} from '../components/Layout';
 import {useLocation} from '../router';
 
-type User=Actor&{ready:boolean;mfa:boolean;enrolled:boolean;manage:boolean;verification:string;owner:boolean};
-type Status={user:User|null;providers:string[];pending?:string;policy:string};
+type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boolean;manage:boolean;verification:string;owner:boolean};
+type Status={docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string};
 type Fields=Record<string,string>;
 type Result={url?:string;role?:string;ready?:boolean;seed?:string;status?:string};
 type AccountData={email:string;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
@@ -101,7 +103,8 @@ function Signup({st}:{st:Status}){
       </fieldset>
       {st.pending&&<><label><input name="social" type="checkbox" required/>{st.pending} 계정 연결 동의</label><p>별도 이메일 인증이 필요해요. 기존 회원은 로그인 후 계정 설정에서 연결하세요.</p></>}
       <Email/><Password create/>
-      <details><summary>개발용 정책 초안 · {st.policy}</summary><p>가상 정보로만 참여하세요. 이메일과 표시 이름은 인증과 활동 기록에 사용합니다. 마케팅은 선택 사항이며 언제든 철회할 수 있어요. 운영 정책 및 보관 기간은 검토 중입니다.</p></details>
+      <p>개발용 정책 초안 · 가상 정보만 입력하세요.</p>
+      {st.docs.map(p=><details key={p.policy}><summary>{p.title} · {p.version}</summary><p>{p.body}</p><a href={policyUrl(p.policy,p.version)} target="_blank" rel="noopener">전문 보기</a></details>)}
       <label><input type="checkbox" name="service" required/>[필수] 테스트 서비스 이용약관</label>
       <label><input type="checkbox" name="privacy" required/>[필수] 개인정보 수집·이용 동의</label>
       <label><input type="checkbox" name="marketing"/>[선택] 마케팅 소식 받기</label>
@@ -225,9 +228,9 @@ function Account({st,user}:{st:Status;user:User}){
           <label><input type="checkbox" name="notifications" defaultChecked={a.notifications}/>활동 알림</label>
           <label><input type="checkbox" name="marketing" defaultChecked={a.history.find(r=>r.policy==='marketing')?.accepted}/>마케팅 수신</label>
         </Form>
-        {a.history.map((h,i)=><p key={i}>{({service:'서비스',privacy:'개인정보',marketing:'마케팅'} as Fields)[h.policy]} · {h.version} · {h.accepted?'동의':'미동의 또는 철회'} · {new Date(h.recorded_at).toLocaleDateString('ko-KR')}</p>)}
+        {a.history.map((h,i)=><p key={i}>{({service:'서비스',privacy:'개인정보',marketing:'마케팅'} as Fields)[h.policy]??h.policy} · <a href={policyUrl(h.policy,h.version)}>{h.version}</a> · {h.accepted?'동의':'미동의 또는 철회'} · {new Date(h.recorded_at).toLocaleDateString('ko-KR')}</p>)}
       </details>
-      <Withdrawal/>
+      <Privacy/><Withdrawal/>
     </>}
   </>;
 }
@@ -236,6 +239,11 @@ function Screen({path,st}:{path:string;st:Status}){
   if(path==='/confirm')return <Confirm user={user}/>;
   if(user){
     if(user.role==='admin'&&!user.mfa)return <><Mfa user={user}/><Exit/></>;
+    if(user.requiredPolicies.length)return <><h1>개정 정책 확인</h1>
+      <Form action="reconsent" label="동의하고 계속" extra={{versions:Object.fromEntries(user.requiredPolicies.map(p=>[p.policy,p.version]))}} done={()=>go(home(user.role))}>
+       {user.requiredPolicies.map(p=><section key={p.policy}><h2>{p.title}</h2><p>{p.effective_on} 시행</p><p className="policy-copy">{p.body}</p>
+       <label><input type="checkbox" required name={'consent-'+p.policy}/>[필수] {p.title} · {p.version} 동의</label></section>)}
+      </Form><Exit/></>;
     if(!user.ready)return <Onboarding user={user}/>;
     if(path==='/account')return <Account st={st} user={user}/>;
     return <><p>현재 계정으로 이용할 수 있는 서비스를 확인하세요.</p><a href={home(user.role)}>내 서비스</a><a href="/account">계정 설정</a><Exit/></>;
@@ -267,7 +275,7 @@ export default function Gate({children}:{children:ReactNode}){
   if(!required&&!special)return children;
   if(!st||required&&!st.user)return <p role="status" className="auth-box">{error||'로그인 상태 확인 중…'}</p>;
   const u=st.user;
-  if(!special&&u?.ready&&((path.startsWith('/business')&&u.role==='business')||(path.startsWith('/admin')&&u.role==='admin'&&u.mfa)||
+  if(!special&&u?.ready&&!u.requiredPolicies.length&&((path.startsWith('/business')&&u.role==='business')||(path.startsWith('/admin')&&u.role==='admin'&&u.mfa)||
       (/^\/(my|rewards)/.test(path)&&u.role==='reviewer')))return children;
   return <Layout><section className="auth-box card">
     {!path.startsWith('/admin')&&u?.role!=='admin'&&<Mascot pose="joy" size={80}/>}

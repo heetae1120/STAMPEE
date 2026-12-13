@@ -1,3 +1,4 @@
+import {Disclosure} from '../compliance/Campaign';
 
 import { useState, type FormEvent } from 'react';
 import { Link, navigate } from '../router';
@@ -41,7 +42,7 @@ function Mission({a,refresh}:{a:ApplicationDetail;refresh:()=>void}){
    finally{setBusy(false);}
  }
  return <section className="card p2-panel" id="mission"><h2>리뷰 미션</h2>
-   <p>{channels[a.channel]} · 마감 {timeOr(a.review_due)}</p><p>혜택 {a.details.benefit}</p>
+   <p>{channels[a.channel]} · 마감 {timeOr(a.review_due)}</p><p>혜택 {a.details.benefit}</p><Disclosure item={a}/>
    {a.details.keywords.length>0&&<p>필수 정보·키워드 {a.details.keywords.join(' · ')}</p>}
    {a.details.notices.length>0&&<p>유의 사항 {a.details.notices.join(' · ')}</p>}
    <p>콘텐츠에 광고·상품 제공 사실을 표시하고, 실제 경험을 바탕으로 작성해 주세요.</p>
@@ -92,7 +93,10 @@ export function ActivityDetail({id,revision,refresh}:{id:string;revision:number;
       <p>{a.experience_state&&progressLabel(a.experience_state)} · 배송 예정 {timeOr(a.details.delivery.expectedAt)}</p>
       <p>{a.details.delivery.options.join(' · ')||'별도 옵션 없음'} · {a.details.delivery.method}</p>
       {a.tracking&&<p>송장번호 {a.tracking}</p>}
-      {a.shipping?<p>등록 배송지 {a.shipping.name} · {a.shipping.address} · {a.shipping.phone}</p>:<p>운영자가 배송 정보를 등록하면 여기에 표시돼요.</p>}
+      {a.shipping?<p>등록 배송지 {a.shipping.name} · {a.shipping.address} · {a.shipping.phone}</p>:<p>체험 배송에만 사용합니다. 가상 정보만 입력하세요.</p>}
+      {__HOSTED__&&a.campaign_state==='experiencing'&&['pending','preparing'].includes(a.experience_state??'')&&<ActionForm secondary button="배송 정보 저장" onDone={refresh} run={f=>api('/me/applications/'+a.id+'/experience',{action:'shipping_info',reason:'체험 배송',shipping:Object.fromEntries(f)})}>
+       <Field name="name" label="받는 분" required/><Field name="phone" label="배송 연락처" required/><Field name="address" label="체험 배송 주소" required/>
+      </ActionForm>}
       {['pending','preparing'].includes(a.experience_state??'')?<Link to={'/my/support?application='+id+'&kind=shipping'}>배송 정보 수정 요청</Link>:<p>발송 이후에는 배송지 변경 가능 여부를 운영자에게 문의해 주세요.</p>}
       {a.campaign_state==='experiencing'&&a.experience_state==='shipped'&&<ActionForm button="상품 수령 확인"
         run={()=>api('/me/applications/'+id+'/experience',{action:'received',reason:'리뷰어 수령 확인'})} onDone={refresh}>{null}</ActionForm>}

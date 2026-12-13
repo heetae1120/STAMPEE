@@ -20,12 +20,20 @@ const moves:Record<string,Record<string,string[]>>={
  delivery:{pending:['preparing'],preparing:['shipped'],received:['completed'],disputed:['completed']},
  editorial:{pending:['completed'],disputed:['completed']},
 };
+function Shipping({id}:{id:string}){
+ const [info,set]=useState<{name:string;phone:string;address:string}>();
+ return info?<p>{info.name} · {info.phone} · {info.address} <button onClick={()=>set(undefined)}>닫기</button></p>:
+  <ActionForm button="배송지 열람" secondary run={async f=>set(await api('/manage/applications/'+id+'/shipping',{reason:f.get('reason')}))}>
+    <Select name="reason" label="열람 목적" options={{delivery:'체험 배송',delivery_issue:'배송 문제 해결'}}/>
+  </ActionForm>;
+}
 function Experience({application:a,c,change}:{application:WorkApplication;c:BusinessCampaign;change:Change}){
  const states=moves[c.kind][a.experience_state??'']??[];
  const [action,setAction]=useState(states[0]??'');
  return <article className="biz-item">
    <h3>{a.nickname} · {label(a.experience_state??'pending')}</h3>
    {a.preferred_at&&<p>희망 일정 {displayTime(a.preferred_at)}</p>}{a.scheduled_at&&<p>예정 {displayTime(a.scheduled_at)}</p>}{a.schedule_request&&<p>일정 변경 요청 · {a.schedule_request}</p>}
+   {__HOSTED__&&a.shipping_registered&&c.state==='experiencing'&&['pending','preparing','shipped'].includes(a.experience_state??'')&&<Shipping id={a.id}/>}
    {a.tracking&&<p>송장번호 {a.tracking}</p>}
    {c.state==='experiencing'&&states.length>0&&<ActionForm button="진행 상태 저장" run={f=>change('/manage/applications/'+a.id+'/experience',
      {action:f.get('action'),reason:f.get('reason'),scheduledAt:asKst(String(f.get('scheduledAt')??'')),tracking:f.get('tracking')})}>
@@ -41,7 +49,7 @@ function Applicant({a,change,selection}:{a:WorkApplication;change:Change;selecti
  return <details className="biz-item">
    <summary><strong>{a.nickname}</strong> · {channels[a.channel]} · {label(a.status)} {a.candidate?.submitted_at?'· 후보 제출됨':''}</summary>
    <PublicReviewer application={a}/>
-   <p><a href={a.channel_url} target="_blank" rel="noopener noreferrer">콘텐츠 채널 방문</a></p>
+   {a.channel_url&&<p><a href={a.channel_url} target="_blank" rel="noopener noreferrer">콘텐츠 채널 방문</a></p>}
    <p>이전 체험 완료 {a.completed}회 · 승인 이력 {a.approved??0}회 · 이전 승인 리뷰 미션 이행률 {percent(a.mission_rate)}</p>
    <p>신청 메시지 · {a.message}</p><p>콘텐츠 계획 · {a.plan}</p>{a.availability&&<p>가능 일정 · {a.availability}</p>}
    {a.history?.length?<ul>{a.history.map((h,i)=><li key={i}>{h.title} · {categories[h.category as keyof typeof categories]??h.category}{h.region?' · '+h.region:''} · {h.review?label(h.review):'리뷰 기록 없음'}</li>)}</ul>:null}
@@ -53,6 +61,7 @@ function Content({a,c}:{a:WorkApplication;c:BusinessCampaign}){
  const [status,setStatus]=useState('');
  return <article className="biz-item"><h3>{a.nickname} · {channels[a.channel]}</h3>
    <p>{label(a.review_status??'')} {a.submitted_at?'· '+displayTime(a.submitted_at):''}</p>
+   {__HOSTED__&&<p>{a.usage?<>이용 범위 · {a.usage.purpose} · {a.usage.channel} · {displayTime(a.usage.expires_at)}까지 · {a.usage.conditions}</>:'광고 등 콘텐츠 재사용 권한 없음'}</p>}
    <p>제출 시 체크한 미션 {a.content?.missions.length??0} / {c.details.mission.length} {a.review_reason?'· '+a.review_reason:''}</p>
    {a.content&&<ul>{[a.content.url,...a.content.additional].map((url,i)=><li key={i}>
      <a href={url} target="_blank" rel="noopener noreferrer">{i===0?'원문 열기':'추가 콘텐츠 '+i}</a>

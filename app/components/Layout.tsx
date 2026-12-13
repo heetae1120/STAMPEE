@@ -128,12 +128,12 @@ export function Layout({ children }: { children: ReactNode }) {
             <div>
               <Link to="/" className="brand"><Mascot pose="joy" size={46} /><span className="brand-word"><b>STAMPY</b><small>리뷰하고 스탬프 모으는 체험단</small></span></Link>
               <p className="footer-note">스탬피는 브랜드 체험 · 솔직한 리뷰 · 스탬프 적립 · 상품 교환을 잇는 체험단 플랫폼이에요. 리뷰 보상은 평가 내용이 아니라 체험과 미션 수행에 대해서만 지급돼요.</p>
-              <p className="footer-note">[회사명] · 대표 [이름] · 사업자등록번호 [번호] · <Link to="/classic.html">이전 사이트 보기</Link></p>
+              <p className="footer-note">운영 사업자 정보 확정 전 · <Link to="/classic.html">이전 사이트 보기</Link></p>
             </div>
             <div className="footer-cols">
               <div><h3>탐험하기</h3><Link to="/explore">보물지도</Link><Link to="/experiences">체험단 찾기</Link><Link to="/experiences?view=map">내 주변 지도</Link><Link to="/rewards">리워드샵</Link></div>
               <div><h3>나의 모험</h3><Link to="/my/stickerbook">스티커북</Link><Link to="/my/stamps">스탬프 내역</Link><Link to="/my/reviews">리뷰 미션</Link></div>
-              <div><h3>STAMPY</h3><Link to="/about">소개</Link><Link to="/how-it-works">이용 방법</Link><Link to="/brands">사장님·브랜드 제휴</Link><Link to="/faq">FAQ</Link></div>
+              <div><h3>STAMPY</h3><Link to="/about">소개</Link><Link to="/how-it-works">이용 방법</Link><Link to="/brands">사장님·브랜드 제휴</Link><Link to="/faq">고객지원</Link><Link to="/policies?policy=service">이용약관</Link><Link to="/policies?policy=privacy">개인정보 처리방침</Link><Link to="/policies">운영 정책</Link></div>
             </div>
           </div>
         </footer>
