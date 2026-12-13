@@ -39,6 +39,7 @@ if (!__HOSTED__ && __STAMPY_PHASE02__) ROUTES.push(['/styleguide', page(() => im
 const NotFound = page(() => import('./pages/NotFound'));
 const LocalOperations = __STAMPY_PHASE02__ ? page(() => import('./phase02/Operations')) : null;
 
+const Checkout = __HOSTED__ ? page(() => import('./commerce/Orders')) : null;
 const BusinessPortal = __STAMPY_PHASE02__ ? page(() => import('./business/Portal')) : null;
 
 const Gate=__HOSTED__&&document.querySelector('meta[name="stampy-auth"]')?lazy(()=>import('./auth/Gate')):null;
@@ -50,6 +51,7 @@ function Routes() {
   const { path } = useLocation();
   const first = useRef(true);
   let Comp: Page = NotFound;
+  if(Checkout && path.startsWith('/checkout/'))Comp=Checkout;
   let params: Record<string, string> = {};
   for (const [pattern, C] of ROUTES) {
     const m = match(pattern, path);

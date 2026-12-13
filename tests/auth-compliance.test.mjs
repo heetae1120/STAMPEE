@@ -1,3 +1,4 @@
+import {directory,desk,pay} from './helpers/commerce.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {lab,signup} from './helpers/identity.mjs';
@@ -194,7 +195,8 @@ test('Verified organization still needs approval and channel checks, limited app
     delivery:{options:['기본'],method:'가상 배송',expectedAt:at(10),feePayer:'brand'}});
   for(const mission of ['높은 별점 필수','검색 순위 보장','구글 지도 리뷰 작성','추천 문구 필수'])
     await r('ops',p,{...input,mission:[mission]},422);
-  let c=await r('ops',p,input);
+  const location=await directory(ctx);await r('ops',desk+'samples',{});
+  let c=await r('brand','/business/campaigns',{...input,brand_id:location.brand_id});
   const change=(state,extra={},expect)=>r('ops',p+'/'+c.id+'/state',{state,version:c.version,reason:'시험',...extra},expect);
   const set=(enabled,version)=>r('ops',consolePath+'channels',{channel:'blog',mission:enabled?'experience':'none',enabled,version,guidance:'협찬과 추가 보상 공개'});
   await set(false,1);
@@ -207,6 +209,7 @@ test('Verified organization still needs approval and channel checks, limited app
     Object.assign(tx,{mode:'production',vault:{}});
     await assert.rejects(assertCampaign(tx,c,'scheduled',{},{}),{code:'NO_ENTITLEMENT'});
   });
+  await change('scheduled',{},403);await pay(ctx,c);
   c=await change('scheduled');
   clock.now=new Date(at(2));
   const detail=await r('guest','/campaigns/'+c.id);

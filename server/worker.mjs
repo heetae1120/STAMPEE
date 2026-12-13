@@ -1,3 +1,5 @@
+import {commerceTick} from './commerce/tick.mjs';
+import {paymentGateway} from './commerce/gateway.mjs';
 import {setTimeout as wait} from 'node:timers/promises';
 import {config} from './config.mjs';
 import {connect} from './postgres.mjs';
@@ -10,11 +12,13 @@ async function main(){
   const c=config();
   if(!c.url)throw Error('Shared PostgreSQL required');
   const db=await connect(c);
+  const gateway=paymentGateway(db,c);
   const tasks=handlers(adapters(c));
   let stop=false;
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{stop=true});
   try{
     do{
+      await commerceTick(db,gateway,c.mode);
       await schedule(db);
       let job;
       while(!stop && (job=await runOne(db,tasks))){

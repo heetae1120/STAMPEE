@@ -96,3 +96,19 @@ test('Post-approval database failure, network loss, campaign change and recovery
  assert.equal((await r('brand',next.path)).entitlement,'review_required');
  assert.equal((await db.query('SELECT * FROM simulated_pg')).rowCount,2);
 });
+test('One assigned purchase, separate reservation, automatic single consumption and capacity guard',async t=>{
+ const ctx=await setup(t),{request:r,clock,at,db}=ctx;
+ const c=await approve(ctx),o=await pay(ctx,c),path=base+'orders/'+o.id;
+ const other=await approve(ctx);
+ await r('ops','/manage/campaigns/'+other.id+'/state',{reason:'검토',state:'scheduled',version:other.version},403);
+ await db.query('UPDATE campaigns SET quota=20 WHERE id=$1',[c.id]);
+ assert((await r('brand',path+'/publish',{})).blocked);
+ await db.query('UPDATE campaigns SET quota=2 WHERE id=$1',[c.id]);
+ assert.equal((await r('brand',path+'/publish',{})).state,'scheduled');
+ await r('brand',path+'/publish',{},409);
+ clock.now=new Date(at(2));
+ await Promise.all([r('guest','/campaigns/'+c.id),r('brand',path)]);
+ const opened=await r('brand',path);
+ assert.equal(opened.entitlement,'consumed');
+ assert.equal(opened.events.filter(e=>e.kind==='consumed').length,1);
+});

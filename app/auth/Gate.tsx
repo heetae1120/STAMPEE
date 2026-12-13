@@ -269,7 +269,7 @@ function Screen({path,st}:{path:string;st:Status}){
 export default function Gate({children}:{children:ReactNode}){
   const {path,full}=useLocation();
   const {value:st,error}=useData<Status>('status');
-  const required=/^\/(my|business|admin|rewards|onboarding|account)(\/|$)/.test(path);
+  const required=/^\/(my|business|checkout|admin|rewards|onboarding|account)(\/|$)/.test(path);
   const special=/^\/(signup|forgot|login|admin-login|confirm|account|onboarding)$/.test(path);
   useEffect(()=>{
     if(!st)return;
@@ -283,13 +283,13 @@ export default function Gate({children}:{children:ReactNode}){
       }).catch(()=>{if(required)location.reload()});
     };
     document.addEventListener('visibilitychange',check);
-    if(!st.user&&required)location.replace((path.startsWith('/admin')?'/admin-login':'/login')+'?next='+encodeURIComponent(full));
+    if(!st.user&&required)location.replace((path.startsWith('/admin')?'/admin-login':'/login')+'?next='+encodeURIComponent(path.startsWith('/checkout/')?'/business/orders':full));
     return ()=>document.removeEventListener('visibilitychange',check);
   },[st,required,full,path]);
   if(!required&&!special)return children;
   if(!st||required&&!st.user)return <p role="status" className="auth-box">{error||'로그인 상태 확인 중…'}</p>;
   const u=st.user;
-  if(!special&&u?.ready&&!u.requiredPolicies.length&&((path.startsWith('/business')&&u.role==='business')||(path.startsWith('/admin')&&u.role==='admin'&&u.mfa)||
+  if(!special&&u?.ready&&!u.requiredPolicies.length&&(((path.startsWith('/business')||path.startsWith('/checkout/'))&&u.role==='business')||(path.startsWith('/admin')&&u.role==='admin'&&u.mfa)||
       (/^\/(my|rewards)/.test(path)&&u.role==='reviewer')))return children;
   return <Layout><section className="auth-box card">
     {!path.startsWith('/admin')&&u?.role!=='admin'&&<Mascot pose="joy" size={80}/>}

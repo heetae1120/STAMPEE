@@ -1,5 +1,6 @@
+import {permit} from './commerce/publication.mjs';
 
-import {assertCampaign,disclosure,permittedChannels} from './compliance/campaigns.mjs';
+import {assertCampaign,disclosure} from './compliance/campaigns.mjs';
 import {randomUUID} from 'node:crypto';
 import { campaignInput, requireThat, text, choice, uuid } from './validation.mjs';
 import { notify, audit, one } from './records.mjs';
@@ -26,17 +27,14 @@ export function manageable(actor, campaign) {
 }
 
 export async function refreshStates(tx, now) {
-  const due = (await tx.query(`SELECT id,state,recruit_end,organization_id,channels FROM campaigns
+  const due = (await tx.query(`SELECT * FROM campaigns
     WHERE (state='scheduled' AND recruit_start <= $1) OR (state='open' AND recruit_end <= $1)
     ORDER BY id FOR UPDATE`, [now])).rows;
   for (const c of due) {
     const next = Date.parse(c.recruit_end) <= Date.parse(now) ? 'closed' : 'open';
-    if(next==='open'){
-      const gate=(await tx.query(`SELECT 1 FROM organization_checks o JOIN verification_cases v USING(organization_id) WHERE organization_id=$1 AND o.state='verified' AND v.state='verified'
-        AND EXISTS(SELECT FROM members m WHERE m.account_id=o.owner_id AND m.status='ACTIVE')
-        AND NOT EXISTS(SELECT 1 FROM runtime_environment WHERE mode IN ('production','staging'))`,[c.organization_id])).rows.length;
+    if(c.state==='scheduled'){
       const gated=(await tx.query("SELECT 1 FROM identity_runtime UNION ALL SELECT 1 FROM runtime_environment WHERE mode IN ('production','staging')")).rows.length;
-      if(gated&&(!gate||!await permittedChannels(tx,c.channels)))continue;
+      if(gated&&!await permit(tx,c,next,now))continue;
     }
     await audit(tx,null,c.id,'campaign.state',c.id,'모집 일정 자동 반영',{from:c.state,to:next});
     await tx.query('UPDATE campaigns SET state=$2,version=version+1 WHERE id=$1',[c.id,next]);
@@ -115,6 +113,7 @@ export async function moveCampaign(tx,actor,id,body,now) {
   }
   const reason = text(body.reason,'reason',500);
   const published = ['scheduled','open'].includes(next);
+  if(tx.vault&&published)requireThat(await permit(tx,c,next,now),'유효한 구매 권리가 필요해요.',403,'NO_ENTITLEMENT');
   const row = (await tx.query(`UPDATE campaigns SET state=$2,version=version+1,published_at=CASE
     WHEN $3 THEN COALESCE(published_at, $4::timestamptz) ELSE published_at END WHERE id=$1 RETURNING *`,
   [id,next,published,now])).rows[0];

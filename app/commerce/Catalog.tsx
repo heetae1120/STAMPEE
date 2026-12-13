@@ -83,7 +83,7 @@ export function Breakdown({s}:{s:Snapshot}){
  {s.policies.map(p=><details key={p.title}><summary>{p.title} · {p.version}</summary><p>{p.body}</p></details>)}
  </section>;
 }
-type Buy=(q:Quote,c:Catalog)=>ReactNode;
+export type Buy=(q:Quote,c:Catalog)=>ReactNode;
 function Pick({data,buy}:{data:Catalog;buy?:Buy}){
  const {query}=useLocation();
  const [id,set]=useState(query.get('product')??data.products[0]?.code);

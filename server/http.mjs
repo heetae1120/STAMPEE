@@ -30,7 +30,7 @@ const routes=[];
 function route(method,pattern,fn,auth=true,permission) { routes.push({method,pattern,fn,auth,permission}); }
 const staticFiles=new Map([['js','text/javascript'],['css','text/css'],['svg','image/svg+xml'],['png','image/png'],
   ['webp','image/webp'],['jpg','image/jpeg'],['jpeg','image/jpeg'],['woff2','font/woff2']]);
-const shellPaths=/^\/(?:|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|policies|login|signup|forgot|account|confirm|admin-login|onboarding|my(?:\/[a-z0-9-]+)*|admin(?:\/[a-z0-9-]+)*|styleguide|campaign-ops|business(?:\/[a-z0-9-]+)*)(?:\/)?$/;
+const shellPaths=/^\/(?:|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|policies|checkout\/(?:success|fail)|login|signup|forgot|account|confirm|admin-login|onboarding|my(?:\/[a-z0-9-]+)*|admin(?:\/[a-z0-9-]+)*|styleguide|campaign-ops|business(?:\/[a-z0-9-]+)*)(?:\/)?$/;
 async function readBody(req,limit=64*1024) {
   if(!String(req.headers['content-type']).startsWith('application/json'))throw new HttpError(415,'CONTENT_TYPE','JSON 요청이 필요해요.');
   const chunks=[];

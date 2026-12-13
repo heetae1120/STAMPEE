@@ -7,6 +7,7 @@ export function log(event,mode,requestId){
 }
 export function perimeter(runtime){
   const {mapKey}=runtime;
+  const toss=runtime.gateway?.mode==='TEST'?' https://*.tosspayments.com':'';
   const maps=mapKey?' https://*.map.naver.com https://*.pstatic.net':'';
   const buckets=new Map();
   return (req,res,url)=>{
@@ -15,7 +16,7 @@ export function perimeter(runtime){
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(self)');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; script-src 'self'"+maps+"; connect-src 'self'"+maps);
+    res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; script-src 'self'"+maps+toss+"; connect-src 'self'"+maps+toss+"; frame-src 'self'"+toss);
     requireThat(req.headers.host===new URL(origin).host && url.origin===origin &&
       (!req.headers.origin||req.headers.origin===origin),'허용되지 않은 출처예요.',403,'ORIGIN');
     if(!url.pathname.startsWith('/api/'))return;

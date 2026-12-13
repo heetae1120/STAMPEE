@@ -1,6 +1,7 @@
+import {canApply} from './commerce/publication.mjs';
 
 import {access,seal} from './compliance/common.mjs';
-import {entitlement,permittedChannels} from './compliance/campaigns.mjs';
+import {permittedChannels} from './compliance/campaigns.mjs';
 import { reviewerRestriction } from './reviewer-profile.mjs';
 import { refreshGrowth } from './reviewer-growth.mjs';
 import { randomUUID } from 'node:crypto';
@@ -22,7 +23,7 @@ export async function apply(tx,actor,id,b,now) {
   reviewer(actor);
   requireThat(!await reviewerRestriction(tx,actor.id),'현재 새 체험단 신청이 제한돼 있어요. 운영자에게 문의해 주세요.',403,'ACTIVITY_RESTRICTED');
   const c=await getCampaign(tx,id,true);
-  if(tx.vault)requireThat((await entitlement(tx,c.organization_id)).canRunTest,'현재 모집이 제한된 조직입니다.',403,'NO_ENTITLEMENT');
+  if(tx.vault)requireThat(await canApply(tx,c),'현재 모집이 제한된 조직입니다.',403,'NO_ENTITLEMENT');
   requireThat(c.state==='open' && Date.parse(c.recruit_start)<=Date.parse(now) &&
     Date.parse(now)<Date.parse(c.recruit_end),'모집 중인 체험단에만 신청할 수 있어요.');
   requireThat(b.agree===true,'필수 조건에 동의해 주세요.',422,'VALIDATION');

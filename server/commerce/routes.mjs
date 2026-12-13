@@ -1,3 +1,4 @@
+import {publish} from './publication.mjs';
 import {checkout,confirm,recover} from './payments.mjs';
 import {createOrder,cancel,orders} from './orders.mjs';
 import {quote} from './pricing.mjs';
@@ -11,6 +12,7 @@ export function commerceRoutes(route){
   route('POST',/^\/business\/commerce\/orders\/([^/]+)\/checkout$/,checkout);
   route('POST',/^\/business\/commerce\/confirm$/,confirm);
   route('POST',/^\/business\/commerce\/orders\/([^/]+)\/recover$/,recover);
+  route('POST',/^\/business\/commerce\/orders\/([^/]+)\/publish$/,publish);
   const admin=(method,path,permission,fn)=>route(method,new RegExp('^/admin/console/commerce/'+path+'$'),fn,true,permission);
   admin('GET','orders(?:/([^/]+))?','finance.read',orders);
   admin('POST','orders/([^/]+)/recover','finance.reconcile',recover);

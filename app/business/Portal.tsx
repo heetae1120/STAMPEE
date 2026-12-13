@@ -1,3 +1,4 @@
+import {Orders,buy} from '../commerce/Orders';
 import {Store} from '../commerce/Catalog';
 import {Verification} from '../compliance/Verification';
 import { Mascot } from '../art/Mascot';
@@ -15,7 +16,7 @@ import { CampaignWork } from './Work';
 import { BusinessAnalytics } from './Analytics';
 
 const menus={business:'개요',campaigns:'캠페인',applicants:'신청자',reviews:'리뷰 콘텐츠',reports:'결과 보고서',analytics:'성과 분석',brands:'브랜드',venues:'매장',
- notifications:'알림',services:'상품·비용',inquiries:'문의',settings:'설정',...(__HOSTED__?{verification:'사업자 인증',shop:'모집 상품 구매'}:{})};
+ notifications:'알림',services:'상품·비용',inquiries:'문의',settings:'설정',...(__HOSTED__?{verification:'사업자 인증',shop:'모집 상품 구매',orders:'주문·결제'}:{})};
 const statuses=['draft','pending','changes','approved','scheduled','open','closed','selecting','experiencing','reviewing','completed','cancelled','archived'];
 const detailPath=(c:BusinessCampaign)=>'/business/campaigns/'+c.id;
 const progress:Record<string,number>={draft:0,changes:0,pending:1,approved:2,scheduled:2,open:3,closed:4,selecting:4,experiencing:5,reviewing:6,completed:7};
@@ -148,7 +149,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
      {__HOSTED__?<Link to="/account">계정 설정</Link>:<Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>}
     </header>
     <main id="main" tabIndex={-1} className="biz-main">
-     <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?'수동 인증 승인 · 유료 모집 권리 없음':'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
+     <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?'사업자 인증 승인 · 시험 구매만 지원':'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
      {__HOSTED__&&group==='verification'&&<Verification owner={actor.owner}/>}
      {listPage&&<>
        <div className="biz-page-heading"><div><h1>{group==='business'?'사업자 대시보드':menus[group as keyof typeof menus]}</h1>
@@ -170,7 +171,8 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
          <CampaignWork verified={actor.verification==='verified'} key={id} id={id!} query={query} refresh={refresh} revision={revision} brands={brandList} venues={venueList} meta={data}/>}</DataState>
      }</DataState>}</DataState>}
      {group==='analytics'&&<BusinessAnalytics query={query}/>}
-     {__HOSTED__&&group==='shop'&&<Store/>}
+     {__HOSTED__&&group==='shop'&&<Store buy={buy}/>}
+     {__HOSTED__&&group==='orders'&&<Orders/>}
      {__HOSTED__&&group==='services'&&<Link className="btn" to="/business/shop">판매 상품과 확정 견적</Link>}
      {group==='services'&&<><h1>서비스 상품과 예상 비용</h1><Services/></>}
      {group==='notifications'&&<Notifications rev={revision} refresh={refresh}/>}

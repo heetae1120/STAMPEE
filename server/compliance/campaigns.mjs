@@ -9,7 +9,7 @@ export async function entitlement(tx,org){
   const row=await one(tx,`SELECT o.state='verified' AND c.state='verified'
     AND EXISTS(SELECT FROM members m WHERE m.account_id=o.owner_id AND m.status='ACTIVE') AS verified
     FROM organization_checks o LEFT JOIN verification_cases c USING(organization_id) WHERE o.organization_id=$1 FOR SHARE OF o`,[org]);
-  return {verified:!!row.verified,canPurchase:false,paidPublication:false,canRunTest:!!row.verified&&tx.mode==='test'};
+  return {verified:!!row.verified,canPurchase:false,paidPublication:false,canRunTest:!!row.verified&&(tx.mode==='test'||tx.mode==='staging'&&tx.gateway?.mode==='TEST')};
 }
 export async function permittedChannels(tx,channels){
   const rules=(await channelRules(tx)).filter(r=>channels.includes(r.channel));

@@ -1,3 +1,4 @@
+import {directory,desk,pay} from './helpers/commerce.mjs';
 import {verify} from "./helpers/compliance.mjs";
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -180,6 +181,7 @@ test('Verified test fixture → campaign → review and rewards, admin and busin
   await admin();
   await verify(ctx,brand);
   for(const who of ['rookie','active','excellent'])await member(who);
+  ctx.location=await directory(ctx);await r('ops',desk+'samples',{});ctx.purchase=c=>pay(ctx,c);
   const {campaign,applications,review}=await standardCampaign(ctx,{organization_id:brand.organization_id});
   await r('active','/reviewer/applications/'+applications.rookie.id,undefined,404);
   const rights='/reviewer/usage/'+review.id;
