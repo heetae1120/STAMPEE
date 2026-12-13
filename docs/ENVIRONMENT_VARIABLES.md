@@ -47,3 +47,19 @@
 | STAMPY_TEST_PG, STAMPY_PERF_CAMPAIGNS, STAMPY_PERF_REVIEWERS, STAMPY_PERF_LIMIT_MS | 테스트 도우미의 PG 선택 1, 성능 규모 150·20과 한도 5000 ms 기본 | 테스트만 |
 
 모든 PROVIDER 기본값은 disabled다. 로컬 mock, local, outbox는 호스팅에서 거절한다. 선택된 공급자 값과 키 존재 여부는 진단용이다. Toss 키 접두 검사 외 타 공급자의 프로젝트·키 소속은 자동 판별할 수 없으므로 환경별 계정과 비밀 저장소를 물리적으로 분리한다. 키 등록만으로 외부 연동 검증을 인정하지 않는다. npm run auth:start와 auth:admin, test:auth는 .stampy-local/auth.env를 사용한다.
+
+## Phase 11 등록표
+
+기본은 서버 설정이다. 아래 식별자는 공개용으로 발급될 수 있어도 현재 브라우저에 전달하지 않는다. 실습과 staging은 운영 리소스와 분리한다. 적용 전에 해당 환경의 비밀 저장소에 등록하고 서버·워커를 재시작한다. 운영 비밀과 로컬 예시 파일을 섞지 않는다.
+
+| 변수 | 필요 여부, 공개 범위와 형식 | 등록처와 미설정 결과 | 확인 |
+|---|---|---|---|
+| SEARCH_INDEXING | 선택, 서버 정책. 개발·시험 disabled. 운영 공개 승인 뒤에만 approved | 웹 서버. 미지정 시 전부 차단 | /robots.txt, /sitemap.xml, test:seo |
+| GOOGLE_SITE_VERIFICATION, NAVER_SITE_VERIFICATION | 선택, 확인 문자열. 시험은 빈 값, 운영은 각 소유권 확인 화면의 공개 코드 | Search Console·서치어드바이저. 존재 진단만 지원. DNS 또는 HTML 확인 절차 별도 | /admin/operations, 공급자 소유권 확인 |
+| KAKAO_JS_KEY | 선택 공개 앱 키. 시험·운영 앱별 값 | 카카오 앱 키. SDK 자동 로드 없음 | 도메인 등록과 승인된 공유 카드 확인 |
+| GA4_MEASUREMENT_ID, GA4_DEBUG | 선택 공개 G-측정ID, true/false. 운영 false | GA4 웹 스트림. 없으면 직접 미리보기 없음 | test:marketing, 승인 후 DebugView |
+| GTM_CONTAINER_ID | 선택 공개 GTM-컨테이너ID, 환경별 분리 | GTM 관리. 있으면 Google 직접 경로 대신 dataLayer 미리보기 | test:marketing, 승인 후 Tag Assistant |
+| META_PIXEL_ID | 선택 공개 숫자 ID. 시험과 운영 데이터 소스 분리 | 이벤트 관리자. 없으면 Pixel 미리보기 없음 | test:marketing |
+| META_CAPI_ACCESS_TOKEN | 선택 **서버 비밀**. 시험·운영에 각각 발급, 예시 비움 | 이벤트 관리자 서버 연결. 없으면 CAPI 미리보기 없음 | test:marketing, 승인 후 테스트 이벤트 중복 확인 |
+
+공급자 환경 변수의 형식·계약·검증 경로는 [서비스별 등록표](FINAL_SERVICE_SETUP_GUIDE.md)와 함께 사용한다. 승인 전 검색 플래그를 바꾸지 않는다. GA4·GTM·Meta·Sentry 외부 전송 및 운영 결제는 값 등록만으로 실행되지 않는다. 진단은 키 원문을 출력하지 않는다.
