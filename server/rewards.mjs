@@ -32,6 +32,8 @@ export async function catalog(tx, actor) {
   const items = (await tx.query(`SELECT i.id,i.name,i.description,i.digital,i.cost,i.stock,i.per_account_limit,
       (SELECT count(*)::int FROM reward_redemptions r WHERE r.item_id=i.id AND r.account_id=$1 AND r.status IN ('requested','fulfilled')) AS redeemed
     FROM reward_items i WHERE i.active ORDER BY i.cost, i.id`, [actor.id])).rows;
+  // Preserve the public shape for existing non-digital catalog records.
+  for(const item of items)if(!item.digital)delete item.digital;
   return { items, balance: await balance(tx, actor.id), enabled: await rewardConfig.redemptionEnabled(tx) };
 }
 import {conversion} from './measurement.mjs';
