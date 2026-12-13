@@ -97,6 +97,7 @@ export function CampaignWork({id,query,refresh,revision,brands,venues,meta,verif
  return <DataState state={result} retry={refresh}>{({campaign:c,applicants,audit})=><>
    <p className="biz-caption">{c.details.brand} {c.details.venue&&'· '+c.details.venue}</p>
    <h1>{c.title}</h1><span className="biz-badge">{label(c.state)}</span>
+   {__HOSTED__&&c.state==='approved'&&<Link className="btn" to={'/business/shop?campaign='+id}>확정 견적과 주문</Link>}
    {query.get('saved')&&<p role="status">{query.get('saved')==='review'?'운영자에게 검토를 요청했어요.':'임시저장했어요.'}</p>}
    <nav className="biz-tabs" aria-label="캠페인 업무">{Object.entries(tabs).map(([key,name])=><Link key={key} to={root+id+'?tab='+key} aria-current={tab===key?'page':undefined}>{name}</Link>)}</nav>
    {tab==='edit'&&['draft','changes'].includes(c.state)&&<Wizard verified={verified} key={c.version} campaign={c} brands={brands} venues={venues} meta={meta}/>}

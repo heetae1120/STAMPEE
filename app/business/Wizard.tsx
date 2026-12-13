@@ -7,7 +7,9 @@ import { errorText, type BusinessCampaign, type DirectoryRecord } from './model'
 
 const steps=['기본 설정','체험 혜택','모집 조건','리뷰 미션','최종 검토'];
 export default function Wizard({campaign,brands,venues,meta,verified}:{verified?:boolean;campaign?:BusinessCampaign;brands:DirectoryRecord[];venues:DirectoryRecord[];meta:Meta}){
- const [step,setStep]=useState(0),[kind,setKind]=useState<Kind>(campaign?.kind??'visit');
+ const from=__HOSTED__&&!campaign?new URLSearchParams(location.search):null;
+ const initialKind=from?.get('kind');
+ const [step,setStep]=useState(0),[kind,setKind]=useState<Kind>(campaign?.kind??(initialKind==='editorial'||initialKind==='delivery'?initialKind:'visit'));
  const [brand,setBrand]=useState(campaign?.brand_id??brands[0]?.id??''),[busy,setBusy]=useState(false);
  const [preview,setPreview]=useState<FormData>(),[message,setMessage]=useState('');
  const form=useRef<HTMLFormElement>(null), heading=useRef<HTMLHeadingElement>(null);
@@ -64,7 +66,7 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
      <Field label="대표 이미지 HTTPS 주소" name="image" value={d?.image} type="url"/>
    </div>
    <div className="biz-checks" role="group" aria-label="콘텐츠 채널">{Object.entries(channels).map(([key,n])=><label key={key}>
-     <input type="checkbox" name="channels" value={key} defaultChecked={campaign?.channels.includes(key as keyof typeof channels)??key==='blog'}/> {n}</label>)}</div></fieldset>
+     <input type="checkbox" name="channels" value={key} defaultChecked={campaign?.channels.includes(key as keyof typeof channels)??from?.get('channels')?.split(',').includes(key)??key==='blog'}/> {n}</label>)}</div></fieldset>
    <fieldset data-step hidden={step!==1}><legend className="biz-sr">체험 혜택</legend><div className="biz-fields">
      <Area label="제공 상품·서비스와 수량" name="offer" value={d?.offer} required/>
      <Area label="제공 혜택 및 추가 비용 안내" name="benefit" value={d?.benefit} required/>
@@ -76,7 +78,7 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
        <Select label="배송비 부담" name="feePayer" value={d?.delivery?.feePayer} options={{brand:'브랜드',reviewer:'리뷰어'}}/></>}
    </div></fieldset>
    <fieldset data-step hidden={step!==2}><legend className="biz-sr">모집 조건</legend><div className="biz-fields">
-     <Field label="모집 인원" name="quota" type="number" value={campaign?.quota??5} required/>
+     <Field label="모집 인원" name="quota" type="number" value={campaign?.quota??(Number(from?.get('quota'))||5)} required/>
      {kind!=='visit'&&<Field label="활동 지역" name="region" value={d?.region}/>}
      {timeKeys.map(key=><Field key={key} label={timing[key]+' (KST)'} name={key} type="datetime-local" value={campaign?localTime(campaign[key]):undefined} required/>)}
      <Area label="신청 자격 · 줄마다 하나" name="eligibility" value={d?.eligibility}/>

@@ -1,3 +1,4 @@
+import {Store} from '../commerce/Catalog';
 import {Verification} from '../compliance/Verification';
 import { Mascot } from '../art/Mascot';
 
@@ -14,7 +15,7 @@ import { CampaignWork } from './Work';
 import { BusinessAnalytics } from './Analytics';
 
 const menus={business:'개요',campaigns:'캠페인',applicants:'신청자',reviews:'리뷰 콘텐츠',reports:'결과 보고서',analytics:'성과 분석',brands:'브랜드',venues:'매장',
- notifications:'알림',services:'상품·비용',inquiries:'문의',settings:'설정',...(__HOSTED__?{verification:'사업자 인증'}:{})};
+ notifications:'알림',services:'상품·비용',inquiries:'문의',settings:'설정',...(__HOSTED__?{verification:'사업자 인증',shop:'모집 상품 구매'}:{})};
 const statuses=['draft','pending','changes','approved','scheduled','open','closed','selecting','experiencing','reviewing','completed','cancelled','archived'];
 const detailPath=(c:BusinessCampaign)=>'/business/campaigns/'+c.id;
 const progress:Record<string,number>={draft:0,changes:0,pending:1,approved:2,scheduled:2,open:3,closed:4,selecting:4,experiencing:5,reviewing:6,completed:7};
@@ -169,6 +170,8 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
          <CampaignWork verified={actor.verification==='verified'} key={id} id={id!} query={query} refresh={refresh} revision={revision} brands={brandList} venues={venueList} meta={data}/>}</DataState>
      }</DataState>}</DataState>}
      {group==='analytics'&&<BusinessAnalytics query={query}/>}
+     {__HOSTED__&&group==='shop'&&<Store/>}
+     {__HOSTED__&&group==='services'&&<Link className="btn" to="/business/shop">판매 상품과 확정 견적</Link>}
      {group==='services'&&<><h1>서비스 상품과 예상 비용</h1><Services/></>}
      {group==='notifications'&&<Notifications rev={revision} refresh={refresh}/>}
      {group==='inquiries'&&<Inquiries query={query} rev={revision} refresh={refresh}/>}

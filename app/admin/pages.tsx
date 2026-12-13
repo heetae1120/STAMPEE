@@ -1,3 +1,4 @@
+import {CatalogAdmin} from '../commerce/Catalog';
 import {PrivacyAdmin,RetentionAdmin} from '../compliance/Privacy';
 import {VerificationAdmin} from '../compliance/Verification';
 import {PolicyAdmin} from '../compliance/Policies';
@@ -16,6 +17,7 @@ export interface PageContext {query:URLSearchParams;revision:number;refresh:()=>
 // Console sections added in Phase 06 sub-phases; each one checks its own permissions on the server.
 export function consolePages({query,revision,refresh}:PageContext):Record<string,(session:ConsoleSession)=>ReactNode>{
  return {
+  '/admin/commerce':()=><CatalogAdmin/>,
   '/admin/verification':()=><VerificationAdmin id={query.get('id')}/>,
   '/admin/privacy':()=><PrivacyAdmin/>,
   '/admin/retention':()=><RetentionAdmin/>,

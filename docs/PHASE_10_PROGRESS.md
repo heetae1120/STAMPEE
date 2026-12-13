@@ -7,3 +7,5 @@
 10-A-1 완료. 015·catalog·권한·routes와 테스트 작성. 계정 PG에서 버전 불변 및 중지 1건 PASS.
 
 10-A-2 완료. pricing 및 Phase 03 수량 함수 연결. 실제 PG 2건 PASS. 가격·세금·옵션·쿠폰 검증. 다음은 선택·관리 화면.
+
+10-A-3 완료. Catalog·Portal·Wizard·Work와 관리자 화면 연결. typecheck 및 운영 빌드 PASS. 다음은 주문 불변 스냅샷과 권리.
