@@ -1,3 +1,4 @@
+import {authorized} from '../activation.mjs';
 import {STICKERS} from '../../app/data/catalog.ts';
 import {audit} from '../records.mjs';
 import {loadAdminAccess,requirePermission} from '../admin-permissions.mjs';
@@ -49,7 +50,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
   }
   async function bootstrap(email){
     const {mail}=await db.transaction(tx=>invite(tx,address(email),'SUPER_ADMIN'));
-    await provider.deliver(mail);
+    await provider.deliver(mail,db);
   }
   async function signIn(tx,req,res,s){
     if(!s.verified_at||s.status!=='ACTIVE')deny();
@@ -109,7 +110,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     full(s,path==='/privacy'||path.startsWith('/privacy/')||path.startsWith('/reviewer/usage/'));
     if(path.startsWith('/reviewer/')||path.startsWith('/me/applications/')||path==='/me/activity')forbidden(s.role==='reviewer');
     if(path.startsWith('/admin/'))forbidden(s.role==='admin');
-    if(s.role==='admin'&&/\/(settings|marketing|operations|commerce|verification|evidence|privacy|retention|policies|channels|shipping|roles|stamps\/adjust|private|reveal|refunds|reviewer-support|business-inquiries|support|disputes)(\/|$)/.test(path))recent(s);
+    if(s.role==='admin'&&/\/(settings|redemptions|marketing|operations|commerce|verification|evidence|privacy|retention|policies|channels|shipping|roles|stamps\/adjust|private|reveal|refunds|reviewer-support|business-inquiries|support|disputes)(\/|$)/.test(path))recent(s);
     if(s.role==='business'){
       if(!s.owner&&path==='/business/settings'&&req.method!=='GET')forbidden(false);
       if(s.verification!=='verified'){
@@ -144,7 +145,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       if(action==='logout'){if(s)await stopTracking(tx,s.account_id);await sec.logout(tx,req,res);return ok}
       if(action==='signup'){
         await guard(tx,'signup');
-        requireThat(!c.hosted,'필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
+        requireThat(!c.hosted||authorized(c,'signup')&&env.PUBLIC_SIGNUP_ENABLED==='true','필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
         forbidden(!s);
         const identity=b.social===true&&await oauth.pending(tx,req,true);
         if(b.social===true)forbidden(identity);
@@ -286,7 +287,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       requireThat(false,'요청을 확인해 주세요.',404,'NOT_FOUND');
     });
     if(result?.mail){
-      await provider.deliver(result.mail);
+      await provider.deliver(result.mail,db);
       return ok;
     }
     return result;

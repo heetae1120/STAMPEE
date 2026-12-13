@@ -1,3 +1,4 @@
+import {inboxPrefix} from '../../server/auth/provider.mjs';
 import {paymentGateway} from '../../server/commerce/gateway.mjs';
 import {randomUUID} from 'node:crypto';
 import {readFile,readdir,stat} from 'node:fs/promises';
@@ -17,6 +18,7 @@ export async function inbox(address,template){
   const dir='.stampy-local/inbox/';
   const messages=[];
   for(const file of await readdir(dir)){
+    if(!file.startsWith(inboxPrefix))continue;
     const m=JSON.parse(await readFile(dir+file,'utf8'));
     if(m.template===template&&m.to===address)messages.push({...m,mtime:(await stat(dir+file)).mtimeMs});
   }

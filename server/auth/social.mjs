@@ -1,3 +1,4 @@
+import {authorized} from '../activation.mjs';
 import * as oauth from 'oauth4webapi';
 import {callbacks} from '../providers.mjs';
 import {choice,requireThat} from '../validation.mjs';
@@ -14,7 +15,7 @@ export function social(c,e,sec,mock){
   for(const [name,[issuer,authorize,token,profile]] of Object.entries(endpoints)){
     const prefix=name.toUpperCase();
     const id=e[prefix+'_CLIENT_ID'],secret=e[prefix+'_CLIENT_SECRET'];
-    if(mock||c.hosted&&id&&secret)configured[name]={
+    if(mock||authorized(c,'social')&&id&&secret)configured[name]={
       as:{issuer:mock||issuer,authorization_endpoint:(mock||issuer)+authorize,token_endpoint:(mock||issuer)+token},
       client:{client_id:mock?name:id},secret:mock?random():secret,profile:mock?mock+'/'+name:profile,
       redirect:c.origin+callbacks[name],pkce:!!mock||name==='kakao'||e.NAVER_PKCE==='true'

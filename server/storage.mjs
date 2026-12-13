@@ -1,3 +1,4 @@
+import {authorized} from './activation.mjs';
 import {randomUUID,createHmac,timingSafeEqual,randomBytes} from 'node:crypto';
 import {mkdir,writeFile,readFile,unlink} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -61,7 +62,7 @@ export function localStorage(root){
 }
 
 // Separate namespace for encrypted business evidence. No public URL or anonymous reads.
-export function evidenceStorage(c,e,root='.stampy-local/private-evidence'){
+export function evidenceStorage(c,e,root='.stampy-local/private-evidence',transport=fetch){
   const idPath=id=>{if(!valid.test(id))deny();return join(root,id)};
   if(!c.hosted&&c.mode==='test')return {
     async put(bytes){
@@ -73,12 +74,12 @@ export function evidenceStorage(c,e,root='.stampy-local/private-evidence'){
     get:id=>readFile(idPath(id)),
     remove:id=>unlink(idPath(id)).catch(error=>{if(error.code!=='ENOENT')throw error})
   };
-  if(c.hosted&&c.mode==='staging'&&c.selected.STORAGE==='supabase'&&e.EVIDENCE_STORAGE_APPROVED==='true'
+  if(c.hosted&&(authorized(c,'evidence')||c.mode==='staging'&&transport!==fetch)&&c.selected.STORAGE==='supabase'&&e.EVIDENCE_STORAGE_APPROVED==='true'
       &&e.SUPABASE_SERVER_SECRET_KEY&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(e.SUPABASE_URL)){
     const request=async(method,id,body)=>{
       idPath(id);
       const key=e.SUPABASE_SERVER_SECRET_KEY;
-      const res=await fetch(e.SUPABASE_URL+'/storage/v1/object/stampy-private/evidence/'+id,{
+      const res=await transport(e.SUPABASE_URL+'/storage/v1/object/stampy-private/evidence/'+id,{
         method,body,headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/octet-stream'},
         redirect:'error',signal:AbortSignal.timeout(8000)});
       if(!res.ok&&!(method==='DELETE'&&res.status===404))deny();

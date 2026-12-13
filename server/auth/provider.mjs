@@ -1,3 +1,5 @@
+import {authorized} from '../activation.mjs';
+import {deliverMail,stageMail} from '../delivery.mjs';
 import {decodeJwt} from 'jose';
 import {AuthClient} from '@supabase/auth-js';
 import {randomUUID} from 'node:crypto';
@@ -5,19 +7,21 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {requireThat} from '../validation.mjs';
 import {adapters} from '../providers.mjs';
 
+// Namespace synthetic messages so parallel test processes never open another run's mail.
+export const inboxPrefix=process.env.NODE_TEST_CONTEXT?randomUUID()+'-':'';
 export const deny=()=>requireThat(false,'이메일과 비밀번호 또는 계정 상태를 확인해 주세요.',401,'CREDENTIALS');
-export function identityProvider(c,e){
+export function identityProvider(c,e,transport=fetch){
   const local=!c.hosted && c.mode==='test';
   const url=local?e.SUPABASE_AUTH_URL:e.SUPABASE_URL+'/auth/v1';
   if(c.selected.AUTH!=='supabase'||!e.SUPABASE_SERVER_SECRET_KEY||!e.SUPABASE_PUBLISHABLE_KEY||
     !(local ? url==='http://127.0.0.1:59999' && c.selected.EMAIL==='outbox' :
-      c.hosted && c.mode==='staging' && /^https:\/\/[a-z0-9-]+\.supabase\.co\/auth\/v1$/.test(url) &&
+      c.hosted && ((authorized(c,'identity')&&authorized(c,'email'))||(c.mode==='staging'&&transport!==fetch)) && /^https:\/\/[a-z0-9-]+\.supabase\.co\/auth\/v1$/.test(url) &&
       c.selected.EMAIL==='resend' && e.RESEND_API_KEY && e.EMAIL_FROM && e.AUTH_SEND_ENABLED==='true'))
     throw Error('Auth configuration incomplete or policies pending');
   const client=key=>new AuthClient({url,headers:{apikey:key,Authorization:'Bearer '+key},
     autoRefreshToken:false,persistSession:false,detectSessionInUrl:false,
     fetch:async(input,init)=>{
-      try{return await fetch(input,{...init,signal:AbortSignal.timeout(8000),redirect:'error'})}
+      try{return await transport(input,{...init,signal:AbortSignal.timeout(8000),redirect:'error'})}
       catch{return Response.json({message:'Unavailable'},{status:503})}
     }});
   const admin=client(e.SUPABASE_SERVER_SECRET_KEY).admin;
@@ -55,21 +59,15 @@ export function identityProvider(c,e){
       if(!user?.email_confirmed_at||user.email!==member.email||user.id!==member.auth_subject||user.aud!=='authenticated')deny();
     },
     async queue(tx,mail){
+      await stageMail(tx,mail);
       if(local && mail.accountId && ['reset','verify'].includes(mail.template))
         await email.send(tx,mail,randomUUID());
     },
-    async deliver(mail){
-      if(local){
+    async deliver(mail,db){
+      return deliverMail(db,c,e,mail,async()=>{
         await mkdir('.stampy-local/inbox',{recursive:true,mode:0o700});
-        await writeFile('.stampy-local/inbox/'+randomUUID()+'.json',JSON.stringify(mail),{flag:'wx',mode:0o600});
-        return;
-      }
-      const subject={verify:'이메일 인증',reset:'비밀번호 재설정',change:'이메일 변경',team:'조직 초대',admin:'운영자 초대'}[mail.template];
-      const response=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
-        headers:{Authorization:'Bearer '+e.RESEND_API_KEY,'Content-Type':'application/json'},
-        body:JSON.stringify({from:e.EMAIL_FROM,to:[mail.to],subject:'[STAMPY] '+subject,
-          text:subject+'을 진행하려면 아래 주소를 열어 주세요. 요청하지 않았다면 무시하세요.\n'+mail.link})});
-      if(!response.ok)fail();
+        await writeFile('.stampy-local/inbox/'+inboxPrefix+randomUUID()+'.json',JSON.stringify(mail),{flag:'wx',mode:0o600});
+      },transport);
     }
   };
 }

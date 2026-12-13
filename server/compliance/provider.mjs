@@ -6,7 +6,7 @@ export function registry(c,e,transport=fetch){
   if(name==='mock'&&c.mode==='test'&&!c.hosted){
     return {name,lookup:async operation=>operation==='status'?'mock_active':'mock_match'};
   }
-  if(name!=='nts'||!c.hosted||c.mode!=='staging'||!e.NTS_SERVICE_KEY||e.NTS_LOOKUP_ENABLED!=='true')
+  if(transport===fetch||name!=='nts'||!c.hosted||c.mode!=='staging'||!e.NTS_SERVICE_KEY||e.NTS_LOOKUP_ENABLED!=='true')
     return {name:'disabled',lookup:async()=>requireThat(false,'외부 조회 설정이 필요합니다. 수동 검수는 가능합니다.',503,'NOT_CONFIGURED')};
   return {name,async lookup(operation,info){
     choice(operation,'operation',['status','validate']);

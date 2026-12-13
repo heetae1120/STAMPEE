@@ -21,7 +21,8 @@ export async function event(tx,o,kind,actor,now,amount=0,ref='once'){
  if(messages[kind]){
   const key='sale:'+inserted.id;
   await notify(tx,o.buyer,'payment',o.id,'시험 주문 '+o.number+' · '+messages[kind],key);
-  await tx.query("INSERT INTO email_outbox VALUES($1,'payment',$2,'mock_queued',now()) ON CONFLICT DO NOTHING",[key,o.buyer]);
+  await tx.query("INSERT INTO delivery_attempts(template,sale_event,state) VALUES('payment',$1,'held') ON CONFLICT DO NOTHING",[inserted.id]);
+  if(o.mode==='MOCK')await tx.query("INSERT INTO email_outbox VALUES($1,'payment',$2,'mock_queued',now()) ON CONFLICT DO NOTHING",[key,o.buyer]);
  }
 }
 export async function alert(tx,o,kind,now){
