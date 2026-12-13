@@ -24,3 +24,7 @@ UI를 만들거나 고치기 전에 반드시 DESIGN.md를 읽고, 규칙과 다
 - 보상 연출(`app/reviewer/StampGrant.tsx`)은 서버 원장의 승인 적립 뒤에만, 계정별로 한 번만, 건너뛸 수 있게, 동작 줄이기를 지켜서 보일 것. `docs/MOTION_GUIDELINES.md`.
 - 입력칸 테두리는 `--field-line`, 넘치는 표는 `ScrollArea`로 감쌀 것. `docs/ACCESSIBILITY_GUIDELINES.md`.
 - 검증: `npm run test:phase08`, `npm run build:phase02` 후 `npm run test:phase08-browser`.
+
+## Phase 09-A 운영 기반
+
+[환경 구분](docs/PRODUCTION_ARCHITECTURE.md)과 [작업자](docs/WORKER_ARCHITECTURE.md)를 확인한다. 개발 전용 진입점과 운영 진입점을 분리한다. 운영 라우트를 추가할 때는 익명 GET 허용 목록·인증·서버 권한·데이터 격리를 함께 검토한다. DB 변경 후 PGlite와 실제 PG 양쪽에서 검증한다. 검증 결과의 로컬·모의·외부 범위를 구분한다.

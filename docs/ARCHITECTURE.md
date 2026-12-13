@@ -1,5 +1,7 @@
 # 운영 아키텍처
 
+최신 운영 기반은 [Phase 09-A 아키텍처](PRODUCTION_ARCHITECTURE.md)를 따른다. 아래는 단계별 설계 당시의 기록이다.
+
 ## Phase 02에서 구현한 구성
 
 같은 출처의 Node HTTP 서버와 PGlite 파일형 PostgreSQL을 사용한다. SQL은 PostgreSQL 구문과 트랜잭션으로 작성했다. 이 파일형 엔진은 개발·테스트용이며, 추후 공유 PostgreSQL 연결과 인증 어댑터는 별도 개발한다. 운영/정적 배포 시 개발 서버와 계정 전환 라우트는 실행되지 않는다. 일반 빌드는 개발 UI를 포함하지 않으며 로컬 빌드는 `.stampy-local/web`에 쓴다. 데이터는 `.stampy-local/pgdata`에 기본 저장한다. [PGlite 파일 저장 방식](https://pglite.dev/docs/filesystems)

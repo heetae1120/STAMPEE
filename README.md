@@ -1,5 +1,12 @@
 # STAMPY 스탬피
 
+## Phase 09-A 운영 기반
+
+Node.js 24에서 npm ci 후 로컬 개발은 `PORT=3000 npm run dev:phase02`, 별도 운영 빌드는 `npm run build:production`을 사용합니다. 실제 가입과 결제는 비활성 상태입니다. 공개 데모는 기존 방식으로 유지합니다.
+
+- [결과 및 차단 항목](docs/PHASE_09_A_REPORT.md) · [구조](docs/PRODUCTION_ARCHITECTURE.md) · [로컬 PostgreSQL 실습](docs/POSTGRESQL_MIGRATION_GUIDE.md)
+- [외부 서비스 등록 안내](docs/EXTERNAL_SERVICE_SETUP_GUIDE.md) · [체크리스트](docs/INTEGRATION_STATUS.md) · [환경 변수](docs/ENVIRONMENT_VARIABLES.md)
+
 **경험을 모으는 가장 즐거운 모험.** 브랜드 체험단에 참여하고, 리뷰 미션을 완료해 스탬프와 스티커를 모으고, 모은 스탬프를 브랜드 상품으로 교환하는 체험단 플랫폼입니다. 보물지도(Treasure Map)와 스티커북(Sticker Collection)을 하나로 묶은 세계관으로 사이트 전체를 새로 만들었습니다.
 
 **사이트 주소:** [https://heetae1120.github.io/STAMPY/](https://heetae1120.github.io/STAMPY/)

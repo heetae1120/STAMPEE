@@ -1,0 +1,7 @@
+# STAMPY 작업 지침
+
+- UI 변경 전에 DESIGN.md와 CLAUDE.md를 읽고 기존 브랜드와 업무 규칙을 유지한다.
+- 개발은 Node 24와 npm ci, npm run dev:phase02를 사용한다. 클라우드에서 PORT=3000을 권장한다. 공개 npm run build는 추적된 Pages 파일을 바꾼다. 호스팅 검증은 npm run build:production을 쓴다.
+- 적용한 이관 SQL은 수정하지 않는다. append-only 원장·감사 기록과 서버 권한 검사를 유지한다. 운영 환경에 개발 시드, 계정 선택, 모의 결제를 넣지 않는다.
+- npm run typecheck, npm run test:infra와 변경 영역의 기존 회귀 테스트를 실행한다. [PG 실습](docs/POSTGRESQL_MIGRATION_GUIDE.md)은 격리된 로컬 DB에서만 한다.
+- 외부 키, 개인 정보, 덤프를 커밋하지 않는다. 실제 연동·발송·계약·배포는 별도 승인 대상이다. [09-A 인계](docs/PHASE_09_A_REPORT.md)를 참조한다.
