@@ -1,9 +1,9 @@
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 // HTML for the PDF report, rendered by a local Chromium (see pdf.mjs). Everything comes from the stored
 // snapshot, every value is HTML-escaped, and the page needs no network: the Pretendard font is loaded from the
-// repository by file URL. Colors and sizes follow DESIGN.md tokens (ink text, grape single-hue bars, ivory panels).
-const FONT = pathToFileURL(fileURLToPath(new URL('../../assets/fonts/PretendardVariable.woff2', import.meta.url))).href;
+// repository as inline WOFF2. Colors and sizes follow DESIGN.md tokens (ink text, grape single-hue bars, ivory panels).
+const FONT = 'data:font/woff2;base64,' + readFileSync(new URL('../../assets/fonts/PretendardVariable.woff2', import.meta.url)).toString('base64');
 const T = { ink: '#4A3A42', ink2: '#6f5e66', line: '#eadcc6', ivory: '#FFFCF5', grape: '#7652BA', lav: '#ece5fe', warn: '#b7791f', ok: '#3f8f5f' };
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
