@@ -20,7 +20,9 @@ export async function pending(tx,id,role){
     AND impact='reconsent' AND audience IN ('all',$1) ORDER BY policy,published_at DESC`,[role]);
   const accepted=await rows(tx,`SELECT DISTINCT ON(e.policy) e.policy,e.accepted,p.published_at FROM consent_events e JOIN policy_versions p USING(policy,version)
     WHERE account_id=$1 ORDER BY e.policy,e.id DESC`,[id]);
-  return docs.filter(d=>!accepted.some(e=>e.policy===d.policy&&e.accepted&&+new Date(e.published_at)>=+new Date(d.published_at)));
+  const needed=docs.filter(d=>!accepted.some(e=>e.policy===d.policy&&e.accepted&&+new Date(e.published_at)>=+new Date(d.published_at)));
+  if(!needed.length)return [];
+  return (await catalog(tx)).filter(p=>needed.some(n=>n.policy===p.policy));
 }
 export async function recordConsent(tx,id,name,accepted,doc){
   const p=doc??await currentPolicy(tx,name);
@@ -28,7 +30,7 @@ export async function recordConsent(tx,id,name,accepted,doc){
 }
 export async function reaccept(tx,s,b){
   const docs=await pending(tx,s.account_id,s.role);
-  requireThat(docs.length&&docs.every(d=>b.versions?.[d.policy]===d.version),'최신 정책과 필수 동의를 확인해 주세요.',422,'CONSENT');
+  requireThat(b.accepted===true&&docs.length&&docs.every(d=>b.versions?.[d.policy]===d.version),'최신 정책과 필수 동의를 확인해 주세요.',422,'CONSENT');
   for(const d of docs)await recordConsent(tx,s.account_id,d.policy,true,d);
   await access(tx,s.account_id,s.account_id,'policy.reconsent');
   return {ok:true};

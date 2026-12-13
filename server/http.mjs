@@ -183,6 +183,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       const data=await db.transaction(async tx=>{
         Object.assign(tx,{requestId,mode,onRollback:rollback});
         const token=site?null:sessionToken(req);
+        tx.identify=id=>{subject=id};
         const actor=auth?await auth.actor(tx,req,path,item.auth):token?(await tx.query(`SELECT u.id,u.nickname,r.role,m.organization_id FROM dev_sessions s
           JOIN accounts u ON u.id=s.account_id JOIN account_roles r ON r.account_id=u.id
           LEFT JOIN memberships m ON m.account_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(token)])).rows[0]:null;
@@ -195,7 +196,8 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           requirePermission(actor,permission);
         }
         if((!hosted||auth)&&/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,now);
-        if(auth&&path==='/reviewer/profile'&&req.method==='PATCH')await access(tx,actor.id,actor.id,'account.profile');
+        if(auth&&req.method==='PATCH'&&['/reviewer/profile','/business/settings'].includes(path))
+          await access(tx,actor.id,actor.organization_id??actor.id,path==='/reviewer/profile'?'account.profile':'account.organization');
         return item.fn({tx,actor,mode,m:path.match(item.pattern),b:body,req,res,query:url.searchParams,now});
       });
       rollback.length=0;

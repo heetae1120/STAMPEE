@@ -76,5 +76,18 @@ test('Mobile owner submits evidence and administrator manually approves the down
  await open('brand','/policies?policy=privacy&version=test-09b');
  await waitFor('.policy-copy');
  assert(await widthFits(),'policy mobile width');
+ const revision={policy:'service',version:'browser-c',title:'시험 서비스 약관',body:'새 가상 안내',reason:'확인',effective:'2026-01-01',impact:'reconsent'};
+ for(const action of ['draft','approve','publish'])await r('ops','/admin/console/policies',{...revision,action});
+ await open('brand','/business');
+ await waitFor('[data-action=reconsent]');
+ assert(!await evaluate('document.querySelector("[name=consent-service]").checked'));
+ await open('brand','/account');
+ await hasText('계정 및 개인정보 관리');
+ await open('brand','/business');
+ await waitFor('[name=consent-service]');
+ await click('[name=consent-service]');
+ await click('[data-action=reconsent] button');
+ await waitFor('.biz-environment');
+ assert.equal((await r('brand','/auth/status')).user.requiredPolicies.length,0);
  assert.deepEqual(exceptions,[]);
 });

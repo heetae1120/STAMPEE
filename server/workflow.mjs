@@ -1,6 +1,6 @@
 
 import {access,seal} from './compliance/common.mjs';
-import {entitlement} from './compliance/campaigns.mjs';
+import {entitlement,permittedChannels} from './compliance/campaigns.mjs';
 import { reviewerRestriction } from './reviewer-profile.mjs';
 import { refreshGrowth } from './reviewer-growth.mjs';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +27,7 @@ export async function apply(tx,actor,id,b,now) {
     Date.parse(now)<Date.parse(c.recruit_end),'모집 중인 체험단에만 신청할 수 있어요.');
   requireThat(b.agree===true,'필수 조건에 동의해 주세요.',422,'VALIDATION');
   const channel=choice(b.channel,'channel',c.channels);
+  if(tx.vault)requireThat(await permittedChannels(tx,[channel]),'현재 모집이 중단된 채널입니다.',403,'CHANNEL');
   const row=(await tx.query(`INSERT INTO applications(id,campaign_id,reviewer_id,channel,channel_url,message,plan,availability)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(campaign_id,reviewer_id) DO NOTHING RETURNING *`,
   [randomUUID(),id,actor.id,channel,https(b.channelUrl,'channelUrl'),text(b.message,'message',2000),

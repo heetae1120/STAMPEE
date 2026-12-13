@@ -1,4 +1,4 @@
-import {one,audit} from '../records.mjs';
+import {one} from '../records.mjs';
 import {requireThat,choice,yes,integer,text,uuid} from '../validation.mjs';
 import {forbidden} from '../auth/security.mjs';
 import {access,secure,rows,seal,open,version} from './common.mjs';

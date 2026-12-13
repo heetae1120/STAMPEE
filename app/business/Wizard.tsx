@@ -6,7 +6,7 @@ import { Link, navigate } from '../router';
 import { errorText, type BusinessCampaign, type DirectoryRecord } from './model';
 
 const steps=['기본 설정','체험 혜택','모집 조건','리뷰 미션','최종 검토'];
-export default function Wizard({campaign,brands,venues,meta}:{campaign?:BusinessCampaign;brands:DirectoryRecord[];venues:DirectoryRecord[];meta:Meta}){
+export default function Wizard({campaign,brands,venues,meta,verified}:{verified?:boolean;campaign?:BusinessCampaign;brands:DirectoryRecord[];venues:DirectoryRecord[];meta:Meta}){
  const [step,setStep]=useState(0),[kind,setKind]=useState<Kind>(campaign?.kind??'visit');
  const [brand,setBrand]=useState(campaign?.brand_id??brands[0]?.id??''),[busy,setBusy]=useState(false);
  const [preview,setPreview]=useState<FormData>(),[message,setMessage]=useState('');
@@ -106,7 +106,7 @@ export default function Wizard({campaign,brands,venues,meta}:{campaign?:Business
    <div className="biz-actions">
     {step>0&&<button type="button" onClick={()=>{setStep(n=>n-1);setMessage('');}}>이전 단계</button>}
     {step<4?<button type="button" className="biz-primary" onClick={advance}>다음 단계</button>:
-      <><button type="submit" value="draft" disabled={busy}>임시저장</button><button type="submit" value="review" className="biz-primary" disabled={busy}>{busy?'저장 중…':'저장하고 검토 요청'}</button></>}
+      <><button type="submit" value="draft" disabled={busy}>임시저장</button><button type="submit" value="review" className="biz-primary" disabled={busy||(__HOSTED__&&!verified)}>{busy?'저장 중…':__HOSTED__&&!verified?'사업자 인증 후 검토 요청':'저장하고 검토 요청'}</button></>}
    </div>
  </form>;
 }

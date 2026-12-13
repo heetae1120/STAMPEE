@@ -90,7 +90,7 @@ function ReportView({id,revision}:{id:string;revision:number}){
  </Section>}</DataState>;
 }
 const tabs={overview:'현황',applicants:'신청자',progress:'체험 진행',reviews:'리뷰 콘텐츠',report:'보고서',clone:'복제·재진행'};
-export function CampaignWork({id,query,refresh,revision,brands,venues,meta}:{id:string;query:URLSearchParams;refresh:()=>void;revision:number;brands:DirectoryRecord[];venues:DirectoryRecord[];meta:Meta}){
+export function CampaignWork({id,query,refresh,revision,brands,venues,meta,verified}:{verified?:boolean;id:string;query:URLSearchParams;refresh:()=>void;revision:number;brands:DirectoryRecord[];venues:DirectoryRecord[];meta:Meta}){
  const tab=query.get('tab')??'overview';
  const result=useBusinessData<BusinessDetail>(root+id+'?'+query,revision);
  const change:Change=async(url,body,method)=>{await api(url,body,method);refresh();};
@@ -99,7 +99,7 @@ export function CampaignWork({id,query,refresh,revision,brands,venues,meta}:{id:
    <h1>{c.title}</h1><span className="biz-badge">{label(c.state)}</span>
    {query.get('saved')&&<p role="status">{query.get('saved')==='review'?'운영자에게 검토를 요청했어요.':'임시저장했어요.'}</p>}
    <nav className="biz-tabs" aria-label="캠페인 업무">{Object.entries(tabs).map(([key,name])=><Link key={key} to={root+id+'?tab='+key} aria-current={tab===key?'page':undefined}>{name}</Link>)}</nav>
-   {tab==='edit'&&['draft','changes'].includes(c.state)&&<Wizard key={c.version} campaign={c} brands={brands} venues={venues} meta={meta}/>}
+   {tab==='edit'&&['draft','changes'].includes(c.state)&&<Wizard verified={verified} key={c.version} campaign={c} brands={brands} venues={venues} meta={meta}/>}
    {tab==='overview'&&<>
     <Section title="모집과 체험 일정"><p>{kinds[c.kind]} · {c.quota}명 모집 · {c.channels.map(k=>channels[k]).join(', ')}</p>
       <ol className="biz-timeline">{timeKeys.map(k=>{const done=stateOrder.indexOf(c.state)>=reachedAt[k];

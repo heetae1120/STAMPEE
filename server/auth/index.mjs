@@ -15,9 +15,9 @@ const ok={ok:true};
 const safeActor=s=>({id:s.account_id,owner:s.owner,nickname:s.nickname,role:s.role,verification:s.verification,organization_id:s.organization_id});
 const status=s=>s?{...safeActor(s),requiredPolicies:s.pending,ready:!!s.onboarded_at,mfa:!!s.mfa_at,enrolled:!!s.enrolled_at,
   manage:s.permissions?.includes('admin.permission.manage')&&!!s.mfa_at,verification:s.verification,owner:s.owner}:null;
-function full(s){
+function full(s,rights=false){
   needed(s);
-  requireThat(!s.pending?.length,'개정 정책 동의가 필요해요.',403,'CONSENT_REQUIRED');
+  requireThat(rights||!s.pending?.length,'개정 정책 동의가 필요해요.',403,'CONSENT_REQUIRED');
   forbidden(s.onboarded_at);
   if(s.role==='admin')forbidden(s.mfa_at);
 }
@@ -98,9 +98,10 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     tx.vault=vault;
     tx.registry=lookup;
     tx.member=s;
+    tx.identify?.(s?.account_id??null);
     tx.reauthenticate=async password=>provider.check(s,password);
     if(!required&&(!s||s.pending.length||!s.onboarded_at||s.role==='admin'&&!s.mfa_at))return null;
-    full(s);
+    full(s,path==='/privacy'||path.startsWith('/privacy/')||path.startsWith('/reviewer/usage/'));
     if(path.startsWith('/reviewer/')||path.startsWith('/me/applications/')||path==='/me/activity')forbidden(s.role==='reviewer');
     if(path.startsWith('/admin/'))forbidden(s.role==='admin');
     if(s.role==='admin'&&/\/(verification|evidence|privacy|retention|policies|channels|shipping|roles|stamps\/adjust|private|reveal|refunds|reviewer-support|business-inquiries|support|disputes)(\/|$)/.test(path))recent(s);
@@ -133,7 +134,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         const {docs,version}=await signupPolicies(tx);
         return {user:status(s),providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,policy:version,docs};
       }
-      if(s&&['email','change','password','preferences','withdraw','unlink'].includes(action))
+      if(s&&['account','onboard','email','change','password','preferences','withdraw','unlink'].includes(action))
         await access(tx,s.account_id,s.account_id,'account.'+action);
       if(action==='logout'){await sec.logout(tx,req,res);return ok}
       if(action==='signup'){
@@ -192,7 +193,8 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       needed(s);
       const id=s.account_id;
       if(action==='reconsent')return reaccept(tx,s,b);
-      if(s.pending.length)forbidden(false);
+      const rights=['account','impact','withdraw','logout-all','revoke','preferences'].includes(action);
+      if(s.pending.length&&!rights)forbidden(false);
       if(action==='mfa-enroll')return sec.factor(tx,s);
       if(action==='mfa'){
         await sec.factor(tx,s,text(b.code,'code',6));
@@ -207,7 +209,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         await sec.rotate(tx,req,res,s,s.organization_id);
         return ok;
       }
-      full(s);
+      full(s,rights);
       if(action==='account')return details(tx,s);
       if(action==='revoke'){
         await tx.query('DELETE FROM login_sessions WHERE id=$1 AND account_id=$2',[uuid(b.id),id]);

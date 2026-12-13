@@ -180,8 +180,17 @@ test('Verified test fixture → campaign → review and rewards, admin and busin
   await admin();
   await verify(ctx,brand);
   for(const who of ['rookie','active','excellent'])await member(who);
-  const {campaign,applications}=await standardCampaign(ctx,{organization_id:brand.organization_id});
+  const {campaign,applications,review}=await standardCampaign(ctx,{organization_id:brand.organization_id});
   await r('active','/reviewer/applications/'+applications.rookie.id,undefined,404);
+  const rights='/reviewer/usage/'+review.id;
+  const allowed={allowed:true,channel:'브랜드 블로그',purpose:'소개',conditions:'철회 즉시 종료',expires:ctx.at(24*30)};
+  const license=async()=>(await r('brand','/manage/campaigns/'+campaign.id)).applicants.find(a=>a.id===applications.rookie.id).usage;
+  assert.equal(await license(),null);
+  await r('active',rights,allowed,404);
+  await r('rookie',rights,allowed);
+  assert.equal((await license()).channel,allowed.channel);
+  await r('rookie',rights,{allowed:false});
+  assert.equal(await license(),null);
   await r('rookie','/reviewer/dashboard');
   const profile=await r('rookie','/reviewer/profile');
   await r('rookie','/reviewer/profile',{...profile,nickname:'새 이름'},200,'PATCH');

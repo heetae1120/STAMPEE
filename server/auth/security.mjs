@@ -71,7 +71,7 @@ export function security(c,e){
     const token=read(req,'sid');
     if(!token)return;
     const s=await oneRow(tx,`SELECT m.*,a.nickname,a.auth_subject,l.organization_id,l.id AS sid,l.mfa_at,
-      l.mfa_at>now()-interval '10 minutes' AS recent,CASE WHEN o.state='verified' AND v.state='verified' THEN 'verified' ELSE 'pending' END AS verification,o.owner_id=m.account_id AS owner
+      l.mfa_at>now()-interval '10 minutes' AS recent,CASE WHEN o.state='verified' AND v.state='verified' AND EXISTS(SELECT FROM members ow WHERE ow.account_id=o.owner_id AND ow.status='ACTIVE') THEN 'verified' ELSE 'pending' END AS verification,o.owner_id=m.account_id AS owner
       FROM login_sessions l JOIN members m USING(account_id) JOIN accounts a ON a.id=m.account_id
       JOIN account_roles r ON r.account_id=m.account_id AND r.role=m.role
       LEFT JOIN organization_checks o USING(organization_id) LEFT JOIN verification_cases v USING(organization_id)

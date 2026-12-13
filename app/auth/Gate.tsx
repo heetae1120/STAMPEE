@@ -224,6 +224,7 @@ function Account({st,user}:{st:Status;user:User}){
       <details><summary>이메일 변경</summary><Form action="email" label="새 주소 인증" done={sentMail}><Email/><Password current/></Form></details>
       <details><summary>소셜 계정 연결</summary><Social st={st} account={a}/></details>
       <details><summary>알림과 동의 내역</summary>
+        <a href={policyUrl('marketing')}>마케팅 수신 기준 확인</a>
         <Form action="preferences" label="설정 저장">
           <label><input type="checkbox" name="notifications" defaultChecked={a.notifications}/>활동 알림</label>
           <label><input type="checkbox" name="marketing" defaultChecked={a.history.find(r=>r.policy==='marketing')?.accepted}/>마케팅 수신</label>
@@ -234,16 +235,28 @@ function Account({st,user}:{st:Status;user:User}){
     </>}
   </>;
 }
+function AccountRights(){
+ const {value:a,error}=useData<AccountData>('account');
+ if(!a)return <p>{error||'계정 확인 중…'}</p>;
+ return <>
+  <p>{a.email}</p>
+  {a.history.map((e,i)=><p key={i}><a href={policyUrl(e.policy,e.version)}>{e.policy} · {e.version}</a> · {e.accepted?'동의':'미동의 또는 철회'}</p>)}
+  <Form action="preferences" label="마케팅 수신 거부">{a.notifications&&<input type="hidden" name="notifications" value="on"/>}</Form>
+ </>;
+}
 function Screen({path,st}:{path:string;st:Status}){
   const user=st.user,admin=path==='/admin-login';
   if(path==='/confirm')return <Confirm user={user}/>;
   if(user){
     if(user.role==='admin'&&!user.mfa)return <><Mfa user={user}/><Exit/></>;
+    if(user.requiredPolicies.length&&path==='/account'&&user.ready)return <>
+      <h1>계정 및 개인정보 관리</h1><AccountRights/><Privacy/><Withdrawal/><a href={home(user.role)}>개정 정책 확인</a><Exit/>
+    </>;
     if(user.requiredPolicies.length)return <><h1>개정 정책 확인</h1>
-      <Form action="reconsent" label="동의하고 계속" extra={{versions:Object.fromEntries(user.requiredPolicies.map(p=>[p.policy,p.version]))}} done={()=>go(home(user.role))}>
+      <Form action="reconsent" label="동의하고 계속" extra={{accepted:true,versions:Object.fromEntries(user.requiredPolicies.map(p=>[p.policy,p.version]))}} done={()=>go(home(user.role))}>
        {user.requiredPolicies.map(p=><section key={p.policy}><h2>{p.title}</h2><p>{p.effective_on} 시행</p><p className="policy-copy">{p.body}</p>
        <label><input type="checkbox" required name={'consent-'+p.policy}/>[필수] {p.title} · {p.version} 동의</label></section>)}
-      </Form><Exit/></>;
+      </Form>{user.ready&&<a href="/account">동의하지 않고 개인정보 관리 또는 탈퇴</a>}<Exit/></>;
     if(!user.ready)return <Onboarding user={user}/>;
     if(path==='/account')return <Account st={st} user={user}/>;
     return <><p>현재 계정으로 이용할 수 있는 서비스를 확인하세요.</p><a href={home(user.role)}>내 서비스</a><a href="/account">계정 설정</a><Exit/></>;
@@ -263,7 +276,8 @@ export default function Gate({children}:{children:ReactNode}){
     const check=()=>{
       if(document.visibilityState!=='visible')return;
       api<Status>('/auth/status').then(({user})=>{
-        if(user?.id!==st.user?.id||user?.organization_id!==st.user?.organization_id||user?.mfa!==st.user?.mfa){
+        if(user?.id!==st.user?.id||user?.organization_id!==st.user?.organization_id||user?.mfa!==st.user?.mfa||
+          user?.verification!==st.user?.verification||JSON.stringify(user?.requiredPolicies)!==JSON.stringify(st.user?.requiredPolicies)){
           clearMarkers();location.reload();
         }
       }).catch(()=>{if(required)location.reload()});

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {lab,signup} from './helpers/identity.mjs';
-import {info,example,base,review,inspect,consolePath} from './helpers/compliance.mjs';
+import {checks,assertCampaign} from '../server/compliance/campaigns.mjs';
+import {verify,info,example,base,review,inspect,consolePath} from './helpers/compliance.mjs';
 import {registry} from '../server/compliance/provider.mjs';
 
 test('Organization owner, secure raster, versioned manual decisions, inbox, protection and claims',async t=>{
@@ -136,7 +137,10 @@ test('Personal scope, encrypted requests, response history, publish and repeat c
   assert.equal((await r('self','/auth/status')).user.requiredPolicies[0].version,'next');
   await r('self','/me',undefined,403);
   await r('self','/auth/reconsent',{versions:{service:'test-09b'}},422);
-  await r('self','/auth/reconsent',{versions:{service:'next'}});
+  await r('self','/auth/reconsent',{versions:{service:'next'}},422);
+  await r('self','/privacy');
+  await r('self','/auth/impact');
+  await r('self','/auth/reconsent',{accepted:true,versions:{service:'next'}});
   const h=(await r('self','/auth/account')).history.filter(e=>e.policy==='service');
   assert.deepEqual(h.map(e=>e.version),['next','test-09b']);
   assert.equal((await r('guest','/policies')).history.filter(e=>e.policy==='service').length,2);
@@ -176,4 +180,64 @@ test('Retention preview for nine categories, hold, dry run drift, approval and d
   await post('execute',execute,409);
   await r('brand','/evidence/'+id+'/ticket',{},404);
   assert.equal((await db.query('SELECT size_bytes FROM private_evidence WHERE id=$1',[id])).rows[0].size_bytes,0);
+});
+test('Verified organization still needs approval and channel checks, limited applicant fields and delivery scope',async t=>{
+  const ctx=await lab(t),{member,admin,clock,at,draft,db,request:r}=ctx;
+  const brand=await member('brand','business');
+  const other=await member('other','business');
+  await member('reader');
+  await member('second');
+  await admin();
+  await verify(ctx,brand);
+  const p='/manage/campaigns';
+  const input=draft({organization_id:brand.organization_id,kind:'delivery',channels:['blog'],
+    delivery:{options:['기본'],method:'가상 배송',expectedAt:at(10),feePayer:'brand'}});
+  for(const mission of ['높은 별점 필수','검색 순위 보장','구글 지도 리뷰 작성','추천 문구 필수'])
+    await r('ops',p,{...input,mission:[mission]},422);
+  let c=await r('ops',p,input);
+  const change=(state,extra={},expect)=>r('ops',p+'/'+c.id+'/state',{state,version:c.version,reason:'시험',...extra},expect);
+  const set=(enabled,version)=>r('ops',consolePath+'channels',{channel:'blog',mission:enabled?'experience':'none',enabled,version,guidance:'협찬과 추가 보상 공개'});
+  await set(false,1);
+  await change('pending',{},422);
+  await set(true,2);
+  c=await change('pending');
+  await change('approved',{},422);
+  c=await change('approved',{checks:Object.fromEntries(checks.map(k=>[k,true]))});
+  await db.transaction(async tx=>{
+    Object.assign(tx,{mode:'production',vault:{}});
+    await assert.rejects(assertCampaign(tx,c,'scheduled',{},{}),{code:'NO_ENTITLEMENT'});
+  });
+  c=await change('scheduled');
+  clock.now=new Date(at(2));
+  const detail=await r('guest','/campaigns/'+c.id);
+  assert.equal(detail.guides[0].version,3);
+  assert(detail.terms.some(t=>t.policy==='copyright'));
+  await set(false,3);
+  await r('reader','/campaigns/'+c.id+'/applications',{agree:true,channel:'blog'},403);
+  await set(true,4);
+  const app=await r('reader','/campaigns/'+c.id+'/applications',{agree:true,channel:'blog',
+    channelUrl:'https://blog.example.test/limited',message:'비공개',availability:'가상 시간',plan:'체험 계획'});
+  const before=(await r('brand',p+'/'+c.id)).applicants[0];
+  for(const k of ['reviewer_id','channel_url','message','plan','availability','public_profile'])assert(!(k in before));
+  const own='/me/applications/'+app.id+'/experience',read='/manage/applications/'+app.id+'/shipping';
+  const delivery={action:'shipping_info',reason:'체험 배송',shipping:{name:'가상 수령인',address:'가상 배송지',phone:info.phone}};
+  await r('reader',own,delivery,409);
+  clock.now=new Date(at(7));
+  c=(await r('ops',p+'/'+c.id)).campaign;
+  c=await change('selecting');
+  await r('ops',p+'/'+c.id+'/selection',{ids:[app.id],status:'selected',reason:'체험'});
+  c=await change('experiencing');
+  await r('second',own,delivery,404);
+  await r('reader',own,delivery);
+  assert(!(await db.query('SELECT shipping FROM operations')).rows[0].shipping.address);
+  assert.deepEqual((await r('reader','/reviewer/applications/'+app.id)).shipping,delivery.shipping);
+  await r('brand',read,{},422);
+  assert.deepEqual(await r('brand',read,{reason:'delivery'}),delivery.shipping);
+  await r('other',read,{reason:'delivery'},403);
+  await r('ops',review+brand.organization_id+'/decision',{revision:1,version:4,action:'suspend',reason:'보호'});
+  await r('brand',read,{reason:'delivery'},403);
+  await r('brand','/business/campaigns/'+c.id,undefined,403);
+  assert.equal((await r('reader','/reviewer/applications/'+app.id)).status,'selected');
+  assert.equal((await r('ops',p+'/'+c.id)).campaign.state,'experiencing');
+  assert.notEqual(brand.organization_id,other.organization_id);
 });

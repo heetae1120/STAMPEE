@@ -41,7 +41,8 @@ export function links(sec,provider){
 
 export async function register(tx,b,identity,provider,admin){
   const role=admin?'admin':choice(b.role,'role',['reviewer','business']);
-  if(!admin)requireThat(b.service===true&&b.privacy===true&&b.version===(await signupPolicies(tx)).version,'필수 약관을 확인해 주세요.',422,'CONSENT');
+  const accepted=admin?null:await signupPolicies(tx);
+  if(!admin)requireThat(b.service===true&&b.privacy===true&&b.version===accepted.version,'필수 약관을 확인해 주세요.',422,'CONSENT');
   const email=admin?.recipient??address(b.email);
   password(b);
   const id=randomUUID();
@@ -58,7 +59,7 @@ export async function register(tx,b,identity,provider,admin){
     await tx.query('INSERT INTO admin_role_assignments(account_id,role_id,granted_by) VALUES($1,$2,$3)',[id,admin.extra.role,admin.account_id]);
     await audit(tx,admin.account_id,null,'admin.activate',id,'초대 수락',{role:admin.extra.role});
   }else{
-    for(const name of ['service','privacy','marketing'])await consent(tx,id,name,b[name]===true);
+    for(const doc of accepted.docs)await consent(tx,id,doc.policy,b[doc.policy]===true,doc);
     if(role==='reviewer')await tx.query('INSERT INTO stamp_wallets VALUES($1)',[id]);
     if(identity)await identity.bind(tx,id);
   }
@@ -109,7 +110,8 @@ export async function impacts(tx,id){
     EXISTS(SELECT FROM reward_redemptions WHERE account_id=$1 AND status='requested') AS rewards,
     coalesce((SELECT sum(amount)::int FROM stamp_ledger WHERE account_id=$1),0) AS stamps,
     EXISTS(SELECT FROM organization_checks WHERE owner_id=$1) AS ownership,
-    EXISTS(SELECT FROM reviewer_cases WHERE reviewer_id=$1 AND state<>'resolved'
+    EXISTS(SELECT FROM privacy_requests WHERE account_id=$1 AND state IN ('received','reviewing')
+      UNION ALL SELECT FROM reviewer_cases WHERE reviewer_id=$1 AND state<>'resolved'
       UNION ALL SELECT FROM business_inquiries i JOIN memberships m USING(organization_id)
       WHERE m.account_id=$1 AND i.state<>'closed') AS support,
     EXISTS(SELECT FROM disputes d WHERE d.state IN ('open','investigating') AND

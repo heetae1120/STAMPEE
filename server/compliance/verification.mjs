@@ -45,10 +45,11 @@ export async function save({tx,actor,b}){
   const found=await rows(tx,'SELECT id FROM private_evidence WHERE id=ANY($1::uuid[]) AND organization_id=$2 AND deleted_at IS NULL FOR UPDATE',[files,org]);
   forbidden(found.length===files.length);
   const fp=tx.vault.fingerprint(info.number);
-  const old=await oneRow(tx,'SELECT payload FROM verification_versions WHERE organization_id=$1 AND revision=$2',[org,c.revision]);
+  const old=await oneRow(tx,'SELECT payload,files FROM verification_versions WHERE organization_id=$1 AND revision=$2',[org,c.revision]);
   const prior=old&&open(tx,key(org,c.revision),old.payload);
   const changes=Object.keys(info).filter(k=>info[k]!==prior?.[k]);
   const recheck=c.state==='verified';
+  if(old&&old.files.join()!==files.join())changes.push('files');
   if(recheck)requireThat(b.recheck===true,'승인 자료 변경 시 재검수가 필요합니다.');
   const saved=await one(tx,`INSERT INTO verification_cases(organization_id,state,version,revision,claims,review_open)
     VALUES($1,'draft',1,$2,$3,$4) ON CONFLICT(organization_id) DO UPDATE SET state='draft',
@@ -104,6 +105,8 @@ export async function decide({tx,actor,b,m}){
   requireThat(state&&b.revision===c.revision,'해당 신청 버전에서 처리할 수 없는 단계입니다.',409,'TRANSITION');
   const v=await one(tx,'SELECT * FROM verification_versions WHERE organization_id=$1 AND revision=$2 AND submitted_by IS NOT NULL',[org,c.revision]);
   if(action==='approve'){
+    forbidden(await oneRow(tx,`SELECT 1 FROM organization_checks o JOIN members m ON m.account_id=o.owner_id
+      WHERE o.organization_id=$1 AND o.state='pending' AND m.status='ACTIVE'`,[org]));
     requireThat(b.certificate===true&&b.authority===true&&b.duplicate===true,'증빙, 운영 권한, 중복 여부를 모두 확인하세요.',422);
     forbidden(await oneRow(tx,'SELECT 1 FROM verification_claims WHERE fingerprint=$1 AND organization_id=$2',[v.fingerprint,org]));
     forbidden(await oneRow(tx,`SELECT 1 FROM sensitive_access WHERE actor_id=$1 AND target IN (SELECT id::text FROM private_evidence WHERE id=ANY($2::uuid[]) AND purpose='certificate' AND deleted_at IS NULL)
@@ -122,6 +125,7 @@ export async function detail({tx,actor,m}){
   secure(tx);
   const admin=actor.role==='admin',org=admin?uuid(m[1]):owner(tx,actor);
   const c=await getCase(tx,org);
+  if(admin)forbidden(await oneRow(tx,'SELECT 1 FROM verification_versions WHERE organization_id=$1 AND submitted_by IS NOT NULL',[org]));
   const versions=await rows(tx,`SELECT revision,payload,files,consent_at,consent_version,created_at FROM verification_versions
     WHERE organization_id=$1 AND ($2=false OR submitted_by IS NOT NULL) ORDER BY revision DESC`,[org,admin]);
   for(const v of versions){

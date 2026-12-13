@@ -3,7 +3,7 @@ import * as evidence from './evidence.mjs';
 import * as privacy from './privacy.mjs';
 import * as policy from './policies.mjs';
 import {entitlement,shipping,usage} from './campaigns.mjs';
-import {owner,secure} from './common.mjs';
+import {secure} from './common.mjs';
 import {forbidden} from '../auth/security.mjs';
 
 export function complianceRoutes(route){

@@ -71,6 +71,11 @@ export async function cloneCampaign(tx,actor,id,b,now) {
 }
 export async function campaignDetail(tx,actor,id,query) {
   if(actor.role!=='admin')business(actor);
+  if(tx.vault&&actor.role==='business'&&actor.verification!=='verified'){
+    const c=await getCampaign(tx,id);
+    manageable(actor,c);
+    requireThat(['draft','changes'].includes(c.state),'인증 후 운영 내역을 확인할 수 있어요.',403,'VERIFICATION_PENDING');
+  }
   const detail=await manageDetail(tx,actor,id,query);
   const flags=(await tx.query(`SELECT bc.* FROM business_candidates bc JOIN applications a ON a.id=bc.application_id
     WHERE a.campaign_id=$1`,[id])).rows;

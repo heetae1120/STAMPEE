@@ -165,8 +165,8 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
      </>}
      {(mode||id)&&<DataState state={brands} retry={refresh}>{brandList=><DataState state={venues} retry={refresh}>{venueList=>
        mode?<Directory mode={mode} records={mode==='brands'?brandList:venueList} brands={brandList} refresh={refresh}/>:
-       <DataState state={meta} retry={refresh}>{data=>id==='new'?<><h1>새 캠페인 등록</h1><Wizard brands={brandList} venues={venueList} meta={data}/></>:
-         <CampaignWork key={id} id={id!} query={query} refresh={refresh} revision={revision} brands={brandList} venues={venueList} meta={data}/>}</DataState>
+       <DataState state={meta} retry={refresh}>{data=>id==='new'?<><h1>새 캠페인 등록</h1><Wizard verified={actor.verification==='verified'} brands={brandList} venues={venueList} meta={data}/></>:
+         <CampaignWork verified={actor.verification==='verified'} key={id} id={id!} query={query} refresh={refresh} revision={revision} brands={brandList} venues={venueList} meta={data}/>}</DataState>
      }</DataState>}</DataState>}
      {group==='analytics'&&<BusinessAnalytics query={query}/>}
      {group==='services'&&<><h1>서비스 상품과 예상 비용</h1><Services/></>}
