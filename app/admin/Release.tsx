@@ -37,7 +37,7 @@ export function Operations(){
    <p>마지막 작업자 실행 {d.db.worker?date(d.db.worker):'수신 기록 없음'}</p>
    <p>업무 경고 {d.db.alerts} · 대사 확인 {d.db.reconciliation} · 음수 잔액 {d.db.negative} · 재고 차이 {d.db.stock}</p>
    <h2>작업 처리</h2>
-   <p>인증 {d.auth} · 모의 메일 누적 {d.db.email} · 결제 {d.payment} · 운영 결제 차단</p>
+   <p>인증 {d.auth} · 모의 메일 누적 {d.db.email} · 발송 점검 {d.db.mail_attention}건 · 결제 {d.payment} · 운영 결제 차단</p>
    <p>배포 대상 PDF 작업자 검증 대기</p>
    {d.jobs.map(j=><p key={j.kind+j.status}>{j.kind} · {j.status} {j.count}건</p>)}
    <h2>최근 작업 오류</h2>

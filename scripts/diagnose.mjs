@@ -1,3 +1,8 @@
+import {configured} from '../server/marketing-providers.mjs';
+import {approvals} from '../server/activation.mjs';
+import {webhookConfig} from '../server/commerce/webhook.mjs';
+import {migrate} from '../server/db.mjs';
+import {decisions} from '../server/decisions.mjs';
 import {diagnostic} from '../server/commerce/finance.mjs';
 import {config,requirements} from '../server/config.mjs';
 import {postgres} from '../server/postgres.mjs';
@@ -5,7 +10,15 @@ import {chromePath} from '../server/reports/pdf.mjs';
 import {existsSync} from 'node:fs';
 
 async function diagnose(){
-  const c=config();
+  let c;
+  const e=process.env;
+  try{c=config()}catch(error){
+    // config() uses fixed messages only. Never echo input, provider errors or DSNs.
+    const known=['Invalid server environment','Invalid port/pool','HTTPS same-origin required','Invalid database TLS mode','DATABASE_URL required','Invalid database URL','Database isolation required','Payment key environment mismatch'];
+    console.log(JSON.stringify([{service:'Configuration',status:'BLOCKED',canActivate:false,
+      error:known.includes(error.message)?error.message:'INVALID_PROVIDER',missing:['APP_BASE_URL','DATABASE_URL'].filter(k=>!e[k])}]));
+    process.exitCode=1;return;
+  }
   const row=(service,provider,missing=[],status=null,checkedAt=null,error=null)=>({
     service,provider,environment:c.mode,configured:!missing.length,
     status:status??(missing.length?'NOT_CONFIGURED':'CONFIGURED'),checkedAt,error,canActivate:false,missing});
@@ -30,23 +43,51 @@ async function diagnose(){
       const key=provider.toUpperCase()+suffix;
       if(!process.env[key])missing.push(key);
     }
-    const blocked=c.mode==='production'||social&&local;
+    const blocked=c.hosted||social&&local;
     const status=missing.length?'NOT_CONFIGURED':blocked?'BLOCKED':'IMPLEMENTED';
     result.push({...row(service,provider,missing,status),phase09bTestEvidence:evidence});
   }
   result.push({...row('PG readiness',c.selected.PAYMENT,[],'BLOCKED'),...diagnostic()});
-  const available=existsSync(chromePath()||'');
-  result.push(row('PDF','chromium',available?[]:['STAMPY_CHROME']));
-  if(c.url){
+  const invalid=[];
+  const check=(key,rule)=>{if(e[key]&&!rule.test(e[key]))invalid.push(key)};
+  for(const key of ['SESSION_SECRET','ENCRYPTION_KEY'])check(key,/^[0-9a-f]{64}$/i);
+  if(e.SESSION_SECRET&&e.SESSION_SECRET.toLowerCase()===e.ENCRYPTION_KEY?.toLowerCase())invalid.push('INDEPENDENT_KEYS');
+  check('SUPABASE_URL',/^https:\/\/[a-z0-9-]+\.supabase\.co$/);
+  check('SUPABASE_AUTH_URL',/^http:\/\/127\.0\.0\.1:59999$/);
+  check('EMAIL_FROM',/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+  check('PAYMENT_MODE',c.mode==='production'?/^(OFF|PRODUCTION)$/:local?/^(OFF|MOCK)$/:/^(OFF|TEST)$/);
+  for(const key of ['TOSS_CLIENT_KEY','TOSS_SECRET_KEY'])check(key,/^(test|live)_(ck|sk)_[0-9A-Za-z_-]+$/);
+  const channels=configured(e);
+  for(const [key,label] of [['GA4_MEASUREMENT_ID','GA4'],['GTM_CONTAINER_ID','GTM'],['META_PIXEL_ID','Pixel']])
+    if(e[key]&&!channels[label])invalid.push(key);
+  if(!['chromium','weasyprint'].includes(e.STAMPY_PDF_ENGINE||'chromium'))invalid.push('STAMPY_PDF_ENGINE');
+  if(invalid.length)process.exitCode=1;
+  result.push({...row('Formats','static',[],invalid.length?'BLOCKED':'VALID'),invalid},
+    {...row('External approvals','code',[],'BLOCKED'),approvals},
+    {...row('Marketing','offline',[],'BLOCKED'),channels},
+    row('HTTPS','same-origin',[],c.hosted?'STATIC_ONLY':'LOCAL_ONLY'),
+    row('Webhook','Toss',webhookConfig(e)?[]:['TOSS_MID','TOSS_WEBHOOK_SECRET'],'BLOCKED'));
+  const paged=e.STAMPY_PDF_ENGINE==='weasyprint';
+  const available=existsSync(paged?'/opt/pdf/bin/python':chromePath()||'');
+  result.push(row('PDF',paged?'weasyprint':'chromium',available?[]:[paged?'worker-paged':'STAMPY_CHROME'],available?'BINARY_ONLY':'NOT_CONFIGURED'));
+  if(c.hosted){
+    for(const name of ['Database','Migrations','Worker','Decisions'])result.push(row(name,'postgres',[],'EXTERNAL_NOT_PROBED'));
+  }else if(c.url){
     const db=postgres(c);
     let connected=false;
     try{
       await db.query('SELECT 1');
       connected=true;
       result.push(row('Database','postgres',[],c.hosted?'CONFIGURED':'LOCAL_VERIFIED',new Date()));
-      const r=(await db.query('SELECT finished_at,last_error FROM background_jobs ORDER BY finished_at DESC NULLS LAST LIMIT 1')).rows[0];
-      result.push(row('Worker','postgres',[],r?.last_error?'BLOCKED':'CONFIGURED',r?.finished_at??null,r?.last_error?'JOB_FAILED':null));
+      await migrate(db,{checkOnly:true,mode:c.mode});
+      const {name}=(await db.query('SELECT max(name) AS name FROM schema_migrations')).rows[0];
+      result.push(row('Migrations',name,[],'LOCAL_VERIFIED'));
+      const r=(await db.query("SELECT seen_at,seen_at>now()-interval '2 minutes' AS fresh FROM worker_pulse WHERE worker='main'")).rows[0];
+      result.push(row('Worker','postgres',[],r?.fresh?'LOCAL_VERIFIED':'STALE',r?.seen_at??null));
+      const pending=(await decisions(db)).filter(d=>!['approved','planned','active'].includes(d.state));
+      result.push(row('Decisions','internal',pending.map(d=>d.topic),pending.length?'PENDING':'RECORDED'));
     }catch{
+      if(connected)result.push(row('Migrations','postgres',[],'BLOCKED'));
       if(!connected)result.push(row('Database','postgres',[],'BLOCKED',new Date(),'DB_UNAVAILABLE'));
       result.push(row('Worker','postgres',[],'BLOCKED',new Date(),'DB_OR_SCHEMA_UNAVAILABLE'));
       process.exitCode=1;

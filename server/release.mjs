@@ -1,3 +1,4 @@
+import {readDecisions,recordDecision} from './decisions.mjs';
 import {can,requirePermission} from './admin-permissions.mjs';
 import {finance} from './commerce/finance.mjs';
 import {secure,rows} from './compliance/common.mjs';
@@ -49,6 +50,7 @@ async function operations({tx,actor,now}){
  (SELECT seen_at FROM worker_pulse WHERE worker='main') AS worker,
  (SELECT count(*) FROM worker_alerts) AS alerts,(SELECT count(*) FROM sale_alerts WHERE resolved_at IS NULL) AS reconciliation,
  (SELECT count(*) FROM email_outbox) AS email,
+ (SELECT count(*) FROM delivery_attempts WHERE state IN ('failed','unknown') OR state='sending' AND updated_at<now()-interval '5 minutes') AS mail_attention,
  (SELECT count(*) FROM (SELECT account_id FROM stamp_ledger GROUP BY account_id HAVING sum(amount)<0) l) AS negative,
  (SELECT count(*) FROM reward_items r WHERE stock<>coalesce((SELECT sum(delta) FROM reward_stock_movements WHERE item_id=r.id),0)) AS stock,
  (SELECT count(*) FROM measurement_events) AS events`);
@@ -61,6 +63,8 @@ async function operations({tx,actor,now}){
    configured:configured(),external:false};
 }
 export function releaseRoutes(admin){
+ admin('GET',/^\/admin\/console\/settings\/decisions$/,'settings.read',readDecisions);
+ admin('POST',/^\/admin\/console\/settings\/decisions$/,'settings.manage',recordDecision);
  admin('GET',/^\/admin\/console\/marketing$/,'analytics.read',marketing);
  admin('GET',/^\/admin\/console\/operations$/,'settings.read',operations);
 }
