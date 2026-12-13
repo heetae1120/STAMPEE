@@ -14,11 +14,11 @@ test('Production rejects Mock and exposes no payment methods even with all flags
 });
 test('Toss TEST transport shape, redirect safety, status and environment isolation without network',async()=>{
  const c={mode:'staging',hosted:true,selected:{PAYMENT:'toss'},origin:'https://staging.example.test'};
- const e={TOSS_CLIENT_KEY:'test_ck_stub',TOSS_SECRET_KEY:'test_sk_stub',PAYMENT_MODE:'TEST',PAYMENT_ENABLED:'true',PAYMENT_TEST_APPROVED:'true'};
+ const e={TOSS_MID:'local',TOSS_WEBHOOK_SECRET:crypto.randomUUID(),TOSS_CLIENT_KEY:'test_ck_stub',TOSS_SECRET_KEY:'test_sk_stub',PAYMENT_MODE:'TEST',PAYMENT_ENABLED:'true',PAYMENT_TEST_APPROVED:'true'};
  const db={native:true},requests=[];
  const g=paymentGateway(db,c,e,async(url,init)=>{
   requests.push([url,init]);
-  return Response.json({orderId:'order',currency:'KRW',status:'DONE',totalAmount:13,paymentKey:'sample',balanceAmount:13,receipt:{url:'https://unrelated.example.test'}});
+  return Response.json({mId:'local',orderId:'order',currency:'KRW',status:'DONE',totalAmount:13,paymentKey:'sample',balanceAmount:13,receipt:{url:'https://unrelated.example.test'}});
  });
  const o={number:'order',total:13},p={payment_key:'sample',operation:'stable'};
  assert.equal(g.mode,'TEST');

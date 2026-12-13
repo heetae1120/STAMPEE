@@ -1,15 +1,7 @@
-import {createHash} from 'node:crypto';
+import {verifier,webhookConfig} from './webhook.mjs';
 import {one} from '../records.mjs';
 import {oneRow} from '../auth/security.mjs';
 
-const sha=data=>createHash('sha256').update(data).digest('hex');
-function webhook(b){
- // A payment-status notification is only a hint. Authentication of the financial fact is a server lookup.
- const d=b.data;
- if(b.eventType!=='PAYMENT_STATUS_CHANGED'||typeof d?.orderId!=='string'||!/^ST_[a-f0-9-]{36}$/.test(d.orderId)
-  ||typeof d.paymentKey!=='string'||!validKey(d.paymentKey)||typeof d.status!=='string'||d.status.length>40)return null;
- return {number:d.orderId,key:d.paymentKey,digest:sha(JSON.stringify([b.eventType,d.orderId,d.paymentKey,d.status,d.balanceAmount,d.lastTransactionKey]))};
-}
 export const validKey=k=>typeof k==='string'&&/^[A-Za-z0-9_-]{6,200}$/.test(k);
 export function normalize(data){
  const state={DONE:'approved',CANCELED:'cancelled',PARTIAL_CANCELED:'partial',ABORTED:'failed',EXPIRED:'failed'}[data?.status]??'unknown';
@@ -27,9 +19,9 @@ function simulated(row){
  return {number:row.number,key:row.payment_key,total:row.total,balance:row.total-cancelled,approvedAt:row.approved_at,
   state:cancelled===row.total?'cancelled':cancelled?'partial':'approved',cancellations:row.cancellations,receipt:null};
 }
-export function mockGateway(db){
+export function mockGateway(db,env={}){
  const lookupPayment=async o=>simulated(await oneRow(db,'SELECT * FROM simulated_pg WHERE number=$1',[o.number]));
- return {mode:'MOCK',verifyWebhook:webhook,normalizePaymentStatus:normalize,lookupPayment,reconcilePayment:lookupPayment,
+ return {mode:'MOCK',verifyWebhook:verifier(env),normalizePaymentStatus:normalize,lookupPayment,reconcilePayment:lookupPayment,
   prepareCheckout:o=>({mode:'MOCK',amount:o.total,orderId:o.number,paymentKey:'mock_'+o.id}),
   async confirmPayment(o,p,now){
     await db.query(`INSERT INTO simulated_pg(number,payment_key,total,approved_at,operation) VALUES($1,$2,$3,$4,$5)
@@ -50,10 +42,12 @@ export function mockGateway(db){
 export function paymentGateway(db,c,e=process.env,transport=fetch){
  const off={mode:'OFF'};
  if(!c||!db.native||e.PAYMENT_ENABLED!=='true')return off;
- if(c.mode==='test'&&!c.hosted&&e.PAYMENT_MODE==='MOCK'&&c.selected.PAYMENT==='mock'&&!e.TOSS_SECRET_KEY&&!e.TOSS_CLIENT_KEY)return mockGateway(db);
+ if(c.mode==='test'&&!c.hosted&&e.PAYMENT_MODE==='MOCK'&&c.selected.PAYMENT==='mock'&&!e.TOSS_SECRET_KEY&&!e.TOSS_CLIENT_KEY)return mockGateway(db,e);
  if(c.mode!=='staging'||!c.hosted||c.selected.PAYMENT!=='toss'||e.PAYMENT_MODE!=='TEST'||e.PAYMENT_TEST_APPROVED!=='true'
    ||!e.TOSS_CLIENT_KEY?.startsWith('test_ck_')||!e.TOSS_SECRET_KEY?.startsWith('test_sk_')||!c.origin.startsWith('https://'))return off;
- const call=async(path,body,operation)=>{
+ // Live traffic remains disabled. Staging transport requires complete merchant binding.
+ if(!webhookConfig(e)||transport===fetch)return off; // External contract review pending. Offline transport only.
+ const call=async(path,body,operation,order,key)=>{
   try{
    const response=await transport('https://api.tosspayments.com/v1/payments'+path,{
     method:body?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(10000),
@@ -61,13 +55,17 @@ export function paymentGateway(db,c,e=process.env,transport=fetch){
      ...(operation?{'Idempotency-Key':operation}:{})},body:body?JSON.stringify(body):undefined});
    if(!response.ok)return {state:'unknown'};
    const data=await response.json();
-   return data.currency==='KRW'?normalize(data):{state:'unknown'};
+   if(data.currency!=='KRW'||(e.TOSS_MID&&data.mId!==e.TOSS_MID)||
+      (order&&(data.orderId!==order.number||data.totalAmount!==order.total))||
+      (key&&data.paymentKey!==key))return {state:'unknown'};
+   return normalize(data);
   }catch{return {state:'unknown'}}
  };
- const lookupPayment=o=>call('/orders/'+encodeURIComponent(o.number));
- return {mode:'TEST',lookupPayment,reconcilePayment:lookupPayment,normalizePaymentStatus:normalize,verifyWebhook:webhook,
+ const lookupPayment=o=>call('/orders/'+encodeURIComponent(o.number),null,null,o);
+ const lookupByPaymentKey=key=>validKey(key)?call('/'+encodeURIComponent(key),null,null,null,key):Promise.resolve({state:'unknown'});
+ return {mode:'TEST',lookupPayment,reconcilePayment:lookupPayment,normalizePaymentStatus:normalize,verifyWebhook:verifier(e),lookupByPaymentKey,
   prepareCheckout:o=>({mode:'TEST',clientKey:e.TOSS_CLIENT_KEY,orderId:o.number,amount:o.total,
    successUrl:c.origin+'/checkout/success',failUrl:c.origin+'/checkout/fail'}),
-  confirmPayment:(o,p)=>call('/confirm',{orderId:o.number,paymentKey:p.payment_key,amount:o.total},p.operation),
-  cancelPayment:(o,p,r)=>call('/'+encodeURIComponent(p.payment_key)+'/cancel',{cancelAmount:r.amount,cancelReason:'서비스 취소 승인'},r.id)};
+  confirmPayment:(o,p)=>call('/confirm',{orderId:o.number,paymentKey:p.payment_key,amount:o.total},p.operation,o,p.payment_key),
+  cancelPayment:(o,p,r)=>call('/'+encodeURIComponent(p.payment_key)+'/cancel',{cancelAmount:r.amount,cancelReason:'서비스 취소 승인'},r.id,o,p.payment_key)};
 }

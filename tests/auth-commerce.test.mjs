@@ -1,3 +1,5 @@
+import {createHmac,randomBytes} from 'node:crypto';
+import {verifier} from '../server/commerce/webhook.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {lab} from './helpers/identity.mjs';
@@ -58,7 +60,16 @@ import {prepare,pay} from './helpers/commerce.mjs';
 test('Confirmation race, early, duplicate, forged and reversed status hints, server proof only',async t=>{
  const ctx=await setup(t),{db,request:r}=ctx;
  const {o,path,payment}=await prepare(ctx,await approve(ctx));
- const hook=status=>r('outside','/payments/webhook',{eventType:'PAYMENT_STATUS_CHANGED',data:{...payment,status}});
+ const secret=randomBytes(32).toString('hex');
+ ctx.runtime.gateway.verifyWebhook=verifier({TOSS_MID:'lab',TOSS_WEBHOOK_SECRET:secret});
+ const hook=async status=>{
+   const body={eventType:'PAYMENT_STATUS_CHANGED',data:{...payment,status,totalAmount:payment.amount,mId:'lab'}};
+   const time=ctx.clock.now.toISOString();
+   const signature=createHmac('sha256',secret).update(JSON.stringify(body)+':'+time).digest('base64');
+   const response=await ctx.raw('outside','/payments/webhook',body,{'tosspayments-webhook-signature':'v1:'+signature,
+     'tosspayments-webhook-transmission-time':time,'tosspayments-webhook-transmission-id':randomBytes(16).toString('hex')});
+   assert.equal(response.status,200);
+ };
  await hook('DONE');await hook('DONE');
  assert.equal((await r('brand',path)).entitlement,null);
  await r('brand',base+'confirm',{...payment,amount:1},422);

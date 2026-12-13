@@ -33,7 +33,7 @@ function route(method,pattern,fn,auth=true,permission) { routes.push({method,pat
 const staticFiles=new Map([['js','text/javascript'],['css','text/css'],['svg','image/svg+xml'],['png','image/png'],
   ['webp','image/webp'],['jpg','image/jpeg'],['jpeg','image/jpeg'],['woff2','font/woff2']]);
 const shellPaths=/^\/(?:|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|policies|checkout\/(?:success|fail)|login|signup|forgot|account|confirm|admin-login|onboarding|my(?:\/[a-z0-9-]+)*|admin(?:\/[a-z0-9-]+)*|styleguide|campaign-ops|business(?:\/[a-z0-9-]+)*)(?:\/)?$/;
-async function readBody(req,limit=64*1024) {
+async function readBody(req,limit=64*1024,raw=false) {
   if(!String(req.headers['content-type']).startsWith('application/json'))throw new HttpError(415,'CONTENT_TYPE','JSON 요청이 필요해요.');
   const chunks=[];
   let size=0;
@@ -42,6 +42,7 @@ async function readBody(req,limit=64*1024) {
     if(size>limit)throw new HttpError(413,'BODY_TOO_LARGE','입력 데이터가 너무 커요.');
     chunks.push(chunk);
   }
+  if(raw)return Buffer.concat(chunks);
   try {
     const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if(body&&typeof body==='object'&&!Array.isArray(body))return body;
@@ -183,7 +184,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       }
       requireThat(methods.has(req.method),'허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
       if(auth&&req.method==='POST'&&url.pathname==='/api/v1/payments/webhook'){
-        return send(200,{data:await webhook(db,runtime.gateway,await readBody(req),clock().toISOString())});
+        return send(200,{data:await webhook(db,runtime.gateway,await readBody(req,65536,true),req.headers,clock().toISOString())});
       }
       if(req.method!=='GET') requireThat(req.headers.origin===origin,'같은 개발 사이트에서 요청해 주세요.',403,'ORIGIN');
       const path=url.pathname.replace(/^\/api\/v1(?=\/)/,'');

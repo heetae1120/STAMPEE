@@ -123,20 +123,21 @@ export async function processHint(db,gateway,digest,now){
  try{result=await reconcile(db,gateway,row.order_id,now)}catch{}
  const state=result?.verified?'done':row.attempts>=4?'failed':'waiting';
  await db.transaction(async tx=>{
-  await tx.query('UPDATE pg_inbox SET state=$2 WHERE digest=$1',[digest,state]);
+  const write=await tx.query(`UPDATE pg_inbox SET state=$2 WHERE digest=$1 AND attempts=$3 AND state='waiting' RETURNING digest`,[digest,state,row.attempts]);
+  if(!write.rows.length)return;
   if(state==='failed')await alert(tx,await one(tx,'SELECT * FROM sale_orders WHERE id=$1',[row.order_id]),'webhook',now);
  });
 }
-export async function webhook(db,gateway,b,now){
- const hint=gateway?.verifyWebhook?.(b);
+export async function webhook(db,gateway,raw,headers,now){
+ const hint=gateway?.verifyWebhook?.(raw,headers,now);
  requireThat(hint,'지원하지 않는 알림입니다.',400,'HOOK');
- const accepted=await db.transaction(async tx=>{
-  const o=await oneRow(tx,`SELECT o.id,p.payment_key FROM sale_orders o JOIN sale_payments p ON p.order_id=o.id
+ await db.transaction(async tx=>{
+  const o=await oneRow(tx,`SELECT o.id,o.total,p.payment_key FROM sale_orders o JOIN sale_payments p ON p.order_id=o.id
    WHERE number=$1 AND mode=$2`,[hint.number,gateway.mode]);
-  const ok=o&&(!o.payment_key||o.payment_key===hint.key);
+  const ok=o&&o.total===hint.total&&(!o.payment_key||o.payment_key===hint.key);
   return oneRow(tx,`INSERT INTO pg_inbox(digest,order_id,kind,state) VALUES($1,$2,'payment',$3)
    ON CONFLICT DO NOTHING RETURNING state`,[hint.digest,o?.id??null,ok?'waiting':'ignored']);
  });
- if(accepted?.state==='waiting')await processHint(db,gateway,hint.digest,now);
+ // Durable acknowledgement. Only commerceTick may contact the PG for a hint.
  return {received:true};
 }
