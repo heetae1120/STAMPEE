@@ -71,6 +71,7 @@ function HeroPop({ kind, onClose }: { kind: 'chest' | 'sticker'; onClose: () => 
 }
 
 export function HomeHero({ counts }: { counts: Partial<Record<CategoryId, number>> }) {
+  const [compact] = useState(() => matchMedia('(max-width: 760px)').matches);
   const stage = useRef<HTMLDivElement>(null);
   const [pop, setPop] = useState<null | 'chest' | 'sticker'>(null);
   const [ready, setReady] = useState(false);
@@ -90,7 +91,19 @@ export function HomeHero({ counts }: { counts: Partial<Record<CategoryId, number
     try { seen = sessionStorage.getItem(INTRO_KEY) === '1'; } catch { /* optional */ }
     if (reducedMotion()) { finish(); return; }
 
-    const mobile = matchMedia('(max-width: 760px)').matches;
+    // Narrow screens keep the SVG and mascot but animate the whole map as one layer.
+    // Avoid three folded copies and repeated per-island SVG layout on the first frame.
+    const mobile = compact;
+    if (mobile) {
+      const intro = $('.hero-map-inner').animate([{ opacity: 0, transform: 'translateY(var(--s-3))' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: seen ? 200 : 450, easing: 'ease-out' });
+      intro.onfinish = finish;
+      skipRef.current = () => { if(intro.playState==='running')intro.finish() };
+      const skip = () => skipRef.current();
+      root.addEventListener('pointerdown', skip);
+      document.addEventListener('keydown', skip);
+      return () => { intro.cancel(); root.removeEventListener('pointerdown', skip); document.removeEventListener('keydown', skip) };
+    }
     const svg = $<SVGSVGElement>('.tmap');
     const walk = $<SVGPathElement>('.map-walk');
     const mascot = $<SVGGElement>('.map-mascot');
@@ -233,7 +246,7 @@ export function HomeHero({ counts }: { counts: Partial<Record<CategoryId, number
             <span className="tape" style={{ left: -18, top: 18 }} /><span className="tape tape-mint" style={{ right: -14, bottom: 30, rotate: '12deg' }} />
             <div className="hero-map-inner">
               <TreasureMap counts={counts} onChest={() => setPop('chest')} onMascot={poke} title="STAMPY 보물지도: 섬을 누르면 그 카테고리의 체험단을 볼 수 있어요" />
-              <Fold />
+              {!compact && <Fold />}
             </div>
           </div>
           <div className="hero-mascot" aria-hidden="true"><Mascot pose="flag" size={104} /></div>

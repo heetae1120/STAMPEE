@@ -38,6 +38,13 @@
     "auth:up": "npm run auth:prepare && docker compose -p stampy-auth --env-file .stampy-local/compose.env -f compose.auth.yaml up -d",
     "auth:start": "npm run build:production && node --env-file=.stampy-local/auth.env server/auth/local.mjs",
     "auth:admin": "node --env-file=.stampy-local/auth.env scripts/admin-invite.mjs",
+    "test:seo": "node --env-file=.stampy-local/auth.env --test tests/seo.test.mjs",
+    "test:marketing": "node --env-file=.stampy-local/auth.env --test tests/marketing.test.mjs",
+    "test:commercial-e2e": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/release-e2e.test.mjs tests/release-browser.test.mjs",
+    "test:release-security": "node --env-file=.stampy-local/auth.env --test tests/release-security.test.mjs",
+    "test:release-pdf": "node --test tests/release-pdf.test.mjs",
+    "test:release-load": "node --env-file=.stampy-local/auth.env --test tests/release-load.test.mjs",
+    "test:release-readiness": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/seo.test.mjs tests/marketing.test.mjs tests/release*.test.mjs",
     "test:auth": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/auth*.test.mjs"
   },
   "dependencies": {

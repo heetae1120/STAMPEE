@@ -1,3 +1,8 @@
+.hero ~ section.section { content-visibility:auto; contain-intrinsic-block-size:auto 600px; }
+.policy-public .ui-rows li > a, .policy-public > a, .ui-panel-head > a, .rv-shop-head > a, .ui-rows .ui-row-main > a, .biz-environment > a, .biz-top > a {
+ display:inline-flex; align-items:center; min-width:40px; min-height:40px; overflow-wrap:anywhere;
+}
+aside.discovery:has(#measurement) { padding-bottom:calc(var(--s-7) + var(--s-7)); }
 .discovery { padding-block:var(--s-6); overflow-wrap:anywhere; }
 .discovery p { margin-block:var(--s-4); white-space:pre-line; }
 .discovery nav,.discovery-share { display:flex; gap:var(--s-3); align-items:center; flex-wrap:wrap; margin-block:var(--s-4); }
