@@ -36,6 +36,8 @@ export async function changeRole(tx, actor, target, b) {
     const removed = await tx.query('DELETE FROM admin_role_assignments WHERE account_id=$1 AND role_id=$2 RETURNING role_id', [target, role.id]);
     requireThat(removed.rows.length, '가지고 있지 않은 역할이에요.', 409, 'INVALID_STATE');
   }
+  await tx.query('DELETE FROM login_sessions WHERE account_id=$1',[target]);
+  await tx.query("DELETE FROM auth_links WHERE account_id=$1 AND purpose='admin'",[target]);
   await audit(tx, actor.id, null, 'admin.role.' + action, target, reason, { role: role.id });
   return { account: target, role: role.id, action };
 }

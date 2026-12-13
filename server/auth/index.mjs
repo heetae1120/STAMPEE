@@ -1,0 +1,263 @@
+import {STICKERS} from '../../app/data/catalog.ts';
+import {audit} from '../records.mjs';
+import {loadAdminAccess,requirePermission} from '../admin-permissions.mjs';
+import {requireThat,choice,text,uuid} from '../validation.mjs';
+import {security,forbidden,needed,recent,oneRow,policy} from './security.mjs';
+import {identityProvider,deny} from './provider.mjs';
+import {social} from './social.mjs';
+import {address,password,register,links,findMember,onboard,withdraw,preferences,details,impacts} from './accounts.mjs';
+
+const ok={ok:true};
+const safeActor=s=>({id:s.account_id,nickname:s.nickname,role:s.role,organization_id:s.organization_id});
+const status=s=>s?{...safeActor(s),ready:!!s.onboarded_at,mfa:!!s.mfa_at,enrolled:!!s.enrolled_at,
+  manage:s.permissions?.includes('admin.permission.manage')&&!!s.mfa_at,verification:s.verification,owner:s.owner}:null;
+function full(s){
+  needed(s);
+  forbidden(s.onboarded_at);
+  if(s.role==='admin')forbidden(s.mfa_at);
+}
+export async function authentication(db,c,{env=process.env,mock}={}){
+  if(!db.native)throw Error('Native PostgreSQL required');
+  const provider=identityProvider(c,env);
+  const sec={...security(c,env),origin:c.origin};
+  const oauth=social(c,env,sec,mock);
+  const {issue,use}=links(sec,provider);
+  await db.transaction(async tx=>{
+    if(await oneRow(tx,"SELECT 1 FROM accounts WHERE id IN ('rookie','operator','active-business') UNION ALL SELECT 1 FROM dev_sessions LIMIT 1"))
+      throw Error('Require isolated identity database');
+    await tx.exec('INSERT INTO identity_runtime DEFAULT VALUES ON CONFLICT DO NOTHING');
+    for(const {id} of STICKERS)await tx.query('INSERT INTO sticker_defs VALUES($1) ON CONFLICT DO NOTHING',[id]);
+  });
+
+  async function invite(tx,email,role,by=null){
+    await tx.query('SELECT pg_advisory_xact_lock(925092)');
+    if(!by)forbidden(!await oneRow(tx,"SELECT 1 FROM members WHERE role='admin' LIMIT 1")&&
+      !await oneRow(tx,"SELECT 1 FROM auth_links WHERE purpose='admin' AND expires_at>now()"));
+    forbidden(await oneRow(tx,'SELECT 1 FROM admin_roles WHERE id=$1',[role]));
+    forbidden(!await findMember(tx,email));
+    await tx.query("DELETE FROM auth_links WHERE recipient=$1 AND purpose='admin'",[email]);
+    await audit(tx,by,null,'admin.invite',role,by?'운영자 초대':'최초 최고 관리자 초대');
+    return issue(tx,'admin',email,by,{role});
+  }
+  async function bootstrap(email){
+    const {mail}=await db.transaction(tx=>invite(tx,address(email),'SUPER_ADMIN'));
+    await provider.deliver(mail);
+  }
+  async function signIn(tx,req,res,s){
+    if(!s.verified_at||s.status!=='ACTIVE')deny();
+    if(s.role==='admin'&&!(await loadAdminAccess(tx,s.account_id)).adminRoles.length)deny();
+    if(s.role==='business'&&s.onboarded_at){
+      const row=await oneRow(tx,`SELECT organization_id FROM memberships JOIN organization_checks USING(organization_id)
+        WHERE account_id=$1 AND state<>'restricted' ORDER BY owner_id=$1 DESC,organization_id LIMIT 1`,[s.account_id]);
+      if(!row)deny();
+      s.organization_id=row.organization_id;
+    }
+    await sec.rotate(tx,req,res,s,s.organization_id);
+    if(s.role!=='admin')await tx.query('UPDATE members SET last_login=now() WHERE account_id=$1',[s.account_id]);
+    return {role:s.role,ready:!!s.onboarded_at};
+  }
+  async function callback(req,res,url,providerName){
+    let location='/login?social=error';
+    try{
+      const identity=await oauth.exchange(db,req,url,providerName);
+      location=await db.transaction(async tx=>{
+        const s=await sec.load(tx,req);
+        if(identity.session){
+          full(s);
+          forbidden(identity.session===s.sid&&s.role!=='admin');
+          await oauth.link(tx,s.account_id,identity);
+          await audit(tx,s.account_id,null,'social.link',providerName,'연결 확인');
+          await sec.rotate(tx,req,res,s,s.organization_id);
+          return '/account';
+        }
+        forbidden(!s);
+        const row=await oneRow(tx,`SELECT m.* FROM social_identities i JOIN members m USING(account_id)
+          WHERE provider=$1 AND subject=$2 FOR UPDATE OF m,i`,[identity.provider,identity.subject]);
+        if(!row){
+          await oauth.hold(tx,res,identity);
+          return '/signup';
+        }
+        forbidden(row.role!=='admin');
+        await signIn(tx,req,res,row);
+        return row.onboarded_at?(row.role==='business'?'/business':'/my'):'/onboarding';
+      });
+    }catch{sec.set(res,'flow')}
+    res.writeHead(303,{location,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+    res.end();
+  }
+  async function actor(tx,req,path,required){
+    const s=await sec.load(tx,req);
+    if(!required&&(!s||!s.onboarded_at||s.role==='admin'&&!s.mfa_at))return null;
+    full(s);
+    if(path.startsWith('/admin/'))forbidden(s.role==='admin');
+    if(s.role==='admin'&&/\/(roles|stamps\/adjust|private|reveal|refunds)(\/|$)/.test(path))recent(s);
+    if(s.role==='business'){
+      if(!s.owner&&path==='/business/settings'&&req.method!=='GET')forbidden(false);
+      if(s.verification!=='verified'){
+        const allowed=/^\/(me|meta|services\/[^/]+|business\/(directory\/(brands|venues)(\/[^/]+)?|settings|inquiries|notifications|campaigns(\/[^/]+)?))$/.test(path);
+        if(required)requireThat(allowed,'사업자 인증 후 이용할 수 있어요.',403,'VERIFICATION_PENDING');
+      }
+    }
+    return safeActor(s);
+  }
+  async function request(req,res,action,b){
+    const get=req.method==='GET';
+    const reads=['status','account','impact'];
+    requireThat(get?reads.includes(action):req.method==='POST'&&!reads.includes(action),'요청을 확인해 주세요.',405);
+    if(!get&&!['logout','logout-all'].includes(action)){
+      const email=typeof b.email==='string'?b.email.trim().toLowerCase():null;
+      const subject=['signup','login','forgot','resend'].includes(action)?email:
+        ['verify','reset','admin-accept'].includes(action)?text(b.token,'token',64):sec.read(req,'sid');
+      await sec.limit(db,req,action,subject);
+    }
+    const result=await db.transaction(async tx=>{
+      const s=await sec.load(tx,req);
+      if(action==='status')return {user:status(s),providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,policy};
+      if(action==='logout'){await sec.logout(tx,req,res);return ok}
+      if(action==='signup'){
+        forbidden(!s);
+        const identity=b.social===true&&await oauth.pending(tx,req,true);
+        if(b.social===true)forbidden(identity);
+        if(identity){
+          await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',[identity.provider+identity.subject]);
+          forbidden(!await oneRow(tx,'SELECT 1 FROM social_identities WHERE provider=$1 AND subject=$2',[identity.provider,identity.subject]));
+          identity.bind=(tx,id)=>oauth.link(tx,id,identity);
+        }
+        const {id,email}=await register(tx,b,identity,provider);
+        sec.set(res,'flow');
+        return issue(tx,'verify',email,id);
+      }
+      if(action==='admin-accept'){
+        const link=await use(tx,b.token,'admin');
+        if(link.account_id)forbidden(await oneRow(tx,`SELECT 1 FROM members JOIN admin_role_assignments USING(account_id)
+          WHERE account_id=$1 AND status='ACTIVE' AND role_id='SUPER_ADMIN'`,[link.account_id]));
+        await register(tx,b,null,provider,link);
+        return ok;
+      }
+      if(['login','resend','forgot','verify','reset'].includes(action)){
+        const email=address(b.email);
+        const m=await findMember(tx,email);
+        if(action==='resend')return m?.status==='EMAIL_UNVERIFIED'?issue(tx,'verify',email,m.account_id):ok;
+        if(action==='forgot')return m?.status==='ACTIVE'&&m.role!=='admin'?issue(tx,'reset',email,m.account_id):ok;
+        if(action==='login'){
+          if(!m||!!b.admin!==(m.role==='admin'))deny();
+          await provider.check(m,b.password);
+          return signIn(tx,req,res,m);
+        }
+        const link=await use(tx,b.token,action);
+        forbidden(m&&link.account_id===m.account_id&&link.recipient===email&&m.role!=='admin');
+        if(action==='verify'){
+          forbidden(m.status==='EMAIL_UNVERIFIED');
+          await provider.check(m,b.password,true);
+          await provider.update(m,{email_confirm:true});
+          await tx.query("UPDATE members SET verified_at=now(),status='ACTIVE' WHERE account_id=$1",[m.account_id]);
+        }else{
+          forbidden(m.status==='ACTIVE');
+          await provider.update(m,{password:password(b)});
+          await invalidate(tx,m.account_id,req,res);
+        }
+        return ok;
+      }
+      if(action==='social'){
+        if(s){
+          full(s);
+          forbidden(b.link===true&&s.role!=='admin');
+          await provider.check(s,b.password);
+        }else forbidden(!b.link);
+        return oauth.begin(tx,res,b.provider,s);
+      }
+      needed(s);
+      const id=s.account_id;
+      if(action==='mfa-enroll')return sec.factor(tx,s);
+      if(action==='mfa'){
+        await sec.factor(tx,s,text(b.code,'code',6));
+        await sec.rotate(tx,req,res,s,null,true);
+        await tx.query('UPDATE members SET last_login=now() WHERE account_id=$1',[id]);
+        await audit(tx,id,null,'admin.mfa',id,s.enrolled_at?'인증 확인':'인증 앱 등록');
+        return ok;
+      }
+      if(action==='onboard'||action==='join'){
+        const link=action==='join'?await use(tx,b.token,'team'):null;
+        await onboard(tx,s,b,link);
+        await sec.rotate(tx,req,res,s,s.organization_id);
+        return ok;
+      }
+      full(s);
+      if(action==='account')return details(tx,s);
+      if(action==='revoke'){
+        await tx.query('DELETE FROM login_sessions WHERE id=$1 AND account_id=$2',[uuid(b.id),id]);
+        return ok;
+      }
+      if(action==='logout-all'){await sec.logout(tx,req,res,id);return ok}
+      if(action==='admin-invite'||action==='suspend'){
+        requirePermission(s,'admin.permission.manage');
+        recent(s);
+        forbidden(s.adminRoles.includes('SUPER_ADMIN'));
+        if(action==='admin-invite')return invite(tx,address(b.email),text(b.role,'role',40),id);
+        const target=uuid(b.id);
+        forbidden(target!==id);
+        const updated=await oneRow(tx,"UPDATE members SET status='SUSPENDED' WHERE account_id=$1 AND status='ACTIVE' RETURNING account_id",[target]);
+        forbidden(updated);
+        await tx.query('DELETE FROM login_sessions WHERE account_id=$1',[target]);
+        await tx.query('DELETE FROM auth_links WHERE account_id=$1',[target]);
+        await audit(tx,id,null,'account.suspend',target,text(b.reason,'reason',300));
+        return ok;
+      }
+      if(action==='password'){
+        if(s.role==='admin')recent(s);
+        await provider.check(s,b.current);
+        await provider.update(s,{password:password(b)});
+        await invalidate(tx,id,req,res);
+        return ok;
+      }
+      forbidden(s.role!=='admin');
+      if(action==='team'){
+        forbidden(s.role==='business'&&s.owner);
+        return issue(tx,'team',address(b.email),id,{organization:s.organization_id});
+      }
+      if(action==='switch'){
+        forbidden(s.role==='business'&&await oneRow(tx,`SELECT 1 FROM memberships JOIN organization_checks USING(organization_id)
+          WHERE account_id=$1 AND organization_id=$2 AND state<>'restricted'`,[id,text(b.organization,'organization',80)]));
+        await sec.rotate(tx,req,res,s,b.organization);
+        return ok;
+      }
+      if(action==='preferences'){await preferences(tx,id,b);return ok}
+      if(action==='impact')return impacts(tx,id);
+      if(['email','change','unlink','withdraw'].includes(action)){
+        await provider.check(s,b.current);
+        if(action==='email'){
+          const to=address(b.email);
+          forbidden(!await findMember(tx,to));
+          return issue(tx,'change',to,id);
+        }
+        if(action==='change'){
+          const link=await use(tx,b.token,'change');
+          forbidden(link.account_id===id&&!await findMember(tx,link.recipient));
+          await provider.update(s,{email:link.recipient,email_confirm:true});
+          await tx.query('UPDATE members SET email=$2 WHERE account_id=$1',[id,link.recipient]);
+        }
+        if(action==='unlink'){
+          const name=choice(b.provider,'provider',['kakao','naver']);
+          await tx.query('DELETE FROM social_identities WHERE account_id=$1 AND provider=$2',[id,name]);
+          await audit(tx,id,null,'social.unlink',name,'비밀번호 확인');
+        }
+        if(action==='withdraw')forbidden(b.confirm===true);
+        const response=action==='withdraw'?await withdraw(tx,id):ok;
+        await invalidate(tx,id,req,res);
+        return response;
+      }
+      requireThat(false,'요청을 확인해 주세요.',404,'NOT_FOUND');
+    });
+    if(result?.mail){
+      await provider.deliver(result.mail);
+      return ok;
+    }
+    return result;
+  }
+  async function invalidate(tx,id,req,res){
+    await tx.query("DELETE FROM auth_links WHERE account_id=$1 AND purpose IN ('reset','change')",[id]);
+    await sec.logout(tx,req,res,id);
+  }
+  return {request,callback,actor,bootstrap};
+}
+

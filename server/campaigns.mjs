@@ -78,6 +78,10 @@ export async function moveCampaign(tx,actor,id,body,now) {
   const c = await getCampaign(tx,id,true);
   manageable(actor,c);
   const next = choice(body.state,'state',Object.keys(transitions));
+  if(['pending','approved','scheduled','open'].includes(next)){
+    const check=(await tx.query('SELECT state FROM organization_checks WHERE organization_id=$1 FOR SHARE',[c.organization_id])).rows[0];
+    requireThat(!check||check.state==='verified','사업자 인증 후 모집할 수 있어요.',403,'VERIFICATION_PENDING');
+  }
   requireThat(transitions[c.state].includes(next),'허용되지 않은 캠페인 상태 변경이에요.');
   if (actor.role !== 'admin') requireThat(next === 'pending','검수 요청만 할 수 있어요.',403,'FORBIDDEN');
   requireThat(body.version === c.version,'최신 상태를 다시 확인해 주세요.',409,'VERSION_CONFLICT');

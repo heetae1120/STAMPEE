@@ -26,7 +26,7 @@ const routes=[];
 function route(method,pattern,fn,auth=true,permission) { routes.push({method,pattern,fn,auth,permission}); }
 const staticFiles=new Map([['js','text/javascript'],['css','text/css'],['svg','image/svg+xml'],['png','image/png'],
   ['webp','image/webp'],['jpg','image/jpeg'],['jpeg','image/jpeg'],['woff2','font/woff2']]);
-const shellPaths=/^\/(?:|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|login|my(?:\/[a-z0-9-]+)*|admin(?:\/[a-z0-9-]+)*|styleguide|campaign-ops|business(?:\/[a-z0-9-]+)*)(?:\/)?$/;
+const shellPaths=/^\/(?:|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|login|signup|forgot|account|confirm|admin-login|onboarding|my(?:\/[a-z0-9-]+)*|admin(?:\/[a-z0-9-]+)*|styleguide|campaign-ops|business(?:\/[a-z0-9-]+)*)(?:\/)?$/;
 async function readBody(req) {
   if(!String(req.headers['content-type']).startsWith('application/json'))throw new HttpError(415,'CONTENT_TYPE','JSON 요청이 필요해요.');
   const chunks=[];
@@ -103,7 +103,9 @@ registerAdminConsoleRoutes(route);
 
 export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=process.cwd(),reportError=()=>{}}={}) {
   const hosted=runtime?.hosted && runtime.mode===mode && db.native && ['staging','production'].includes(mode);
-  const protect=hosted && perimeter(runtime);
+  const auth=runtime?.auth;
+  const site=hosted||!!auth;
+  const protect=site && perimeter(runtime);
   if(!hosted && (['production','staging'].includes(process.env.APP_ENV)||!['development','test'].includes(mode)||process.env.NODE_ENV==='production'||process.env.STAMPY_ENV==='production'))throw new Error('Phase 02 server is restricted to development/test.');
   const server=createServer(async(req,res)=>{
     const requestId=randomUUID();
@@ -117,20 +119,23 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       const origin=hosted?runtime.origin:'http://127.0.0.1:'+bound.port;
       if(!hosted)requireThat(req.headers.host==='127.0.0.1:'+bound.port,'허용되지 않은 개발 서버 주소예요.',403,'FORBIDDEN');
       const url=new URL(req.url,origin);
-      if(hosted)protect(req,res,url);
+      if(site){
+        protect(req,res,url);
+        if(auth)res.setHeader('Referrer-Policy','no-referrer');
+      }
       if(!url.pathname.startsWith('/api/')){
         requireThat(req.method==='GET','허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
-        if(!hosted&&url.pathname==='/'){res.writeHead(302,{location:'/STAMPY/'});return res.end();}
-        if(hosted||url.pathname.startsWith('/STAMPY/')){
-          const relative=decodeURIComponent(hosted?url.pathname:url.pathname.slice('/STAMPY'.length));
+        if(!site&&url.pathname==='/'){res.writeHead(302,{location:'/STAMPY/'});return res.end();}
+        if(site||url.pathname.startsWith('/STAMPY/')){
+          const relative=decodeURIComponent(site?url.pathname:url.pathname.slice('/STAMPY'.length));
           if((runtime||mode==='test')&&relative==='/assets/map-config.js'){
             res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'});
             return res.end('window.STAMPY_MAP_CONFIG='+JSON.stringify({naverKeyId:runtime?.mapKey||''})+';');
           }
-          if(shellPaths.test(relative)&&!(hosted&&/^\/(styleguide|campaign-ops)\/?$/.test(relative))){
-            const html=(await readFile(resolve(root,hosted?'dist/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
+          if(shellPaths.test(relative)&&!(site&&/^\/(styleguide|campaign-ops)\/?$/.test(relative))){
+            const html=(await readFile(resolve(root,site?'dist/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
             res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
-            return res.end(hosted?html.replaceAll('/STAMPY/assets/','/assets/'):html);
+            return res.end(site?html.replace('<head>',auth?'<head><meta name="stampy-auth" content="enabled">':'<head>').replaceAll('/STAMPY/assets/','/assets/'):html);
           }
           if(/^\/(assets|vendor)\/[\w./-]+$/.test(relative)&&!relative.split('/').includes('..')){
             const file=relative==='/assets/app/phase02.css' ? resolve(root,'app/phase02/operations.css') :
@@ -138,7 +143,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
               relative==='/assets/app/business.css' ? resolve(root,'app/business/business.css') :
               relative==='/assets/app/admin.css' ? resolve(root,'app/admin/admin.css') :
               relative==='/assets/app/analytics.css' ? resolve(root,'app/analytics/analytics.css') :
-              resolve(root,relative.startsWith('/assets/app/')?(hosted?'dist':'.stampy-local/web')+relative:'.'+relative);
+              resolve(root,relative.startsWith('/assets/app/')?(site?'dist':'.stampy-local/web')+relative:'.'+relative);
             const type=staticFiles.get(file.split('.').pop());
             if(type&&file.startsWith(resolve(root)+sep)){
               const data=await readFile(file).catch(()=>null);
@@ -151,17 +156,26 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       requireThat(methods.has(req.method),'허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
       if(req.method!=='GET') requireThat(req.headers.origin===origin,'같은 개발 사이트에서 요청해 주세요.',403,'ORIGIN');
       const path=url.pathname.replace(/^\/api\/v1(?=\/)/,'');
-      if(hosted){
+      if(site){
         requireThat(!path.startsWith('/dev/'),'페이지를 찾을 수 없어요.',404,'NOT_FOUND');
-        requireThat(req.method==='GET' && /^\/(health|content|campaigns(?:\/[^/]+)?)$/.test(path),'인증 서비스 준비 중이에요.',401,'AUTH_REQUIRED');
+        if(!auth)requireThat(req.method==='GET' && /^\/(health|content|campaigns(?:\/[^/]+)?)$/.test(path),'인증 서비스 준비 중이에요.',401,'AUTH_REQUIRED');
+      }
+      if(auth){
+        if(req.method!=='GET')requireThat(req.headers['x-stampy']==='1','요청을 확인해 주세요.',403,'CSRF');
+        const callback=path.match(/^\/auth\/callback\/(kakao|naver)$/);
+        if(callback&&req.method==='GET')return await auth.callback(req,res,url,callback[1]);
+        if(/^\/auth\/[a-z-]{2,24}$/.test(path)){
+          const data=await auth.request(req,res,path.slice(6),req.method==='GET'?{}:await readBody(req));
+          return send(200,{data});
+        }
       }
       const item=routes.find(r=>r.method===req.method&&r.pattern.test(path));
       requireThat(item,'API를 찾을 수 없어요.',404,'NOT_FOUND');
       const body=req.method==='GET'?{}:await readBody(req);
       const now=clock().toISOString();
       const data=await db.transaction(async tx=>{
-        const token=hosted?null:sessionToken(req);
-        const actor=token?(await tx.query(`SELECT u.id,u.nickname,r.role,m.organization_id FROM dev_sessions s
+        const token=site?null:sessionToken(req);
+        const actor=auth?await auth.actor(tx,req,path,item.auth):token?(await tx.query(`SELECT u.id,u.nickname,r.role,m.organization_id FROM dev_sessions s
           JOIN accounts u ON u.id=s.account_id JOIN account_roles r ON r.account_id=u.id
           LEFT JOIN memberships m ON m.account_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(token)])).rows[0]:null;
         if(item.auth)requireThat(actor,'개발 계정을 선택해 주세요.',401,'AUTH_REQUIRED');
@@ -171,7 +185,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           requireThat(permission,'이 작업을 할 권한이 없어요.',403,'PERMISSION_DENIED');
           requirePermission(actor,permission);
         }
-        if(!hosted&&/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,now);
+        if((!hosted||auth)&&/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,now);
         return item.fn({tx,actor,mode,m:path.match(item.pattern),b:body,req,res,query:url.searchParams,now});
       });
       const result=data instanceof AfterCommit?await data.run(db):data;
@@ -182,6 +196,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       }
       send(200,{data:result});
     } catch (error) {
+      if(auth)res.removeHeader('Set-Cookie');
       if(error instanceof URIError)return send(400,{error:{code:'BAD_PATH',message:'요청 주소를 확인해 주세요.'},requestId});
       const known=error instanceof HttpError;
       if(!known)reportError(error,requestId);

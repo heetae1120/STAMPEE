@@ -34,6 +34,7 @@ export function notificationGroup(kind) {
 }
 export async function notify(tx,account,kind,subject,message,key=null) {
   const group=notificationGroup(kind);
+  if((await tx.query('SELECT 1 FROM members WHERE account_id=$1 AND NOT notifications',[account])).rows.length)return;
   if(group&&(await tx.query('SELECT 1 FROM reviewer_profiles WHERE account_id=$1 AND $2=ANY(muted_groups)',[account,group])).rows.length)return;
   await tx.query(`INSERT INTO notifications(id,account_id,kind,subject,message,dedupe_key)
     VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(dedupe_key) DO NOTHING`,[randomUUID(),account,kind,subject,message,key]);
