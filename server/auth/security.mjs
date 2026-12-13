@@ -67,7 +67,10 @@ export function security(c,e){
       WHERE account_id=$1 AND policy IN ('service','privacy') ORDER BY policy,id DESC`,[id])).rows;
     return rows.length===2&&rows.every(x=>x.accepted);
   }
-  async function load(tx,req){
+  async function load(tx,req,sharedDashboard=false){
+    // Readers may overlap. Account changes and deletion of this session still
+    // conflict with the locks, so revocation cannot race the authorization check.
+    const locks=sharedDashboard?'FOR SHARE OF m FOR KEY SHARE OF l':'FOR NO KEY UPDATE OF m FOR UPDATE OF l';
     const token=read(req,'sid');
     if(!token)return;
     const s=await oneRow(tx,`SELECT m.*,a.nickname,a.auth_subject,l.organization_id,l.id AS sid,l.mfa_at,
@@ -80,7 +83,7 @@ export function security(c,e){
       AND m.verified_at IS NOT NULL AND m.status='ACTIVE'
       AND (m.role<>'business' OR m.onboarded_at IS NULL OR (o.state IN ('pending','verified')
         AND EXISTS(SELECT 1 FROM memberships WHERE organization_id=l.organization_id AND account_id=m.account_id)))
-      FOR NO KEY UPDATE OF m FOR UPDATE OF l`,[digest(token)]);
+      ${locks}`,[digest(token)]);
     if(!s)return;
     if(s.role==='admin'){
       Object.assign(s,await loadAdminAccess(tx,s.account_id));

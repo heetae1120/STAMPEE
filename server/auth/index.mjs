@@ -99,7 +99,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     res.end();
   }
   async function actor(tx,req,path,required){
-    const s=await sec.load(tx,req);
+    const s=await sec.load(tx,req,req.method==='GET'&&path==='/admin/console/dashboard');
     tx.vault=vault;
     tx.registry=lookup;
     tx.member=s;
