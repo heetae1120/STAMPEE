@@ -37,15 +37,15 @@ export async function state({tx,req}){
  const enabled=await allowed(tx),s=enabled?await session(tx,req):null;
  return {enabled,analytics:!!s?.analytics,ads:!!s?.ads,version:await policy(tx),maintenance:await paused(tx,'maintenance')};
 }
-export async function consent({tx,req,res,b}){
+export async function consent({tx,req,res,b,now}){
  const analytics=yes(b.analytics,'analytics'),ads=yes(b.ads,'ads'),id=member(tx);
  const version=await policy(tx);
  if(analytics||ads)requireThat(await allowed(tx)&&version===b.version,'현재 선택 분석이 비활성 상태예요.',403,'DISABLED');
  await tx.query('DELETE FROM measurement_sessions WHERE digest=$1 OR member_id=$2',[token(req),id]);
  await history(tx,id,analytics,ads,version);
  const key=analytics||ads?randomBytes(32).toString('hex'):'';
- if(key)await tx.query(`INSERT INTO measurement_sessions(digest,member_id,analytics,ads,policy,first_touch,last_touch)
-    VALUES($1,$2,$3,$4,$5,$6,$6)`,[digest(key),id,analytics,ads,version,analytics?attribution(b.touch):{}]);
+ if(key)await tx.query(`INSERT INTO measurement_sessions(digest,member_id,analytics,ads,policy,first_touch,last_touch,granted_at)
+    VALUES($1,$2,$3,$4,$5,$6,$6,$7)`,[digest(key),id,analytics,ads,version,analytics?attribution(b.touch):{},now]);
  res.setHeader('Set-Cookie','stampy_metrics='+key+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+(key?'86400':'0')+(tx.mode==='test'?'':'; Secure'));
  return {analytics,ads,version,enabled:await allowed(tx)};
 }
@@ -80,7 +80,7 @@ export async function conversion(tx,id,name,data={}){
    const s=await one(tx,`SELECT s.*,m.role FROM measurement_sessions s JOIN members m ON m.account_id=s.member_id
     WHERE s.member_id=$1 AND s.analytics AND m.status='ACTIVE' AND s.expires_at>now()
     AND m.role<>'admin' AND NOT EXISTS(SELECT 1 FROM platform_settings WHERE key='pause.tracking' AND value='true') FOR SHARE OF s`,[id]);
-   if(s&&s.policy===await policy(tx)&&(!data.when||+new Date(data.when)>=+new Date(s.granted_at)-10000)){
+   if(s&&s.policy===await policy(tx)&&(!data.when||+new Date(data.when)>=+new Date(s.granted_at))){
      await write(tx,s,name,s.role,'server',data);
    }
  }catch{

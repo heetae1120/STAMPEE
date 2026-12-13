@@ -9,19 +9,27 @@ export function postgres({url,max,ssl},schema='public'){
   pool.on('error',()=>console.error(JSON.stringify({event:'pool_connection_lost'})));
   async function transaction(run){
     const client=await pool.connect();
-    let discard=false;
+    // pg-pool detaches its idle listener while a client is checked out. A
+    // disconnect between queries (e.g. awaiting a renderer) is an event, not
+    // a rejected query promise. Quarantine this connection until release.
+    let discard=false,lost;
+    const onLost=error=>{discard=true;lost=error};
+    client.on('error',onLost);
     try{
       await client.query('BEGIN');
       await client.query('SET LOCAL search_path TO "'+schema+'"');
       await client.query("SET LOCAL statement_timeout='60s'");
-      const query=(sql,args)=>client.query(sql,args);
+      const query=(sql,args)=>lost?Promise.reject(lost):client.query(sql,args);
       const value=await run({query,exec:query,native:true});
-      await client.query('COMMIT');
+      await query('COMMIT');
       return value;
     }catch(error){
-      try{await client.query('ROLLBACK')}catch{discard=true}
-      throw error;
-    }finally{client.release(discard)}
+      if(!lost)try{await client.query('ROLLBACK')}catch{discard=true}
+      throw lost??error;
+    }finally{
+      client.removeListener('error',onLost);
+      client.release(discard);
+    }
   }
   const query=(sql,args)=>transaction(tx=>tx.query(sql,args));
   return {transaction,query,exec:query,close:()=>pool.end(),native:true};
