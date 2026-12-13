@@ -5,9 +5,9 @@ import { can, send, type ConsoleSession } from './model';
 import { Badge, Choice, ConsoleForm, Disclosure, Input, TextArea, kst } from './ui';
 
 export type Block={type:'paragraph'|'heading';text:string}|{type:'list';items:string[]};
-interface Entry {id:string;kind:string;slug:string;audience:string;title:string;status:string;version:number;published_version:number|null;
+interface Entry {seo?:Record<string,string|boolean>;scheduled_for?:string;id:string;kind:string;slug:string;audience:string;title:string;status:string;version:number;published_version:number|null;
  published_at:string|null;publish_until:string|null;sort_order:number;updated_by:string;updated_at:string;body?:Block[];link_url?:string|null}
-const kinds={notice:'공지',faq:'FAQ',banner:'배너',policy:'정책'};
+const kinds={notice:'공지',faq:'FAQ',banner:'배너',policy:'정책',guide:'검색 가이드'};
 const audiences={all:'모두',reviewer:'리뷰어',business:'사업자'};
 const statusNames:Record<string,string>={draft:'초안',published:'게시 중',archived:'보관'};
 
@@ -25,7 +25,8 @@ export function Blocks({blocks}:{blocks:Block[]}){
  return <>{blocks.map((b,i)=>b.type==='heading'?<h3 key={i}>{b.text}</h3>:b.type==='list'?<ul key={i}>{b.items.map((t,j)=><li key={j}>{t}</li>)}</ul>:<p key={i}>{b.text}</p>)}</>;
 }
 function body(f:FormData,version?:number){
- return {kind:f.get('kind'),slug:f.get('slug'),audience:f.get('audience'),title:f.get('title'),body:toBlocks(String(f.get('body')??'')),
+ return {seo:{topic:f.get('topic'),target:f.get('target'),title:f.get('seoTitle'),summary:f.get('summary'),description:f.get('description'),
+  image:f.get('image'),canonical:f.get('canonical'),index:f.get('index')==='on'},kind:f.get('kind'),slug:f.get('slug'),audience:f.get('audience'),title:f.get('title'),body:toBlocks(String(f.get('body')??'')),
   linkUrl:f.get('linkUrl')||null,sortOrder:Number(f.get('sortOrder')||0),publishUntil:f.get('publishUntil')?kst(String(f.get('publishUntil'))):null,version};
 }
 function Fields({entry}:{entry?:Entry}){
@@ -39,6 +40,14 @@ function Fields({entry}:{entry?:Entry}){
    <Input label="노출 종료 (KST, 선택)" name="publishUntil" type="datetime-local" value={entry?.publish_until?localTime(entry.publish_until):''}/>
   </div>
   <Input label="제목" name="title" value={entry?.title} required/>
+  {__HOSTED__&&<details className="ac-more"><summary>검색 가이드 설정</summary>
+   <p>종류에서 검색 가이드를 선택해 주세요. 지역·분류 소개는 공개 모집이 있는 목록에 연결돼요.</p>
+   <Choice name="topic" label="주제" options={{guide:'이용 방법',reviewer:'리뷰어',business:'사업자',category:'분류',region:'지역',faq:'질문',policy:'정책 안내',service:'모집 상품',update:'업데이트'}} value={String(entry?.seo?.topic||'guide')}/>
+   <Choice name="image" label="공유 이미지" options={{share:'스탬피와 도장',stamp:'보라색 스탬프'}} value={String(entry?.seo?.image||'share')}/>
+   {Object.entries({target:'지역명 또는 분류 코드',summary:'요약',title:'검색 제목',description:'검색 설명',canonical:'대표 경로 (기본은 자기 주소)'}).map(([name,label])=>
+     <Input key={name} label={label} name={name==='title'?'seoTitle':name} value={String(entry?.seo?.[name]||'')}/>)}
+   <label><input name="index" type="checkbox" defaultChecked={!!entry?.seo?.index}/>검색 노출 허용</label>
+  </details>}
   <TextArea label="본문 · 빈 줄로 문단 구분, '# '는 소제목, '- '는 목록. HTML은 쓸 수 없어요." name="body" rows={8} value={fromBlocks(entry?.body)} required/>
  </>;
 }
@@ -50,9 +59,13 @@ function Editor({id,revision,refresh,session}:{id:string;revision:number;refresh
    {e.published_version?' · 게시 버전 '+e.published_version:''}</p>
   {e.published&&e.published_version!==e.version&&<p className="ac-note">게시 후 수정한 내용이 있어요. 다시 게시하기 전까지 방문자는 게시 버전을 봐요.</p>}
   {can(session,'cms.publish')&&e.status!=='archived'&&<div className="ac-filters">
+   {__HOSTED__&&<ConsoleForm button="게시 예약" onDone={refresh} run={f=>send('/admin/console/content/'+id+'/publish',{version:e.version,schedule:kst(String(f.get('schedule')))})}>
+    <Input label="게시 시각 (KST)" type="datetime-local" name="schedule" required/>
+   </ConsoleForm>}
+   {e.scheduled_for&&<p>게시 예약 {displayTime(e.scheduled_for)} · 수정 또는 게시 중단 시 취소</p>}
    <ConsoleForm primary button={e.status==='published'?'현재 버전 다시 게시':'게시'} onDone={refresh} confirm="이 버전을 게시할까요?"
     run={()=>send('/admin/console/content/'+id+'/publish',{version:e.version})}/>
-   {e.status==='published'&&<ConsoleForm button="게시 중단" onDone={refresh} run={()=>send('/admin/console/content/'+id+'/unpublish',{version:e.version})}/>}
+   {(e.status==='published'||e.scheduled_for)&&<ConsoleForm button="게시 중단" onDone={refresh} run={()=>send('/admin/console/content/'+id+'/unpublish',{version:e.version})}/>}
    <ConsoleForm button="보관" onDone={refresh} confirm="보관하면 더 수정할 수 없어요. 보관할까요?" run={()=>send('/admin/console/content/'+id+'/archive',{version:e.version})}/>
   </div>}
   <h3>미리보기 (저장 버전)</h3><div className="ac-preview"><Blocks blocks={e.body}/></div>

@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import sharp from 'sharp';
 const hosted = process.argv.includes('--production');
 const BASE = hosted ? '/' : process.env.BASE ?? '/STAMPY/';
 const OUT = 'assets/app';
@@ -49,6 +50,7 @@ const shell = (title, description) => `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <base href="${BASE}">
 <title>${title.includes('STAMPY') ? title : title + ' | STAMPY 스탬피'}</title>
@@ -74,6 +76,15 @@ for (const [path, title] of hosted ? pages.slice(0,1) : pages) {
 }
 writeFileSync(join(target, '404.html'), shell('페이지를 찾을 수 없어요', description));
 writeFileSync(join(outputDir, 'favicon.svg'), readFileSync('app/art/favicon.svg'));
+if(hosted){
+  const mascot=readFileSync('app/art/favicon.svg','utf8').replace('<svg ','<svg x="360" y="75" width="480" height="480" ');
+  for(const variant of ['share','stamp']){
+    const svg=`<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg"><rect width="1200" height="630" fill="#FFF8EB"/>
+      <circle cx="600" cy="315" r="284" fill="#ece5fe" stroke="#7652BA" stroke-width="8" stroke-dasharray="14 12"/>
+      ${variant==='stamp'?mascot.replaceAll('#D94F4B','#7652BA').replaceAll('#B73E3A','#5a3d93'):mascot}</svg>`;
+    await sharp(Buffer.from(svg)).png().toFile(join(outputDir,variant+'.png'));
+  }
+}
 
 const bytes = Object.entries(result.metafile.outputs).filter(([f]) => f.endsWith('.js')).map(([f, o]) => [f, o.bytes]);
 const main = bytes.find(([f]) => f.endsWith('main.js'));

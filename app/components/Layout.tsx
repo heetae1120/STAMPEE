@@ -1,3 +1,4 @@
+import {Discovery} from '../Discovery';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, isActive, useLocation } from '../router';
 import { useDemo, useSession } from '../api/hooks';
@@ -121,14 +122,14 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
-      <main id="main" tabIndex={-1}>{children}</main>
+      <main id="main" tabIndex={-1}>{__HOSTED__?<Discovery>{children}</Discovery>:children}</main>
       {!isAdmin && (
         <footer className="site-footer">
           <div className="wrap">
             <div>
               <Link to="/" className="brand"><Mascot pose="joy" size={46} /><span className="brand-word"><b>STAMPY</b><small>리뷰하고 스탬프 모으는 체험단</small></span></Link>
               <p className="footer-note">스탬피는 브랜드 체험 · 솔직한 리뷰 · 스탬프 적립 · 상품 교환을 잇는 체험단 플랫폼이에요. 리뷰 보상은 평가 내용이 아니라 체험과 미션 수행에 대해서만 지급돼요.</p>
-              <p className="footer-note">운영 사업자 정보 확정 전 · <Link to="/classic.html">이전 사이트 보기</Link></p>
+              <p className="footer-note">운영 사업자 정보 확정 전 · {__HOSTED__?<a href="/guides">가이드</a>:<Link to="/classic.html">이전 사이트 보기</Link>}</p>
             </div>
             <div className="footer-cols">
               <div><h3>탐험하기</h3><Link to="/explore">보물지도</Link><Link to="/experiences">체험단 찾기</Link><Link to="/experiences?view=map">내 주변 지도</Link><Link to="/rewards">리워드샵</Link></div>

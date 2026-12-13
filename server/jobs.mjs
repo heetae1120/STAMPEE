@@ -28,7 +28,9 @@ export function handlers(adapters){
             JOIN applications a ON o.application_id=a.id JOIN campaigns c ON c.id=a.campaign_id
             WHERE c.kind='delivery' AND o.state IN ('pending','preparing') AND c.experience_end<now()`);
     },
-    async cms(tx,{actorId,id,version,action}){
+    async cms(tx,{actorId,id,version,action,key}){
+      if(key&&!(await tx.query('SELECT 1 FROM cms_entries WHERE id=$1 AND schedule_id=$2 FOR UPDATE',[id,key])).rows.length)return;
+      if((await tx.query("SELECT 1 FROM members WHERE account_id=$1 AND status<>'ACTIVE'",[actorId])).rows.length)throw Error('Inactive publisher');
       if(!['publish','unpublish'].includes(action))throw Error('Invalid action');
       const actor={id:actorId,role:'admin',...await loadAdminAccess(tx,actorId)};
       await publishEntry(tx,actor,id,action,{version,reason:'예약 콘텐츠'});

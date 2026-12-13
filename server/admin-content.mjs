@@ -1,3 +1,6 @@
+import {randomUUID} from 'node:crypto';
+import {metadata} from './editorial.mjs';
+import {enqueue} from './queue.mjs';
 import { audit, one } from './records.mjs';
 import { requirePermission } from './admin-permissions.mjs';
 import { inboxConfig } from './admin-inbox.mjs';
@@ -78,19 +81,19 @@ function link(value) {
 function entryInput(b) {
   const slug = text(b.slug, 'slug', 80);
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) invalid('slug', '영문 소문자, 숫자, 하이픈으로 입력해 주세요.');
-  return { kind: choice(b.kind, 'kind', ['notice', 'faq', 'banner', 'policy']), slug,
+  return { kind: choice(b.kind, 'kind', ['notice', 'faq', 'banner', 'policy','guide']), slug, seo:metadata(b.seo,slug,plain),
     audience: choice(b.audience ?? 'all', 'audience', ['all', 'reviewer', 'business']),
     title: plain(b.title, 'title', 120), body: blocks(b.body), linkUrl: link(b.linkUrl),
     sortOrder: integer(b.sortOrder ?? 0, 'sortOrder', -1000, 1000),
     publishUntil: b.publishUntil ? date(b.publishUntil, 'publishUntil') : null };
 }
-const snapshot = e => ({ kind: e.kind, slug: e.slug, audience: e.audience, title: e.title, body: e.body, link_url: e.link_url, sort_order: e.sort_order });
+const snapshot = e => ({ seo:e.seo, publish_until:e.publish_until, kind: e.kind, slug: e.slug, audience: e.audience, title: e.title, body: e.body, link_url: e.link_url, sort_order: e.sort_order });
 
 export async function listEntries(tx, actor, query) {
   requirePermission(actor, 'cms.read');
   const kind = query.get('kind') || '';
-  if (kind) choice(kind, 'kind', ['notice', 'faq', 'banner', 'policy']);
-  return (await tx.query(`SELECT id,kind,slug,audience,title,status,version,published_version,published_at,publish_until,sort_order,updated_by,updated_at
+  if (kind) choice(kind, 'kind', ['notice', 'faq', 'banner', 'policy','guide']);
+  return (await tx.query(`SELECT id,scheduled_for,kind,slug,audience,title,status,version,published_version,published_at,publish_until,sort_order,updated_by,updated_at
     FROM cms_entries WHERE $1='' OR kind=$1 ORDER BY kind, sort_order, updated_at DESC`, [kind])).rows;
 }
 export async function entryDetail(tx, actor, id) {
@@ -119,6 +122,7 @@ export async function saveEntry(tx, actor, b, id) {
       updated_by=$10,updated_at=now(),version=version+1 WHERE id=$1 RETURNING *`,
       [id, f.kind, f.slug, f.audience, f.title, JSON.stringify(f.body), f.linkUrl, f.sortOrder, f.publishUntil, actor.id]);
   }
+  row=await one(tx,'UPDATE cms_entries SET seo=$2,scheduled_for=NULL,schedule_id=NULL WHERE id=$1 RETURNING *',[row.id,f.seo]);
   await tx.query('INSERT INTO cms_entry_versions(entry_id,version,snapshot,actor_id) VALUES($1,$2,$3,$4)', [row.id, row.version, snapshot(row), actor.id]);
   await audit(tx, actor.id, null, id ? 'cms.update' : 'cms.create', row.id, row.title, { version: row.version });
   return row;
@@ -129,10 +133,18 @@ export async function publishEntry(tx, actor, id, action, b) {
   const old = await one(tx, 'SELECT * FROM cms_entries WHERE id=$1 FOR UPDATE', [uuid(id)]);
   requireThat(b.version === old.version, '다른 담당자가 먼저 수정했어요. 새로고침해 주세요.', 409, 'VERSION_CONFLICT');
   requireThat(old.status !== 'archived', '보관된 콘텐츠예요.', 409, 'INVALID_STATE');
+  if(action==='publish'&&b.schedule){
+    const when=date(b.schedule,'schedule'), key=randomUUID();
+    requireThat(Date.parse(when)>Date.now()&&(!old.publish_until||+new Date(old.publish_until)>Date.parse(when)),'예약 시간을 확인해 주세요.',422);
+    await enqueue(tx,'cms',key,{actorId:actor.id,id,version:old.version,action,key},when);
+    await audit(tx,actor.id,null,'cms.schedule',id,old.title,{when,version:old.version});
+    return one(tx,'UPDATE cms_entries SET schedule_id=$2,scheduled_for=$3 WHERE id=$1 RETURNING *',[id,key,when]);
+  }
+  if(action==='publish')requireThat(!(await tx.query("SELECT 1 FROM cms_entries WHERE published->>'slug'=$1 AND id<>$2",[old.slug,id])).rows.length,'이미 게시된 주소예요.');
   const row = action === 'publish'
-    ? await one(tx, `UPDATE cms_entries SET status='published', published=$2, published_version=version, published_at=now() WHERE id=$1 RETURNING *`,
+    ? await one(tx, `UPDATE cms_entries SET schedule_id=NULL,scheduled_for=NULL,status='published', published=$2, published_version=version, published_at=now() WHERE id=$1 RETURNING *`,
       [id, JSON.stringify(snapshot(old))])
-    : await one(tx, `UPDATE cms_entries SET status=$2, published=NULL WHERE id=$1 RETURNING *`, [id, action === 'archive' ? 'archived' : 'draft']);
+    : await one(tx, `UPDATE cms_entries SET schedule_id=NULL,scheduled_for=NULL,status=$2, published=NULL WHERE id=$1 RETURNING *`, [id, action === 'archive' ? 'archived' : 'draft']);
   await audit(tx, actor.id, null, 'cms.' + action, id, text(b.reason ?? old.title, 'reason', 500), { version: old.version });
   return row;
 }
@@ -141,7 +153,8 @@ export async function publicContent(tx, query, now) {
   const kind = choice(query.get('kind') ?? 'notice', 'kind', ['notice', 'faq', 'banner', 'policy']);
   const audience = choice(query.get('audience') ?? 'all', 'audience', ['all', 'reviewer', 'business']);
   return (await tx.query(`SELECT id, published AS content, published_at FROM cms_entries
-    WHERE status='published' AND kind=$1 AND (published->>'audience'='all' OR published->>'audience'=$2)
-      AND (publish_until IS NULL OR publish_until>$3) ORDER BY (published->>'sort_order')::int, published_at DESC LIMIT 50`,
+    WHERE status='published' AND published->>'kind'=$1 AND (published->>'audience'='all' OR published->>'audience'=$2)
+      AND (CASE WHEN published ? 'publish_until' THEN (published->>'publish_until')::timestamptz ELSE publish_until END IS NULL
+        OR CASE WHEN published ? 'publish_until' THEN (published->>'publish_until')::timestamptz ELSE publish_until END>$3) ORDER BY (published->>'sort_order')::int, published_at DESC LIMIT 50`,
     [kind, audience, now])).rows.map(r => ({ id: r.id, publishedAt: r.published_at, ...r.content }));
 }

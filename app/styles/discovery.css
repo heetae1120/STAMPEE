@@ -1,0 +1,7 @@
+.discovery { padding-block:var(--s-6); overflow-wrap:anywhere; }
+.discovery p { margin-block:var(--s-4); white-space:pre-line; }
+.discovery nav,.discovery-share { display:flex; gap:var(--s-3); align-items:center; flex-wrap:wrap; margin-block:var(--s-4); }
+.discovery nav a { min-height:40px; display:inline-flex; align-items:center; font-weight:700; color:var(--grape-d); text-decoration:underline; text-underline-offset:var(--s-1); }
+.discovery summary { min-height:40px; cursor:pointer; }
+.discovery label { display:block; padding-block:var(--s-2); }
+.discovery input[type="checkbox"] { accent-color:var(--grape); width:var(--s-5); height:var(--s-5); vertical-align:middle; margin-right:var(--s-2); }

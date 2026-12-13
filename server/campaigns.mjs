@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import { campaignInput, requireThat, text, choice, uuid } from './validation.mjs';
 import { notify, audit, one } from './records.mjs';
 
-const publicStates = ['scheduled','open','closed','selecting','experiencing','reviewing','completed'];
+export const publicStates = ['scheduled','open','closed','selecting','experiencing','reviewing','completed'];
 export const editable = ['draft','changes','pending'];
 const transitions = {
   draft: ['pending','cancelled'], pending:['changes','approved','cancelled'],
@@ -130,7 +130,7 @@ function distance(a,b) {
   const half = Math.sin(dy/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(dx/2)**2;
   return 6371*2*Math.asin(Math.sqrt(Math.min(1,half)));
 }
-const approvedMap = `EXISTS (SELECT 1 FROM venues v WHERE v.id=c.venue_id AND v.verified AND v.map_approved
+export const approvedMap = `EXISTS (SELECT 1 FROM venues v WHERE v.id=c.venue_id AND v.verified AND v.map_approved
   AND v.profile->>'address'=c.details->'visit'->>'address'
   AND v.profile->'latitude'=c.details->'visit'->'latitude' AND v.profile->'longitude'=c.details->'visit'->'longitude')`;
 

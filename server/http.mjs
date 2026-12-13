@@ -1,3 +1,4 @@
+import {searchable,inventory,canIndex,robots,sitemap,presentation,renderPublic} from './search.mjs';
 import {webhook} from './commerce/payments.mjs';
 import {commerceRoutes} from './commerce/routes.mjs';
 import {complianceRoutes} from './compliance/routes.mjs';
@@ -125,6 +126,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       res.setHeader('X-Request-Id',requestId);
       const origin=hosted?runtime.origin:'http://127.0.0.1:'+bound.port;
       if(!hosted)requireThat(req.headers.host==='127.0.0.1:'+bound.port,'허용되지 않은 개발 서버 주소예요.',403,'FORBIDDEN');
+      res.setHeader('X-Robots-Tag','noindex, nofollow');
       const url=new URL(req.url,origin);
       if(site){
         protect(req,res,url);
@@ -139,8 +141,23 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
             res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'});
             return res.end('window.STAMPY_MAP_CONFIG='+JSON.stringify({naverKeyId:runtime?.mapKey||''})+';');
           }
-          if(shellPaths.test(relative)&&!(site&&/^\/(styleguide|campaign-ops)\/?$/.test(relative))){
-            const html=(await readFile(resolve(root,site?'dist/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
+          const pagePath=url.pathname.replace(/\/+$/,'')||'/';
+          const isPublic=site&&searchable(pagePath);
+          if(site&&['/robots.txt','/sitemap.xml'].includes(relative)){
+            const xml=relative==='/sitemap.xml',enabled=canIndex(runtime);
+            const body=xml?sitemap(enabled?await db.transaction(tx=>inventory(tx,clock().toISOString())):[],origin,enabled):robots(origin,enabled);
+            res.writeHead(200,{'content-type':(xml?'application/xml':'text/plain')+'; charset=utf-8','cache-control':'no-store'});
+            return res.end(body);
+          }
+          if((isPublic||shellPaths.test(relative))&&!(site&&/^\/(styleguide|campaign-ops)\/?$/.test(relative))){
+            let html=(await readFile(resolve(root,site?'dist/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
+            if(isPublic){
+              const page=(await db.transaction(tx=>inventory(tx,clock().toISOString()))).get(pagePath);
+              requireThat(page,'페이지를 찾을 수 없어요.',404,'NOT_FOUND');
+              const p=presentation(page,origin,canIndex(runtime)&&!url.search&&pagePath===url.pathname);
+              res.setHeader('X-Robots-Tag',p.robots);
+              html=renderPublic(html,p);
+            }
             res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
             return res.end(site?html.replace('<head>',auth?'<head><meta name="stampy-auth" content="enabled">':'<head>').replaceAll('/STAMPY/assets/','/assets/'):html);
           }
