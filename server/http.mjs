@@ -1,3 +1,4 @@
+import {commerceRoutes} from './commerce/routes.mjs';
 import {complianceRoutes} from './compliance/routes.mjs';
 import {access} from './compliance/common.mjs';
 import {perimeter} from './security.mjs';
@@ -97,6 +98,7 @@ route('POST',/^\/admin\/stamps\/adjust$/,({tx,actor,b})=>adjustStamps(tx,actor,b
 route('GET',/^\/admin\/overview$/,({tx,actor,now})=>overview(tx,actor,now));
 
 complianceRoutes(route);
+commerceRoutes(route);
 registerBusinessRoutes(route);
 registerBusinessAnalyticsRoutes(route);
 registerReviewerAnalyticsRoutes(route);
