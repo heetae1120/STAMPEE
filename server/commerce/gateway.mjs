@@ -60,7 +60,8 @@ export function paymentGateway(db,c,e=process.env,transport=fetch){
     headers:{Authorization:'Basic '+Buffer.from(e.TOSS_SECRET_KEY+':').toString('base64'),'Content-Type':'application/json',
      ...(operation?{'Idempotency-Key':operation}:{})},body:body?JSON.stringify(body):undefined});
    if(!response.ok)return {state:'unknown'};
-   return normalize(await response.json());
+   const data=await response.json();
+   return data.currency==='KRW'?normalize(data):{state:'unknown'};
   }catch{return {state:'unknown'}}
  };
  const lookupPayment=o=>call('/orders/'+encodeURIComponent(o.number));

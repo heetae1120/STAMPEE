@@ -3,6 +3,7 @@ import {audit} from '../records.mjs';
 import {requireThat} from '../validation.mjs';
 import {approved,buyer,alert,event,lockOrder} from './orders.mjs';
 import {entitlement} from '../compliance/campaigns.mjs';
+import {catalog} from '../compliance/policies.mjs';
 import {duration} from './pricing.mjs';
 
 export async function permit(tx,c,next,now,id){
@@ -12,6 +13,7 @@ export async function permit(tx,c,next,now,id){
    AND o.state IN ('paid','partial','promotion') AND ($3::uuid IS NULL OR o.id=$3) FOR UPDATE OF o,r`,[c.id,c.organization_id,id??null]);
  if(!o)return false;
  const {input,campaign,product,policies,coupon}=o.snapshot;
+ const current=await catalog(tx);
  const valid=o.mode===tx.gateway?.mode&&['MOCK','TEST'].includes(o.mode)&&o.right_state==='assigned'
   &&(o.total?o.total===o.approved_amount:o.state==='promotion'&&coupon?.spec.free)
   &&['approved','scheduled'].includes(c.state)&&campaign.version+(c.state==='scheduled'?1:0)===c.version
@@ -19,7 +21,8 @@ export async function permit(tx,c,next,now,id){
   &&input.count===c.quota&&c.quota<=product.spec.maxCount&&duration(c)<=input.days
   &&+new Date(c.recruit_start)===Date.parse(campaign.start)&&+new Date(c.recruit_end)===Date.parse(campaign.end)
   &&c.channels.length===input.channels.length&&c.channels.every(k=>input.channels.includes(k))
-  &&policies.length===5&&policies.every(x=>x.version)&&product.spec.approved
+  &&!await oneRow(tx,"SELECT 1 FROM sale_alerts WHERE order_id=$1 AND kind IN ('mismatch','refund') AND resolved_at IS NULL",[o.id])
+  &&policies.length===5&&policies.every(x=>current.some(y=>x.policy===y.policy&&x.version===y.version))&&product.spec.approved
   &&!await oneRow(tx,"SELECT 1 FROM sale_refunds WHERE order_id=$1 AND state NOT IN ('succeeded','rejected')",[o.id])
   &&(await entitlement(tx,c.organization_id)).canRunTest
   &&await approved(tx,{...c,state:'approved',version:campaign.version},now);
@@ -33,7 +36,11 @@ export async function permit(tx,c,next,now,id){
 }
 export async function publish({tx,actor,m,now}){
  const {o,c}=await lockOrder(tx,m[1],await buyer(tx,actor));
- requireThat(c.state==='approved','이미 공개되었거나 승인 상태가 변경됐습니다.');
+ if(c.state!=='approved'){
+  if(['scheduled','open'].includes(c.state))requireThat(false,'이미 공개된 캠페인입니다.');
+  await alert(tx,o,'publication',now);
+  return {blocked:true};
+ }
  const next=Date.parse(now)<+new Date(c.recruit_start)?'scheduled':'open';
  if(!await permit(tx,c,next,now,o.id))return {blocked:true};
  await tx.query('UPDATE campaigns SET state=$2,version=version+1,published_at=$3 WHERE id=$1',[c.id,next,now]);

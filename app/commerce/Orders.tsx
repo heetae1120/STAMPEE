@@ -47,7 +47,7 @@ export default function Callback(){
  }}><p>서버의 승인 확인 후 주문에 반영합니다.</p></ActionForm>}
  <Link to={url}>주문 내역으로 돌아가기</Link></section>;
 }
-type Order={refund:string;refunded:number;reserved:number;refunds:Refund[];alerts?:{kind:string}[];campaign_version:number;evidence:string;
+type Order={checkout_available:boolean;hints?:{state:string;attempts:number;created_at:string}[];refund:string;refunded:number;reserved:number;refunds:Refund[];alerts?:{kind:string}[];campaign_version:number;evidence:string;
  progress:{target:number;applicants:number;valid:number;selected:number;completed:number;shortage:number;ended:boolean};id:string;number:string;mode:string;total:number;state:string;created_at:string;expires_at:string;snapshot:Snapshot;
  payment?:string;approved_amount?:number;receipt?:string;entitlement?:string;campaign_state:string;events:{kind:string;created_at:string;amount:number}[]};
 const labels:Record<string,string>={reviewing:'검토 중',requested:'요청 접수',advised:'안내 완료',succeeded:'환불 완료',rejected:'반려',refunding:'환불 승인',pending:'결제 대기',processing:'처리 중',paid:'결제 완료',cancelled:'취소',expired:'만료',promotion:'무료 프로모션',approved:'승인 확인',partial:'부분 환불',refunded:'전액 환불',
@@ -66,9 +66,9 @@ function Refunds({o,admin,refresh}:{o:Order;admin:boolean;refresh:()=>void}){
  {o.alerts?.map(x=><p key={x.kind}>확인 필요 · {x.kind}</p>)}
  {o.refunds.map(x=><article key={x.id}>
   <h3>{label(x.state)} · {money(x.amount)}</h3><p>{date(x.created_at)} · {x.reason}</p><p>{x.decision}</p>
-  {admin&&['requested','reviewing'].includes(x.state)&&<ActionForm secondary button="검토 결과 적용" onDone={refresh} run={f=>api(path+'/refunds/'+x.id,{...Object.fromEntries(f),amount:x.amount,campaign:o.campaign_state,protect:f.has('protect')})}>
+  {admin&&['requested','reviewing','unknown'].includes(x.state)&&<ActionForm secondary button="검토 결과 적용" onDone={refresh} run={f=>api(path+'/refunds/'+x.id,{...Object.fromEntries(f),amount:x.amount,campaign:o.campaign_state,protect:f.has('protect')})}>
     <p>요청 당시 {x.context.stage} · {options[x.context.suggestion]}</p>
-    <Select label="조치" name="action" options={{review:'검토 시작',reject:'사유 작성 후 반려',approve:'시험 환불 승인'}}/>
+    <Select label="조치" name="action" options={x.state==='unknown'?{retry:'기존 승인자가 조회 후 동일 요청 재처리'}:{review:'검토 시작',reject:'사유 작성 후 반려',approve:'시험 환불 승인'}}/>
     <Area name="reason" label="검토 사유 (구매자 공개)" required/>
     <Check name="protect" text="요청 금액, 진행 상태 및 기존 리뷰어 일정과 보상 보호 확인" required/></ActionForm>}
  </article>)}
@@ -95,16 +95,18 @@ function Detail({o,admin,refresh}:{o:Order;admin:boolean;refresh:()=>void}){
  <p>PG 처리 {label(o.payment)} · 권리 {label(o.entitlement)} · 캠페인 {label(o.campaign_state)}</p>
  <Breakdown s={o.snapshot}/>
  {!admin&&o.state==='pending'&&<>
+  {!o.checkout_available?<button className="btn" disabled>결제 비활성</button>:
   <ActionForm run={()=>start(path)} onDone={refresh} button={o.mode==='MOCK'?'모의 결제 진행':'테스트 결제창 열기'}>
-    <p>{date(o.expires_at)}까지 · {money(o.total)}</p></ActionForm>
+    <p>{date(o.expires_at)}까지 · {money(o.total)}</p></ActionForm>}
   <ActionForm secondary run={()=>api(path+'/cancel',{})} onDone={refresh} button="미결제 주문 취소">{null}</ActionForm></>}
  {!admin&&o.entitlement==='assigned'&&o.campaign_state==='approved'&&<ActionForm button="모집 공개 또는 예약" run={async()=>{
    const result=await api<{blocked?:boolean}>(path+'/publish',{});
    if(result.blocked)throw new LocalError(409,'공개 조건이 바뀌어 운영자 검토를 요청했습니다.',{});
  }} onDone={refresh}><p>시작일이 미래이면 예약됩니다.</p></ActionForm>}
- {(o.state==='processing'||admin&&o.approved_amount)&&<ActionForm secondary button="PG 상태 재조회" run={()=>api(path+'/recover',{})} onDone={refresh}>
+ {o.checkout_available&&(o.state==='processing'||admin&&!!o.approved_amount||!admin&&o.refund==='unknown')&&<ActionForm secondary button="PG 상태 재조회" run={()=>api(path+'/recover',{})} onDone={refresh}>
   <p>중복 결제 없이 거래를 다시 조회합니다.</p></ActionForm>}
  {o.receipt?<a href={o.receipt} rel="noreferrer" target="_blank">시험 영수증 보기</a>:<p>발급된 PG 영수증 없음</p>}
+ {admin&&o.hints&&o.hints.length>0&&<details><summary>PG 알림 처리 기록</summary>{o.hints.map((x,i)=><p key={i}>{date(x.created_at)} · {x.state} · {x.attempts}회</p>)}</details>}
  <Refunds o={o} admin={admin} refresh={refresh}/>
  <details><summary>거래 이력</summary>{o.events.map((e,i)=><p key={i}>{date(e.created_at)} · {label(e.kind)} {e.amount?money(e.amount):''}</p>)}</details></>;
 }

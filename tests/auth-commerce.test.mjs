@@ -182,3 +182,68 @@ test('Reconcile settlement snapshots, duplicate import, permission, outbox, stat
  const row=(await r('ops',path)).settlements[0];
  assert.equal(row.match,'일치');assert.equal(row.contribution,51300);
 });
+import {createOrder,expire} from '../server/commerce/orders.mjs';
+test('Independent PostgreSQL transactions compete for final brand coupon, release, reprice and deny IDOR',async t=>{
+ const ctx=await setup(t),{brand,runtime,db,clock,request:r}=ctx;
+ await ctx.member('outsider','business');
+ const item={family:'coupon',code:'LIMITED',version:0,spec:{brand:ctx.location.brand_id,active:true,method:'fixed',value:200,maxDiscount:200,minimum:1,limit:1,perOrg:1,first:true,free:false}};
+ await r('ops',adminPath+'catalog',item);
+ const a=await approve(ctx),b=await approve(ctx);
+ const inputs=await Promise.all([a,b].map(c=>offer(ctx,c,'LIMITED')));
+ const submit=body=>db.transaction(tx=>createOrder({tx:Object.assign(tx,{gateway:runtime.gateway,mode:'test',vault:{}}),actor:brand,b:body,now:clock.now.toISOString()}));
+ const results=await Promise.allSettled(inputs.map(submit));
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal(results.find(x=>x.status==='rejected').reason.code,'COUPON_LIMIT');
+ const order=results.find(x=>x.status==='fulfilled').value;
+ const path=base+'orders/'+order.id;
+ await r('outsider',path,undefined,404);
+ await r('outsider',path+'/cancel',{},404);
+ await r('brand',path+'/cancel',{});
+ const next=await submit(inputs[results.findIndex(x=>x.status==='rejected')]);
+ const product=examples()[0];
+ await r('ops',adminPath+'catalog',{...product,version:1,spec:{...product.spec,basePrice:60000}});
+ await r('brand',base+'orders/'+next.id+'/checkout',{},409);
+ assert.equal((await r('brand',base+'orders/'+next.id)).total,53680);
+});
+test('Expiry race skips inflight approval, confirmed failure frees order, MFA and CSRF boundaries',async t=>{
+ const ctx=await setup(t),{db,clock,at,request:r,runtime}=ctx;
+ const c=await approve(ctx),{path,payment}=await prepare(ctx,c);
+ const route=base+'confirm';
+ assert.equal((await ctx.raw('brand',route,payment,{'X-Stampy':'0'})).status,403);
+ const confirm=runtime.gateway.confirmPayment;
+ runtime.gateway.confirmPayment=async(o,p,now)=>{
+  await db.transaction(tx=>expire(tx,at(1)));
+  return confirm(o,p,now);
+ };
+ await r('brand',route,payment);
+ assert.equal((await r('brand',path)).state,'paid');
+ const declined=await prepare(ctx,await approve(ctx));
+ runtime.gateway.confirmPayment=async(o,p)=>({state:'failed',number:o.number,key:p.payment_key,total:o.total,balance:o.total});
+ await r('brand',route,declined.payment);
+ assert.equal((await r('brand',declined.path)).payment,'failed');
+ assert.equal((await r('ops',adminPath+'finance')).summary.failed,1);
+ const last=await prepare(ctx,await approve(ctx));
+ clock.now=new Date(at(0.25));
+ await Promise.all([r('brand',route,last.payment),db.transaction(tx=>expire(tx,at(.25)))]);
+ assert.equal((await r('brand',last.path)).state,'expired');
+ await db.exec("UPDATE login_sessions SET mfa_at=now()-interval '11 minutes'");
+ await r('ops',adminPath+'finance',undefined,403);
+ await r('ops',adminPath+'orders/'+randomUUID()+'/refunds/'+randomUUID(),{},403);
+});
+test('Explicit retry checks unchanged balance and reuses original operation after loss before PG commit',async t=>{
+ const ctx=await setup(t),{runtime,request:r}=ctx;
+ const o=await pay(ctx,await approve(ctx)),p=base+'orders/'+o.id;
+ const f=await r('brand',p+'/refunds',requestBody(8000));
+ const a=adminPath+'orders/'+o.id+'/refunds/'+f.id;
+ const attempts=[],cancel=runtime.gateway.cancelPayment;
+ runtime.gateway.cancelPayment=async(order,payment,refund,now)=>{
+  attempts.push(refund.id);
+  if(attempts.length===1)throw Error('offline');
+  return cancel(order,payment,refund,now);
+ };
+ assert.equal((await r('ops',a,decision(8000))).state,'unknown');
+ assert.equal((await r('brand',p)).reserved,8000);
+ assert((await r('ops',a,{...decision(8000),action:'retry'})).verified);
+ assert.deepEqual(attempts,[f.id,f.id]);
+ assert.equal((await r('brand',p)).refunded,8000);
+});

@@ -34,7 +34,7 @@ export async function refreshStates(tx, now) {
     const next = Date.parse(c.recruit_end) <= Date.parse(now) ? 'closed' : 'open';
     if(c.state==='scheduled'){
       const gated=(await tx.query("SELECT 1 FROM identity_runtime UNION ALL SELECT 1 FROM runtime_environment WHERE mode IN ('production','staging')")).rows.length;
-      if(gated&&!await permit(tx,c,next,now))continue;
+      if(gated&&(!tx.gateway||!await permit(tx,c,next,now)))continue;
     }
     await audit(tx,null,c.id,'campaign.state',c.id,'모집 일정 자동 반영',{from:c.state,to:next});
     await tx.query('UPDATE campaigns SET state=$2,version=version+1 WHERE id=$1',[c.id,next]);

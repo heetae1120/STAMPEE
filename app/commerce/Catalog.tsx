@@ -10,7 +10,7 @@ type Window={start?:string;end?:string;active:boolean};
 type Option=Window&{id:string;name:string;max:number;unit:string;condition:string;amount:number};
 type Product=Window&{type:string;name:string;features:string;description:string;terms:string;visible:boolean;sort:number;basePrice:number|null;baseCount:number;maxCount:number;
  days:number;maxDays:number;channels:ChannelKey[];kinds:Kind[];options:Option[];reviewerPrice:number;extraDayPrice:number;channelPrice:number;tax:string;rounding:string;vatBps:number;approved:boolean};
-type Coupon=Window&{method:string;value:number;minimum:number;maxDiscount:number;limit:number;perOrg:number;org:string;product:string;first:boolean;free:boolean};
+type Coupon=Window&{method:string;value:number;minimum:number;maxDiscount:number;limit:number;perOrg:number;org:string;brand:string;product:string;first:boolean;free:boolean};
 type Offer<T>={version:number;code:string;spec:T};
 export type Snapshot={input:{count:number;days:number;kind:Kind;channels:ChannelKey[]};lines:{label:string;amount:number|null;quantity?:number}[];subtotal:number;supply:number;vat:number;discount:number;total:number|null;
  product:Offer<Product>;campaign?:{id:string;title:string};policies:{title:string;version:string;body:string}[];refund:Offer<{terms:string}>|null};
@@ -37,7 +37,7 @@ function Editor({item,coupon,refresh}:{item?:Offer<Product&Coupon>;coupon:boolea
   <div className="p2-grid">
   {!item&&<Field name="code" label="고유 코드" required/>}
   {coupon?<><Select label="할인 방식" name="method" value={v?.method} options={{percent:'정률 (%)',fixed:'정액 (원)'}}/>
-    <Field name="org" label="지정 조직 ID (선택)" value={v?.org}/><Field name="product" label="지정 상품 코드 (선택)" value={v?.product}/>
+    <Field name="org" label="지정 조직 ID (선택)" value={v?.org}/><Field name="brand" label="지정 브랜드 ID (선택)" value={v?.brand}/><Field name="product" label="지정 상품 코드 (선택)" value={v?.product}/>
     <Check name="first" text="첫 구매 전용" checked={v?.first}/><Check name="free" text="0원 프로모션 승인" checked={v?.free}/></>:<>
     <Field name="name" label="상품명" required value={v?.name}/><Field name="type" label="유형 코드" required value={v?.type}/>
     <Field name="basePrice" label="기본가 (비우면 상담)" type="number" value={v?.basePrice??''}/>

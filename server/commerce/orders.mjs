@@ -120,6 +120,8 @@ export async function orders({tx,actor,m,now,query}){
   item.refunds=(await refunds(tx,item.id)).map(({id,state,amount,reason,decision,context,created_at,completed_at})=>({id,state,amount,reason,decision,context,created_at,completed_at}));
   item.progress=await stats(tx,await one(tx,'SELECT * FROM campaigns WHERE id=$1',[item.campaign_id]));
   if(admin)item.alerts=await rows(tx,'SELECT kind,created_at FROM sale_alerts WHERE order_id=$1 AND resolved_at IS NULL',[item.id]);
+  if(admin)item.hints=await rows(tx,'SELECT state,attempts,created_at FROM pg_inbox WHERE order_id=$1 ORDER BY created_at DESC LIMIT 20',[item.id]);
+  item.checkout_available=item.mode===tx.gateway?.mode;
   return item;
  }
  const period=resolvePeriod(query,now,'all');

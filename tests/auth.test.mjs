@@ -126,6 +126,7 @@ test('MFA bootstrap and role revocation, step-up, suspension and expiry',async t
   const b=signup();
   await r('ops','/auth/admin-invite',{email:b.email,role:'ANALYST'});
   const other=await admin('analyst',b,false);
+  await r('analyst',desk+'finance',undefined,403);
   await r('analyst','/auth/admin-invite',{email:signup().email,role:'SUPER_ADMIN'},403);
   const rolePath='/admin/console/admins/'+other.id+'/roles';
   await r('ops',rolePath,{roleId:'ANALYST',action:'revoke',reason:'test'});
@@ -206,6 +207,14 @@ test('Verified test fixture → campaign → review and rewards, admin and busin
   await r('ops','/admin/console/rewards',{id:'tea',name:'차',description:'',cost:3,perAccountLimit:null,active:true,reason:'등록'});
   await r('ops','/admin/console/rewards/tea/stock',{delta:1,reason:'입고',idempotencyKey:randomUUID()});
   assert.equal((await r('rookie','/reviewer/rewards')).balance,3);
+  const store='/business/commerce/orders';
+  const [order]=await r('brand',store);
+  const state=async()=>Promise.all(['stamp_ledger','user_stickers','reviews','operations','applications'].map(async k=>(await db.query('SELECT * FROM '+k+' ORDER BY 1')).rows));
+  const before=await state();
+  const f=await r('brand',store+'/'+order.id+'/refunds',{key:randomUUID(),amount:order.total,reason:'사용 이후 검토'});
+  await r('ops',desk+'orders/'+order.id+'/refunds/'+f.id,{action:'approve',amount:order.total,campaign:order.campaign_state,protect:true,reason:'기존 보상 보호'});
+  assert.equal((await r('brand',store+'/'+order.id)).entitlement,'review_required');
+  assert.deepEqual(await state(),before);
   await r('rookie','/reviewer/rewards/tea/redeem',{idempotencyKey:randomUUID(),expectedCost:3});
   assert.equal((await r('rookie','/reviewer/rewards')).balance,0);
   await r('ops','/auth/logout',{});

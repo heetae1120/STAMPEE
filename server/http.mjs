@@ -194,6 +194,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           JOIN accounts u ON u.id=s.account_id JOIN account_roles r ON r.account_id=u.id
           LEFT JOIN memberships m ON m.account_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(token)])).rows[0]:null;
         subject=actor?.id??null;
+        if(/^(?:\/admin\/console|\/business)\/commerce\//.test(path))requireThat(auth,'회원 인증 환경이 필요합니다.',403);
         if(item.auth)requireThat(actor,'개발 계정을 선택해 주세요.',401,'AUTH_REQUIRED');
         if(actor?.role==='admin')Object.assign(actor,await loadAdminAccess(tx,actor.id));
         if(actor?.role==='admin'&&guardedPath.test(path)){

@@ -1,3 +1,4 @@
+import {compare} from './finance.mjs';
 import {one,audit} from '../records.mjs';
 import {AfterCommit} from '../http-results.mjs';
 import {choice,date,integer,requireThat,text,uuid,yes} from '../validation.mjs';
@@ -58,27 +59,40 @@ export async function decide({tx,actor,m,b,now}){
  const {o,p,c}=await lockOrder(tx,m[1]);
  const list=await refunds(tx,o.id),f=list.find(x=>x.id===uuid(m[2]));
  forbidden(f&&f.requested_by!==actor.id);
- const action=choice(b.action,'action',['review','reject','approve']);
- if(action==='approve')requirePermission(actor,'refund.execute');
- if(!['requested','reviewing'].includes(f.state))return {state:f.state};
+ const action=choice(b.action,'action',['review','reject','approve','retry']);
+ const retry=action==='retry';
+ if(action==='approve'||retry)requirePermission(actor,'refund.execute');
+ if(retry){
+  requireThat(f.state==='unknown'&&Date.parse(now)-new Date(f.started_at).getTime()<86400000,'확인 중인 최근 요청만 재처리할 수 있습니다.');
+  forbidden(f.operator_id===actor.id);
+ }else if(!['requested','reviewing'].includes(f.state))return {state:f.state};
  const note=text(b.reason,'reason',300);
- if(action!=='approve'){
+ if(!retry&&action!=='approve'){
   const state=action==='reject'?'rejected':'reviewing';
   await tx.query('UPDATE sale_refunds SET state=$2,decision=$3,operator_id=$4 WHERE id=$1',[f.id,state,note,actor.id]);
   await event(tx,o,state,actor.id,now,f.amount,f.id);
   return {state};
  }
  const {snapshot}=await one(tx,'SELECT snapshot FROM commerce_quotes WHERE id=$1',[o.quote_id]);
- if(snapshot.refund?.spec.separate)forbidden(f.state==='reviewing'&&f.operator_id!==actor.id);
+ if(!retry&&snapshot.refund?.spec.separate)forbidden(f.state==='reviewing'&&f.operator_id!==actor.id);
  requireThat(b.protect===true&&b.amount===f.amount&&b.campaign===c.state&&f.amount<=p.approved_amount-sum(list.filter(succeeded)),
   '최신 캠페인, 금액과 기존 참여자 보호를 확인하세요.');
  const gateway=tx.gateway;
  forbidden(o.mode===gateway?.mode);
- await tx.query("UPDATE sale_refunds SET state='processing',decision=$2,operator_id=$3,started_at=$4 WHERE id=$1",[f.id,note,actor.id,now]);
- await event(tx,o,'refunding',actor.id,now,f.amount,f.id);
+ await tx.query("UPDATE sale_refunds SET state='processing',decision=$2,operator_id=$3,started_at=coalesce(started_at,$4) WHERE id=$1",[f.id,note,actor.id,now]);
+ if(retry)await event(tx,o,'retry_refund',actor.id,now,f.amount,tx.requestId);
+ else await event(tx,o,'refunding',actor.id,now,f.amount,f.id);
  return new AfterCommit(async db=>{
   let r;
-  try{r=await gateway.cancelPayment(o,p,f,now)}catch{}
+  try{
+   if(retry)r=await gateway.lookupPayment(o);
+   const past=list.filter(succeeded);
+   if(!retry||r?.number===o.number&&r.key===p.payment_key&&r.total===o.total&&r.balance===o.total-sum(past)
+    &&r.state===(past.length?'partial':'approved')&&r.cancellations?.length===past.length
+    &&past.every(v=>r.cancellations.some(x=>x.ref===v.transaction_ref&&x.amount===v.amount))){
+    r=await gateway.cancelPayment(o,p,f,now);
+   }
+  }catch{r=undefined}
   const verified=await syncRefunds(db,o.id,r,now);
   return {verified,state:verified?'succeeded':'unknown'};
  });
@@ -100,7 +114,7 @@ export async function syncRefunds(db,id,r,now){
    return false;
   }
   await tx.query("UPDATE sale_alerts SET resolved_at=$2 WHERE order_id=$1 AND kind IN ('refund','mismatch')",[id,now]);
-  if(!f)return true;
+  if(!f){await compare(tx,o,now);return true}
   const full=total===o.total;
   await tx.query("UPDATE sale_refunds SET state='succeeded',completed_at=$2,transaction_ref=$3 WHERE id=$1",[f.id,x.at,x.ref]);
   await tx.query('UPDATE sale_payments SET state=$2 WHERE order_id=$1',[id,full?'cancelled':'partial']);
@@ -116,6 +130,7 @@ export async function syncRefunds(db,id,r,now){
   }
   if(used||!['scheduled','approved'].includes(c.state))await alert(tx,o,'participants',now);
   await event(tx,o,'refunded',f.operator_id,x.at,f.amount,f.id);
+  await compare(tx,o,now);
   return true;
  });
 }
@@ -124,7 +139,7 @@ export async function response({tx,actor,m,b,now}){
  const info=await stats(tx,c);
  const action=choice(b.action,'action',['extend','reopen','coordinate','refund','followup','stop']);
  const note=text(b.reason,'reason',300);
- requireThat(b.version===c.version&&info.shortage>0&&b.protect===true,'미달 인원, 기존 참여자 보호 및 최신 일정을 확인하세요.');
+ requireThat(['paid','partial','promotion'].includes(o.state)&&b.version===c.version&&info.shortage>0&&b.protect===true,'미달 인원, 기존 참여자 보호 및 최신 일정을 확인하세요.');
  if(['extend','reopen'].includes(action)){
   const end=date(b.end,'end');
   const q=await one(tx,'SELECT snapshot FROM commerce_quotes WHERE id=$1',[o.quote_id]);

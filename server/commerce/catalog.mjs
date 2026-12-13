@@ -43,7 +43,7 @@ function coupon(b){
   const method=choice(b.method,'method',['fixed','percent']);
   return {...windowSpec(b),method,value:integer(b.value,'value',1,method==='percent'?100:1_000_000_000),
     maxDiscount:money(b.maxDiscount),minimum:money(b.minimum),product:b.product?code(b.product):null,
-    org:b.org?uuid(b.org):null,first:yes(b.first,'first'),free:yes(b.free,'free'),
+    org:b.org?uuid(b.org):null,brand:b.brand?uuid(b.brand):null,first:yes(b.first,'first'),free:yes(b.free,'free'),
     limit:integer(b.limit,'limit',1,1000000),perOrg:integer(b.perOrg,'perOrg',1,b.limit)};
 }
 export const latest=(tx,family,id)=>oneRow(tx,'SELECT code,version,spec FROM commerce_versions WHERE family=$1 AND code=$2 ORDER BY version DESC LIMIT 1',[family,id]);

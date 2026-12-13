@@ -33,6 +33,7 @@ export async function confirm({tx,actor,b,now}){
   requireThat(p.payment_key===b.paymentKey,'기존 거래를 먼저 확인하세요.');
   return {id:o.id,state:o.state};
  }
+ if(o.state==='expired')return {id:o.id,state:o.state};
  if(o.state==='pending'&&Date.parse(now)>=+new Date(o.expires_at))return release(tx,o,'expired',now);
  await before(tx,o,c,now);
  await tx.query("UPDATE sale_orders SET state='processing' WHERE id=$1",[o.id]);
@@ -89,15 +90,28 @@ export async function reconcile(db,gateway,id,now,actor=null){
   const result=await finish(db,id,r,now,actor);
   return {...result,verified:result.state!=='processing'};
  }
- if(o.state==='pending'||!p.payment_key)return {id,state:o.state,verified:false};
- return {id,state:o.state,verified:await checkPaid(db,o,p,r,now)};
+ if(o.state==='pending'||!p.payment_key||!p.approved_amount){
+  if(r?.state==='approved')await db.transaction(tx=>alert(tx,o,'unexpected_approval',now));
+  return {id,state:o.state,verified:r?.state==='failed'&&matches(o,p,r)};
+ }
+ const verified=await checkPaid(db,o,p,r,now);
+ const updated=await one(db,'SELECT state FROM sale_orders WHERE id=$1',[id]);
+ return {id,state:updated.state,verified};
 }
 export async function recover({tx,actor,m,now}){
  const org=actor.role==='admin'?null:organization(tx,actor);
  forbidden(!org||actor.owner);
  const {o}=await lockOrder(tx,m[1],org);
  forbidden(o.mode===tx.gateway?.mode);
- return new AfterCommit(db=>reconcile(db,tx.gateway,o.id,now,actor.id));
+ await event(tx,o,'lookup',actor.id,now,0,tx.requestId);
+ return new AfterCommit(async db=>{
+  const result=await reconcile(db,tx.gateway,o.id,now,actor.id);
+  if(result.verified)await db.transaction(async t=>{
+   await t.query("UPDATE pg_inbox SET state='done' WHERE order_id=$1 AND state='failed'",[o.id]);
+   await t.query("UPDATE sale_alerts SET resolved_at=$2 WHERE order_id=$1 AND kind='webhook'",[o.id,now]);
+  });
+  return result;
+ });
 }
 export async function processHint(db,gateway,digest,now){
  const row=await oneRow(db,`UPDATE pg_inbox SET attempts=attempts+1,retry_at=now()+interval '30 seconds'

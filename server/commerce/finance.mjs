@@ -26,6 +26,7 @@ export async function cost({tx,actor,b,m,now}){
  [uuid(b.key),o.id,category,money(b.amount),basis,actor.id,now]);
  requireThat(result,'이미 등록된 원가입니다.');
  await audit(tx,actor.id,null,'commerce.cost',o.id,'직접 비용 등록',{id:result.id,category,basis});
+ await compare(tx,o,now);
  return result;
 }
 export async function statements({tx,actor,b,now}){
@@ -97,7 +98,7 @@ export async function compare(tx,o,now){
  const staff=await rows(tx,`SELECT DISTINCT a.account_id FROM admin_role_assignments a JOIN admin_roles r ON r.id=a.role_id
    JOIN members m ON m.account_id=a.account_id WHERE 'finance.reconcile'=ANY(r.permissions) AND m.status='ACTIVE'`);
  for(const {account_id:id} of staff){
-  const key='statement:'+row.reference+':'+id;
+  const key='statement:'+o.id+':'+row.reference+':'+id;
   await notify(tx,id,'payment',o.id,'시험 정산 차이 확인 필요',key);
   await tx.query("INSERT INTO email_outbox VALUES($1,'payment',$2,'mock_queued',now()) ON CONFLICT DO NOTHING",[key,id]);
  }

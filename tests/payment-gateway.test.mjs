@@ -7,7 +7,7 @@ test('Toss TEST transport shape, redirect safety, status and environment isolati
  const db={native:true},requests=[];
  const g=paymentGateway(db,c,e,async(url,init)=>{
   requests.push([url,init]);
-  return Response.json({orderId:'order',status:'DONE',totalAmount:13,paymentKey:'sample',balanceAmount:13,receipt:{url:'https://unrelated.example.test'}});
+  return Response.json({orderId:'order',currency:'KRW',status:'DONE',totalAmount:13,paymentKey:'sample',balanceAmount:13,receipt:{url:'https://unrelated.example.test'}});
  });
  const o={number:'order',total:13},p={payment_key:'sample',operation:'stable'};
  assert.equal(g.mode,'TEST');

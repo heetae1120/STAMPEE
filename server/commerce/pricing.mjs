@@ -56,7 +56,7 @@ export async function compute(tx,org,b,c,now,ignore){
   await lock(tx,'coupon:'+key);
   coupon=await latest(tx,'coupon',key);
   const s=coupon?.spec;
-  requireThat(s&&available(s,now)&&(!s.org||s.org===org)&&(!s.product||s.product===id),'쿠폰 적용 조건을 확인하세요.',422,'COUPON');
+  requireThat(s&&available(s,now)&&(!s.org||s.org===org)&&(!s.brand||s.brand===c?.brand_id)&&(!s.product||s.product===id),'쿠폰 적용 조건을 확인하세요.',422,'COUPON');
  }
  await capacity(tx,org,coupon,ignore);
  const pricing=calculate(product,c?{...b,count:c.quota,kind:c.kind,days:duration(c),channels:c.channels}:b,coupon,now);
