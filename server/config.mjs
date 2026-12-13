@@ -1,0 +1,47 @@
+// No process.env wholesale export. Public runtime configuration is served separately.
+export const providers = {
+  AUTH: ['supabase','mock'], STORAGE: ['supabase','local'], EMAIL: ['resend','outbox'],
+  PAYMENT: ['toss','mock'], MAP: ['naver'], MONITORING: ['sentry','local']
+};
+export const requirements = {
+  AUTH:['SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY','SESSION_SECRET','ENCRYPTION_KEY'],
+  STORAGE:['SUPABASE_URL','SUPABASE_SERVER_SECRET_KEY'],
+  PAYMENT:['TOSS_CLIENT_KEY','TOSS_SECRET_KEY'], EMAIL:['RESEND_API_KEY','EMAIL_FROM'],
+  MAP:['NAVER_MAP_CLIENT_ID'], MONITORING:['SENTRY_DSN']
+};
+export function config(e=process.env) {
+  const mode=e.APP_ENV || e.STAMPY_ENV || 'development';
+  const hosted=['staging','production'].includes(mode);
+  if ((!hosted && !['test','development'].includes(mode)) ||
+      (e.STAMPY_ENV && e.STAMPY_ENV!==mode) || (!hosted && e.NODE_ENV==='production'))
+    throw Error('Invalid server environment');
+  const port=Number(e.PORT || (hosted?3000:8080));
+  const max=Number(e.DATABASE_POOL_SIZE || 5);
+  if (![port,max].every(Number.isInteger)||port<1||port>65535||max<1||max>50) throw Error('Invalid port/pool');
+  const origin=hosted?e.APP_BASE_URL:'http://127.0.0.1:'+port;
+  if(hosted && (!origin || !origin.startsWith('https://') || new URL(origin).origin!==origin ||
+      (e.PUBLIC_SITE_URL && e.PUBLIC_SITE_URL!==origin) || (e.API_BASE_URL && e.API_BASE_URL!==origin+'/api/v1')))
+    throw Error('HTTPS same-origin required');
+  const ssl=e.DATABASE_SSL_MODE || (hosted?'verify-full':'disable');
+  if(ssl!=='verify-full' && (hosted||ssl!=='disable')) throw Error('Invalid database TLS mode');
+  const url=e.DATABASE_URL;
+  if (hosted&&!url) throw Error('DATABASE_URL required');
+  if(url){
+    const u=new URL(url);
+    if(!['postgres:','postgresql:'].includes(u.protocol)||u.search||u.hash||
+       (!hosted&&(!['127.0.0.1','localhost','[::1]'].includes(u.hostname)||!u.pathname.startsWith('/stampy_'+mode))) ||
+       (hosted&&/^\/stampy_(test|development)/.test(u.pathname))) throw Error('Database isolation required');
+  }
+  const selected={};
+  for(const [key,allowed] of Object.entries(providers)){
+    const name=e[key+'_PROVIDER']||'disabled';
+    if(name!=='disabled' && (!allowed.includes(name)||(hosted&&name!==allowed[0]))) throw Error('Invalid '+key+' provider');
+    selected[key]=name;
+  }
+  for(const [name,kind] of [['TOSS_CLIENT_KEY','ck'],['TOSS_SECRET_KEY','sk']]){
+    if(e[name]&&!e[name].startsWith((mode==='production'?'live':'test')+'_'+kind+'_'))throw Error('Payment key environment mismatch');
+  }
+  return {mode,hosted,origin,port,max,ssl,url,selected,
+    mapKey:selected.MAP==='naver'?e.NAVER_MAP_CLIENT_ID||'':'',
+    location:mode==='test'?'memory://':e.STAMPY_DB_DIR||'.stampy-local/pgdata'};
+}
