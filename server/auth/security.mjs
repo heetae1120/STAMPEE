@@ -80,7 +80,7 @@ export function security(c,e){
       AND m.verified_at IS NOT NULL AND m.status='ACTIVE'
       AND (m.role<>'business' OR m.onboarded_at IS NULL OR (o.state IN ('pending','verified')
         AND EXISTS(SELECT 1 FROM memberships WHERE organization_id=l.organization_id AND account_id=m.account_id)))
-      FOR UPDATE OF m,l`,[digest(token)]);
+      FOR NO KEY UPDATE OF m FOR UPDATE OF l`,[digest(token)]);
     if(!s)return;
     if(s.role==='admin'){
       Object.assign(s,await loadAdminAccess(tx,s.account_id));

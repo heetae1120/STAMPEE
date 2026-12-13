@@ -13,3 +13,5 @@
 10-B-1 완료. 016·orders·fixtures에서 중복 주문, 금액 검증, 만료, 취소, 스냅샷 불변을 확인했다. 실제 PG 3건 PASS. 다음은 공급자.
 
 10-B-2 완료. gateway·providers·환경 예시와 네트워크 없는 계약 시험. infra + payment-gateway 5 PASS. 다음은 승인 및 조회 복구.
+
+10-B-3 완료. 실제 DB 승인 경쟁에서 회원 FK 교착을 재현해 키 보존 잠금으로 수정했다. 승인·웹훅·DB 실패 후 복구 포함 5 PASS.

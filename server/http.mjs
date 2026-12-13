@@ -1,3 +1,4 @@
+import {webhook} from './commerce/payments.mjs';
 import {commerceRoutes} from './commerce/routes.mjs';
 import {complianceRoutes} from './compliance/routes.mjs';
 import {access} from './compliance/common.mjs';
@@ -160,6 +161,9 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
         return send(404,{error:{code:'NOT_FOUND',message:'페이지를 찾을 수 없어요.'},requestId});
       }
       requireThat(methods.has(req.method),'허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
+      if(auth&&req.method==='POST'&&url.pathname==='/api/v1/payments/webhook'){
+        return send(200,{data:await webhook(db,runtime.gateway,await readBody(req),clock().toISOString())});
+      }
       if(req.method!=='GET') requireThat(req.headers.origin===origin,'같은 개발 사이트에서 요청해 주세요.',403,'ORIGIN');
       const path=url.pathname.replace(/^\/api\/v1(?=\/)/,'');
       if(auth&&/\/(verification|evidence|privacy|retention|shipping)(\/|$)/.test(path))

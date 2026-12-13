@@ -76,5 +76,5 @@ export async function lab(t,mock){
     await request(who,'/auth/mfa',{code},403);
     return {...b,...await request(who,'/me'),totp};
   };
-  return {db,runtime,at,clock,origin,raw,request,cookies,member,admin,draft:draftFor(at)};
+  return {expectedError:code=>assert.equal(errors.shift(),code),db,runtime,at,clock,origin,raw,request,cookies,member,admin,draft:draftFor(at)};
 }

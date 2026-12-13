@@ -53,3 +53,46 @@ test('Immutable order quote, organization boundaries, idempotency, cancel and ex
  assert.equal((await r('brand',path+'/'+next.id)).state,'expired');
  assert.equal(new Set((await r('brand',path)).map(x=>x.number)).size,2);
 });
+import {prepare,pay} from './helpers/commerce.mjs';
+test('Confirmation race, early, duplicate, forged and reversed status hints, server proof only',async t=>{
+ const ctx=await setup(t),{db,request:r}=ctx;
+ const {o,path,payment}=await prepare(ctx,await approve(ctx));
+ const hook=status=>r('outside','/payments/webhook',{eventType:'PAYMENT_STATUS_CHANGED',data:{...payment,status}});
+ await hook('DONE');await hook('DONE');
+ assert.equal((await r('brand',path)).entitlement,null);
+ await r('brand',base+'confirm',{...payment,amount:1},422);
+ await Promise.all([r('brand',base+'confirm',payment),r('brand',base+'confirm',payment)]);
+ await hook('CANCELED');await hook('DONE');
+ await r('brand',base+'confirm',payment);
+ assert.equal((await r('brand',path)).state,'paid');
+ for(const table of ['sale_rights','simulated_pg','sale_payments'])assert.equal((await db.query('SELECT * FROM '+table)).rowCount,1);
+ assert.equal((await db.query('SELECT * FROM pg_inbox')).rowCount,2);
+ assert.equal((await db.query("SELECT * FROM sale_events WHERE kind='approved'")).rowCount,1);
+ await r('guest','/payments/webhook',{status:'DONE'},400);
+});
+test('Post-approval database failure, network loss, campaign change and recovery without charging twice',async t=>{
+ const ctx=await setup(t),{db,request:r,runtime:g,at,clock}=ctx;
+ const {path,payment}=await prepare(ctx,await approve(ctx));
+ await db.exec('CREATE TRIGGER fail_right BEFORE INSERT ON sale_rights FOR EACH ROW EXECUTE FUNCTION stampy_append_only()');
+ const response=await ctx.raw('brand',base+'confirm',payment);
+ assert.equal(response.status,500);
+ ctx.expectedError('P0001');
+ assert.equal((await r('brand',path)).state,'processing');
+ assert.equal((await db.query("SELECT * FROM sale_events WHERE kind='approved'")).rowCount,0);
+ await db.exec('DROP TRIGGER fail_right ON sale_rights');
+ assert.equal((await r('brand',path+'/recover',{})).state,'paid');
+ const c=await approve(ctx),next=await prepare(ctx,c);
+ const confirm=g.gateway.confirmPayment;
+ g.gateway.confirmPayment=async(...args)=>{
+  await confirm(...args);
+  await db.query("UPDATE campaigns SET state='cancelled' WHERE id=$1",[c.id]);
+  throw new DOMException('lost','TimeoutError');
+ };
+ await r('brand',base+'confirm',next.payment);
+ assert.equal((await r('brand',next.path)).payment,'unknown');
+ clock.now=new Date(at(1));
+ await r('brand',base+'confirm',next.payment);
+ await r('brand',next.path+'/recover',{});
+ assert.equal((await r('brand',next.path)).entitlement,'review_required');
+ assert.equal((await db.query('SELECT * FROM simulated_pg')).rowCount,2);
+});

@@ -28,3 +28,14 @@ export async function offer(ctx,c,coupon=''){
  const q=await ctx.request('brand',shop+'quote',{campaign:c.id,product:'STARTER',coupon});
  return {quote:q.id,amount:q.snapshot.total,accept:true};
 }
+export async function prepare(ctx,c,coupon=''){
+ const o=await ctx.request('brand',shop+'orders',await offer(ctx,c,coupon));
+ const path=shop+'orders/'+o.id;
+ const payment=o.state==='promotion'?null:await ctx.request('brand',path+'/checkout',{});
+ return {o,path,payment};
+}
+export async function pay(ctx,c){
+ const {o,path,payment}=await prepare(ctx,c);
+ await ctx.request('brand',shop+'confirm',payment);
+ return ctx.request('brand',path);
+}
