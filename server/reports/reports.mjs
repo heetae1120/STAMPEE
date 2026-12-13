@@ -66,6 +66,7 @@ async function snapshotFor(tx, actor, kind, ids, body, now) {
   return snapshot;
 }
 
+import {conversion} from '../measurement.mjs';
 export async function generateReport(tx, actor, b, now) {
   const org = business(actor);
   const kind = choice(b.kind, 'kind', Object.keys(KINDS));
@@ -115,6 +116,7 @@ async function recordDownload(tx, actor, r, format) {
     AND created_at > now() - make_interval(mins => $2)`, [actor.id, DOWNLOAD_LIMIT.minutes])).rows[0];
   requireThat(n < DOWNLOAD_LIMIT.count, `보고서는 ${DOWNLOAD_LIMIT.minutes}분에 ${DOWNLOAD_LIMIT.count}번까지 내려받을 수 있어요. 잠시 후 다시 시도해 주세요.`, 429, 'RATE_LIMITED');
   await tx.query('INSERT INTO report_download_events(report_id,format,actor_id) VALUES($1,$2,$3)', [r.id, format, actor.id]);
+  await conversion(tx,actor.id,'report_downloaded',{key:r.id+format});
   await audit(tx, actor.id, r.campaign_ids.length === 1 ? r.campaign_ids[0] : null, 'report.download', r.id, r.snapshot.title + ' ' + format.toUpperCase(),
     { format, kind: r.kind });
 }

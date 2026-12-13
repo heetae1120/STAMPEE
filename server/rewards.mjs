@@ -33,6 +33,7 @@ export async function catalog(tx, actor) {
     FROM reward_items i WHERE i.active ORDER BY i.cost, i.id`, [actor.id])).rows;
   return { items, balance: await balance(tx, actor.id), enabled: await rewardConfig.redemptionEnabled(tx) };
 }
+import {conversion} from './measurement.mjs';
 export async function redeem(tx, actor, itemId, b) {
   reviewer(actor);
   const key = idempotencyKey(b.idempotencyKey);
@@ -62,6 +63,7 @@ export async function redeem(tx, actor, itemId, b) {
     VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,account_id,item_id,item_name,cost,status,decision_note,created_at,updated_at`,
     [id, actor.id, item.id, item.name, item.cost, key, debit, item.unit_cost ?? null]);
   await moveStock(tx, item.id, -1, 'redemption', '리워드 교환', actor.id, id);
+  await conversion(tx,actor.id,'reward_redemption_complete',{key:id,product:item.id});
   await audit(tx, actor.id, null, 'reward.redeem', id, '리워드 교환 신청', { item: item.id, cost: item.cost });
   return row;
 }

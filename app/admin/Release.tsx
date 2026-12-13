@@ -1,0 +1,50 @@
+import {useState} from 'react';
+import {View,date} from '../compliance/Common';
+type Values=Record<string,number>;
+type Data={measured:boolean;mode:string;counts:Values;summary:Values;channels:Record<string,Values>;
+ sales?:{mode:string;summary:Values;brands:{label:string;count:number}[];contribution:number|null}};
+const steps={sign_up_complete:'리뷰어 가입',reviewer_onboarding_complete:'프로필 설정',application_complete:'신청 완료',experience_complete:'체험 완료',
+ view_business_landing:'사업자 소개',business_signup_complete:'브랜드 가입',business_verification_complete:'인증 완료',view_service_product:'상품 조회',
+ quote_generated:'견적 생성',campaign_draft_created:'캠페인 작성',campaign_approved:'검토 승인',begin_checkout:'주문 생성',purchase:'유료 승인',free_promotion:'무료 구매',campaign_published:'모집 시작',repeat_purchase:'재구매',refund:'환불'};
+export function Marketing(){
+ const [model,change]=useState('last');
+ return <><h1 className="h1">마케팅 분석</h1>
+ <label>유입 기준 <select value={model} onChange={e=>change(e.target.value)}><option value="first">최초</option><option value="last">최근</option></select></label>
+ <View<Data> path={'/admin/console/marketing?period=30d&model='+model}>{(d,refresh)=><>
+  <h2>최근 30일 · {d.mode} · 외부 전송 중지</h2>
+  <p>동의한 세션 중 보존 중인 기록만 집계해요. 시험 데이터의 보존 기간은 24시간이에요.</p>
+  {!d.measured?<p>유입 데이터 미수집</p>:<>
+   <p>방문 {d.summary.visits} · 첫 체험 {d.summary.firstExperience}</p>
+   {Object.entries({signupRate:'리뷰어 가입률',applyRate:'첫 신청률',repeatRate:'반복 체험률'}).map(([k,v])=><p key={k}>{v} {d.summary[k]==null?'계산 불가':d.summary[k]+'%'}</p>)}
+   <h2>단계별 기록</h2>
+   {Object.entries(steps).map(([key,label])=><p key={key}>{label} {d.counts[key]??0}건</p>)}
+   <h2>채널별 유입</h2>{Object.entries(d.channels).map(([k,c])=><p key={k}>{k} · 방문 {c.visits} · 가입 {c.registrations} · 구매 {c.purchases}</p>)}
+  </>}
+  {d.sales&&<><h2>주문 원장 · {d.sales.mode} · 운영 매출 미수집</h2>
+   {Object.entries({orders:'유료 주문 수',gross:'승인액',refunded:'환불액',net:'순결제액',average:'평균 구매액'}).map(([k,v])=><p key={k}>{v} {d.sales!.summary[k]?.toLocaleString()??'자료 없음'}</p>)}
+   {d.sales.brands.map(b=><p key={b.label}>브랜드 {b.label} · {b.count}회</p>)}
+   <p>실제 귀속 비용 기준 공헌이익 {d.sales.contribution??'산출 보류'}</p></>}
+  <p>광고비 자료가 없어 CAC와 ROAS를 계산하지 않아요.</p>
+  <button className="btn" onClick={refresh}>다시 집계</button>
+ </>}</View></>;
+}
+type Ops={origin:string;mode:string;indexing:boolean;publicPages:number;sitemap:number;tracking:boolean;auth:string;payment:string;configured:Record<string,boolean>;
+ db:Record<string,string>;jobs:{kind:string;status:string;count:number}[];recent:{kind:string;attempts:number}[]};
+export function Operations(){
+ return <View<Ops> path="/admin/console/operations">{(d,refresh)=><>
+   <h1 className="h1">시스템 및 외부 연동</h1>
+   <p>{d.origin} · {d.mode} · 웹, API, DB 응답 확인 · {d.db.migration}</p>
+   <p>마지막 작업자 실행 {d.db.worker?date(d.db.worker):'수신 기록 없음'}</p>
+   <p>업무 경고 {d.db.alerts} · 대사 확인 {d.db.reconciliation} · 음수 잔액 {d.db.negative} · 재고 차이 {d.db.stock}</p>
+   <h2>작업 처리</h2>
+   <p>인증 {d.auth} · 모의 메일 누적 {d.db.email} · 결제 {d.payment} · 운영 결제 차단</p>
+   <p>배포 대상 PDF 작업자 검증 대기</p>
+   {d.jobs.map(j=><p key={j.kind+j.status}>{j.kind} · {j.status} {j.count}건</p>)}
+   <h2>최근 작업 오류</h2>
+   {d.recent.length?d.recent.map((r,i)=><p key={i}>{r.kind} · {r.attempts}회 시도</p>):<p>오류 기록 없음</p>}
+   <h2>검색 및 마케팅</h2>
+   <p>검색 {d.indexing?'허용':'차단'} · 공개 {d.publicPages} · 사이트맵 {d.sitemap} · 선택 분석 {d.tracking?'시험 가능':'중지'} · 이벤트 {d.db.events}</p>
+   {Object.entries(d.configured).map(([k,v])=><p key={k}>{k} · {v?'설정 감지, 검증 대기':'미설정'}</p>)}
+   <button className="btn" onClick={refresh}>상태 확인</button>
+ </>}</View>;
+}

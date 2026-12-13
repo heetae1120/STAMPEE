@@ -1,3 +1,4 @@
+import {saleConversion,guard} from '../measurement.mjs';
 import {stats,refunds} from './refunds.mjs';
 import {resolvePeriod} from '../analytics/period.mjs';
 import {randomUUID} from 'node:crypto';
@@ -15,6 +16,7 @@ export async function event(tx,o,kind,actor,now,amount=0,ref='once'){
  const inserted=await oneRow(tx,`INSERT INTO sale_events(order_id,kind,actor_id,ref,amount,created_at) VALUES($1,$2,$3,$4,$5,$6)
    ON CONFLICT DO NOTHING RETURNING id`,[o.id,kind,actor,ref,amount,now]);
  if(!inserted)return;
+ await saleConversion(tx,o,kind,now,amount,ref);
  await audit(tx,actor,null,'commerce.'+kind,o.id,'서비스 주문 처리',{amount,ref});
  if(messages[kind]){
   const key='sale:'+inserted.id;
@@ -69,6 +71,7 @@ export async function createOrder({tx,actor,b,now}){
  const c=await one(tx,'SELECT * FROM campaigns WHERE id=$1 AND organization_id=$2 FOR UPDATE',[q.campaign_id,org]);
  const prior=await oneRow(tx,'SELECT id,state FROM sale_orders WHERE quote_id=$1',[q.id]);
  if(prior)return prior;
+ await guard(tx,'orders');
  requireThat(await approved(tx,c,now),'승인된 캠페인과 브랜드·매장을 확인하세요.',409,'REVIEW');
  await expire(tx,now,org);
  requireThat(!await oneRow(tx,"SELECT 1 FROM sale_orders WHERE campaign_id=$1 AND state NOT IN ('expired','cancelled','refunded')",[c.id]),'기존 주문을 확인하세요.',409,'DUPLICATE');

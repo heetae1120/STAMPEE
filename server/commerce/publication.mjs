@@ -1,3 +1,4 @@
+import {paused} from '../measurement.mjs';
 import {oneRow} from '../auth/security.mjs';
 import {audit} from '../records.mjs';
 import {requireThat} from '../validation.mjs';
@@ -7,6 +8,7 @@ import {catalog} from '../compliance/policies.mjs';
 import {duration} from './pricing.mjs';
 
 export async function permit(tx,c,next,now,id){
+ if(['scheduled','open'].includes(next)&&await paused(tx,'recruitment'))return false;
  const o=await oneRow(tx,`SELECT o.*,q.snapshot,r.state AS right_state,p.approved_amount FROM sale_orders o
    JOIN commerce_quotes q ON q.id=o.quote_id JOIN sale_rights r ON r.order_id=o.id
    LEFT JOIN sale_payments p ON p.order_id=o.id WHERE o.campaign_id=$1 AND o.organization_id=$2

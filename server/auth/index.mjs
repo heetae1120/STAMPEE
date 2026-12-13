@@ -4,6 +4,7 @@ import {loadAdminAccess,requirePermission} from '../admin-permissions.mjs';
 import {requireThat,choice,text,uuid} from '../validation.mjs';
 import {evidenceStorage} from '../storage.mjs';
 import {registry} from '../compliance/provider.mjs';
+import {conversion,stopTracking,guard,bindTracking} from '../measurement.mjs';
 import {signupPolicies,reaccept} from '../compliance/policies.mjs';
 import {access} from '../compliance/common.mjs';
 import {security,forbidden,needed,recent,oneRow} from './security.mjs';
@@ -61,6 +62,10 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       s.organization_id=row.organization_id;
     }
     await sec.rotate(tx,req,res,s,s.organization_id);
+    if(s.role!=='admin'){
+      await bindTracking(tx,req,s.account_id);
+      await conversion(tx,s.account_id,'login');
+    }
     if(s.role!=='admin')await tx.query('UPDATE members SET last_login=now() WHERE account_id=$1',[s.account_id]);
     return {role:s.role,ready:!!s.onboarded_at};
   }
@@ -104,7 +109,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     full(s,path==='/privacy'||path.startsWith('/privacy/')||path.startsWith('/reviewer/usage/'));
     if(path.startsWith('/reviewer/')||path.startsWith('/me/applications/')||path==='/me/activity')forbidden(s.role==='reviewer');
     if(path.startsWith('/admin/'))forbidden(s.role==='admin');
-    if(s.role==='admin'&&/\/(commerce|verification|evidence|privacy|retention|policies|channels|shipping|roles|stamps\/adjust|private|reveal|refunds|reviewer-support|business-inquiries|support|disputes)(\/|$)/.test(path))recent(s);
+    if(s.role==='admin'&&/\/(settings|marketing|operations|commerce|verification|evidence|privacy|retention|policies|channels|shipping|roles|stamps\/adjust|private|reveal|refunds|reviewer-support|business-inquiries|support|disputes)(\/|$)/.test(path))recent(s);
     if(s.role==='business'){
       if(!s.owner&&path==='/business/settings'&&req.method!=='GET')forbidden(false);
       if(s.verification!=='verified'){
@@ -136,8 +141,9 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       }
       if(s&&['account','onboard','email','change','password','preferences','withdraw','unlink'].includes(action))
         await access(tx,s.account_id,s.account_id,'account.'+action);
-      if(action==='logout'){await sec.logout(tx,req,res);return ok}
+      if(action==='logout'){if(s)await stopTracking(tx,s.account_id);await sec.logout(tx,req,res);return ok}
       if(action==='signup'){
+        await guard(tx,'signup');
         requireThat(!c.hosted,'필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
         forbidden(!s);
         const identity=b.social===true&&await oauth.pending(tx,req,true);
@@ -148,6 +154,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
           identity.bind=(tx,id)=>oauth.link(tx,id,identity);
         }
         const {id,email}=await register(tx,b,identity,provider);
+        await bindTracking(tx,req,id);
         sec.set(res,'flow');
         return issue(tx,'verify',email,id);
       }
@@ -175,6 +182,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
           await provider.check(m,b.password,true);
           await provider.update(m,{email_confirm:true});
           await tx.query("UPDATE members SET verified_at=now(),status='ACTIVE' WHERE account_id=$1",[m.account_id]);
+          await conversion(tx,m.account_id,m.role==='business'?'business_signup_complete':'sign_up_complete',{key:'verified'});
         }else{
           forbidden(m.status==='ACTIVE');
           await provider.update(m,{password:password(b)});
@@ -206,6 +214,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       if(action==='onboard'||action==='join'){
         const link=action==='join'?await use(tx,b.token,'team'):null;
         await onboard(tx,s,b,link);
+        if(s.role==='reviewer')await conversion(tx,s.account_id,'reviewer_onboarding_complete',{key:'onboard'});
         await sec.rotate(tx,req,res,s,s.organization_id);
         return ok;
       }
@@ -215,7 +224,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         await tx.query('DELETE FROM login_sessions WHERE id=$1 AND account_id=$2',[uuid(b.id),id]);
         return ok;
       }
-      if(action==='logout-all'){await sec.logout(tx,req,res,id);return ok}
+      if(action==='logout-all'){await stopTracking(tx,id);await sec.logout(tx,req,res,id);return ok}
       if(action==='admin-invite'||action==='suspend'){
         requirePermission(s,'admin.permission.manage');
         recent(s);
@@ -269,6 +278,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
           await audit(tx,id,null,'social.unlink',name,'비밀번호 확인');
         }
         if(action==='withdraw')forbidden(b.confirm===true);
+        if(action==='withdraw')await stopTracking(tx,id);
         const response=action==='withdraw'?await withdraw(tx,id):ok;
         await invalidate(tx,id,req,res);
         return response;

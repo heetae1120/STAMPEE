@@ -19,6 +19,7 @@ async function context(tx,id) {
 function owner(actor,a) {
   requireThat(actor?.id===a.reviewer_id,'신청 내역을 찾을 수 없어요.',404,'NOT_FOUND');
 }
+import {conversion,guard} from './measurement.mjs';
 export async function apply(tx,actor,id,b,now) {
   reviewer(actor);
   requireThat(!await reviewerRestriction(tx,actor.id),'현재 새 체험단 신청이 제한돼 있어요. 운영자에게 문의해 주세요.',403,'ACTIVITY_RESTRICTED');
@@ -34,6 +35,8 @@ export async function apply(tx,actor,id,b,now) {
   [randomUUID(),id,actor.id,channel,https(b.channelUrl,'channelUrl'),text(b.message,'message',2000),
     text(b.plan,'plan',2000),text(b.availability,'availability',500,c.kind==='visit')])).rows[0];
   requireThat(row,'이미 신청한 체험단이에요.',409,'DUPLICATE');
+  await guard(tx,'recruitment');
+  await conversion(tx,actor.id,'application_complete',{key:row.id,campaign:id});
   await audit(tx,actor.id,id,'application.apply',row.id,'신청 접수');
   await notify(tx,actor.id,'application_received',id,'신청이 접수됐어요.');
   return row;
@@ -75,6 +78,7 @@ export async function decideApplications(tx,actor,campaignId,b) {
     await tx.query("UPDATE applications SET status=$2,selected_at=CASE WHEN $2='selected' THEN now() ELSE NULL END WHERE id=$1",[a.id,next]);
     await audit(tx,actor.id,c.id,'application.decision',a.id,reason,{from:a.status,to:next});
     const kind=next==='selected'?'selected':next==='excluded'||a.status==='selected'?'excluded':null;
+    if(kind==='selected')await conversion(tx,a.reviewer_id,'reviewer_selected',{key:a.id,campaign:c.id});
     if(kind)await notify(tx,a.reviewer_id,kind,c.id,kind==='selected'?'체험단에 선정됐어요.':'선정 상태가 변경됐어요.');
   }
   return {updated:changed.length};
@@ -129,6 +133,7 @@ export async function updateExperience(tx,actor,id,b) {
     completed_at=CASE WHEN $2='completed' THEN COALESCE(completed_at,now()) ELSE completed_at END,
     schedule_request=CASE WHEN $2='scheduled' THEN NULL ELSE schedule_request END WHERE application_id=$1
     RETURNING state,scheduled_at,tracking,schedule_request`,[id,action,schedule,tracking])).rows[0];
+  if(action==='completed')await conversion(tx,a.reviewer_id,'experience_complete',{key:id,campaign:c.id});
   await audit(tx,actor.id,c.id,'experience.state',id,reason,{from:old.state,to:action,...(action==='scheduled'?{scheduledAt:schedule}:{})});
   await notify(tx,a.reviewer_id,c.kind==='visit'?'visit_status':'experience_status',c.id,
     action==='scheduled'?'방문 일정이 변경됐어요.':c.kind==='delivery'?'배송·체험 상태가 변경됐어요.':'체험 상태가 변경됐어요.');
@@ -155,6 +160,7 @@ export async function submitReview(tx,actor,id,b,now) {
     ON CONFLICT(id) DO UPDATE SET status='submitted',revision=excluded.revision`,[reviewId,id,revision]);
   await tx.query('INSERT INTO review_submissions(review_id,revision,content,submitted_at) VALUES($1,$2,$3,$4)',[reviewId,revision,JSON.stringify(data),now]);
   await tx.query('DELETE FROM reviewer_review_drafts WHERE application_id=$1',[a.id]);
+  await conversion(tx,actor.id,'review_submitted',{key:reviewId,campaign:c.id});
   await audit(tx,actor.id,c.id,'review.submit',reviewId,revision>1?'리뷰 재제출':'리뷰 제출',{revision});
   return {id:reviewId,revision,status:'submitted'};
 }
@@ -174,14 +180,17 @@ export async function moderate(tx,actor,id,b) {
     [randomUUID(),id,r.revision,actor.id,decision,reason,JSON.stringify(criteria)]);
   const row=(await tx.query('UPDATE reviews SET status=$2 WHERE id=$1 RETURNING *',[id,decision])).rows[0];
   if(decision==='approved'){
+    await conversion(tx,a.reviewer_id,'review_approved',{key:id,campaign:c.id});
     await one(tx,'SELECT account_id FROM stamp_wallets WHERE account_id=$1 FOR UPDATE',[a.reviewer_id]);
     if(c.stamps>0){
       await tx.query('INSERT INTO stamp_ledger(id,account_id,campaign_id,review_id,amount,reason) VALUES($1,$2,$3,$4,$5,$6)',
         [randomUUID(),a.reviewer_id,c.id,id,c.stamps,'리뷰 미션 승인']);
+      await conversion(tx,a.reviewer_id,'stamp_earned',{key:id,campaign:c.id});
       await notify(tx,a.reviewer_id,'stamps_awarded',c.id,'스탬프 '+c.stamps+'개가 적립됐어요.');
     }
     const earned=await tx.query('INSERT INTO user_stickers(account_id,sticker_id,review_id,campaign_id) VALUES($1,$2,$3,$4) ON CONFLICT(account_id,sticker_id) DO NOTHING RETURNING sticker_id',
       [a.reviewer_id,c.sticker_id,id,c.id]);
+    if(earned.rows.length)await conversion(tx,a.reviewer_id,'sticker_earned',{key:id,campaign:c.id});
     if(earned.rows.length)await notify(tx,a.reviewer_id,'sticker_awarded',c.id,'새로운 스티커를 획득했어요.','sticker:'+a.reviewer_id+':'+c.sticker_id);
   }
   await audit(tx,actor.id,c.id,'review.decision',id,reason||'검수 승인',{decision,revision:r.revision});

@@ -42,10 +42,11 @@ const LocalOperations = __STAMPY_PHASE02__ ? page(() => import('./phase02/Operat
 const Checkout = __HOSTED__ ? page(() => import('./commerce/Orders')) : null;
 const BusinessPortal = __STAMPY_PHASE02__ ? page(() => import('./business/Portal')) : null;
 
+const Measurement=__HOSTED__?lazy(()=>import('./Measurement')):null;
 const Gate=__HOSTED__&&document.querySelector('meta[name="stampy-auth"]')?lazy(()=>import('./auth/Gate')):null;
 function App(){
   const {path}=useLocation();
-  return Gate?<Suspense fallback={<Loader/>}><Gate key={path}><Routes/></Gate></Suspense>:<Routes/>;
+  return Gate?<Suspense fallback={<Loader/>}><Gate key={path}><Routes/></Gate>{Measurement&&<Measurement/>}</Suspense>:<Routes/>;
 }
 function Routes() {
   const { path } = useLocation();

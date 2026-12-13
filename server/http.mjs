@@ -1,3 +1,4 @@
+import {state,consent,receive} from './measurement.mjs';
 import {searchable,inventory,canIndex,robots,sitemap,presentation,renderPublic} from './search.mjs';
 import {webhook} from './commerce/payments.mjs';
 import {commerceRoutes} from './commerce/routes.mjs';
@@ -99,6 +100,9 @@ route('POST',/^\/admin\/reviews\/([^/]+)\/decision$/,({tx,actor,m,b})=>moderate(
 route('POST',/^\/admin\/stamps\/adjust$/,({tx,actor,b})=>adjustStamps(tx,actor,b));
 route('GET',/^\/admin\/overview$/,({tx,actor,now})=>overview(tx,actor,now));
 
+route('GET',/^\/tracking$/,state,false);
+route('POST',/^\/tracking$/,consent,false);
+route('POST',/^\/tracking\/events$/,receive,false);
 complianceRoutes(route);
 commerceRoutes(route);
 registerBusinessRoutes(route);
@@ -204,7 +208,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       if(auth&&['/privacy/export','/privacy/requests'].includes(path))await auth.limitPrivacy(db,req);
       const now=clock().toISOString();
       const data=await db.transaction(async tx=>{
-        Object.assign(tx,{requestId,mode,onRollback:rollback,gateway:runtime?.gateway});
+        Object.assign(tx,{requestId,mode,runtime,onRollback:rollback,gateway:runtime?.gateway});
         const token=site?null:sessionToken(req);
         tx.identify=id=>{subject=id};
         const actor=auth?await auth.actor(tx,req,path,item.auth):token?(await tx.query(`SELECT u.id,u.nickname,r.role,m.organization_id FROM dev_sessions s
@@ -212,6 +216,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           LEFT JOIN memberships m ON m.account_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(token)])).rows[0]:null;
         subject=actor?.id??null;
         if(/^(?:\/admin\/console|\/business)\/commerce\//.test(path))requireThat(auth,'회원 인증 환경이 필요합니다.',403);
+        if(path.startsWith('/tracking'))requireThat(auth,'인증 환경에서만 사용할 수 있어요.',403);
         if(item.auth)requireThat(actor,'개발 계정을 선택해 주세요.',401,'AUTH_REQUIRED');
         if(actor?.role==='admin')Object.assign(actor,await loadAdminAccess(tx,actor.id));
         if(actor?.role==='admin'&&guardedPath.test(path)){

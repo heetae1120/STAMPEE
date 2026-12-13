@@ -7,6 +7,8 @@ import {enqueue} from './queue.mjs';
 
 export async function schedule(db,now=Date.now()){
   await db.transaction(async tx=>{
+    await tx.exec("INSERT INTO worker_pulse VALUES ('main',now()) ON CONFLICT(worker) DO UPDATE SET seen_at=now()");
+    if(process.env.APP_ENV==='test')await tx.exec('DELETE FROM measurement_sessions WHERE expires_at<=now()');
     for(const [kind,period] of [['reminders',60000],['automation',600000]]){
       await enqueue(tx,kind,Math.floor(now/period));
     }

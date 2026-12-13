@@ -13,12 +13,14 @@ export async function bookmarks(tx,actor,query){
   const rows=(await tx.query(savedSelect+' ORDER BY c.recruit_end,c.id',[actor.id])).rows;
   return rows.filter(c=>['state','category'].every(key=>!query.get(key)||c[key]===query.get(key)));
 }
+import {conversion} from './measurement.mjs';
 export async function setBookmark(tx,actor,id,b,now){
   reviewer(actor);
   const active=yes(b.saved,'saved'), campaign=await getCampaign(tx,id);
   if(active){
     requireThat(campaign.published_at,'공개된 체험단만 찜할 수 있어요.',404,'NOT_FOUND');
     await tx.query('INSERT INTO campaign_bookmarks(reviewer_id,campaign_id,saved_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[actor.id,id,now]);
+    await conversion(tx,actor.id,'add_to_favorites',{campaign:id,key:id});
   }else await tx.query('DELETE FROM campaign_bookmarks WHERE reviewer_id=$1 AND campaign_id=$2',[actor.id,id]);
   return {saved:active};
 }

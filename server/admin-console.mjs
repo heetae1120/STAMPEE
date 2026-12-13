@@ -1,3 +1,4 @@
+import {releaseRoutes} from './release.mjs';
 import {complianceAdmin} from './compliance/routes.mjs';
 import { PERMISSIONS, requirePermission } from './admin-permissions.mjs';
 import { dashboard } from './admin-dashboard.mjs';
@@ -17,6 +18,7 @@ import { entryDetail, listEntries, listSettings, publicContent, publishEntry, sa
 export function registerAdminConsoleRoutes(route) {
   const admin = (method, pattern, permission, fn) => route(method, pattern, fn, true, permission);
   complianceAdmin(admin);
+  releaseRoutes(admin);
   admin('GET', /^\/admin\/console\/session$/, 'dashboard.read', async ({ tx, actor }) => {
     requireThat(actor.role === 'admin', '운영자 권한이 필요해요.', 403, 'FORBIDDEN');
     const roles = (await tx.query('SELECT id,name,description FROM admin_roles WHERE id=ANY($1) ORDER BY sort_order', [actor.adminRoles])).rows;

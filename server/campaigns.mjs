@@ -1,3 +1,4 @@
+import {conversion} from './measurement.mjs';
 import {permit} from './commerce/publication.mjs';
 
 import {assertCampaign,disclosure} from './compliance/campaigns.mjs';
@@ -76,6 +77,7 @@ export async function writeCampaign(tx,actor,body,id,location) {
     const result=await tx.query('UPDATE campaigns SET brand_id=$2,venue_id=$3 WHERE id=$1 RETURNING *',[key,location.brandId,location.venueId]);
     rows.rows[0]=result.rows[0];
   }
+  if(!existing)await conversion(tx,actor.id,'campaign_draft_created',{campaign:key,key});
   await audit(tx,actor.id,key,existing?'campaign.edit':'campaign.create',key,'체험단 저장',{version:rows.rows[0].version});
   return rows.rows[0];
 }
@@ -117,6 +119,10 @@ export async function moveCampaign(tx,actor,id,body,now) {
   const row = (await tx.query(`UPDATE campaigns SET state=$2,version=version+1,published_at=CASE
     WHEN $3 THEN COALESCE(published_at, $4::timestamptz) ELSE published_at END WHERE id=$1 RETURNING *`,
   [id,next,published,now])).rows[0];
+  if(tx.native&&['pending','approved'].includes(next)){
+    const owner=(await tx.query('SELECT owner_id FROM organization_checks WHERE organization_id=$1',[c.organization_id])).rows[0];
+    await conversion(tx,owner?.owner_id,next==='pending'?'campaign_submitted':'campaign_approved',{campaign:id,key:id});
+  }
   await audit(tx,actor.id,id,'campaign.state',id,reason,{from:c.state,to:next});
   if (next === 'cancelled') {
     const apps = (await tx.query("SELECT reviewer_id FROM applications WHERE campaign_id=$1 AND status NOT IN ('cancelled','excluded')",[id])).rows;

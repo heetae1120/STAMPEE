@@ -1,3 +1,4 @@
+import {conversion} from '../measurement.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {one} from '../records.mjs';
 import {choice,integer,list,requireThat,uuid} from '../validation.mjs';
@@ -73,9 +74,11 @@ export async function quote({tx,actor,b,now}){
  const c=b.campaign?await one(tx,"SELECT * FROM campaigns WHERE id=$1 AND organization_id=$2 AND state='approved'",[uuid(b.campaign),org]):null;
  if(c)forbidden(actor.verification==='verified'&&actor.owner);
  const snapshot=await compute(tx,org,b,c,now);
- return one(tx,`INSERT INTO commerce_quotes(organization_id,buyer,campaign_id,snapshot,created_at,expires_at)
+ const quote=await one(tx,`INSERT INTO commerce_quotes(organization_id,buyer,campaign_id,snapshot,created_at,expires_at)
   VALUES($1,$2,$3,$4,$5,$5::timestamptz+interval '15 minutes') RETURNING id,snapshot,expires_at`,
   [org,actor.id,c?.id??null,snapshot,now]);
+ await conversion(tx,actor.id,'quote_generated',{campaign:c?.id,product:snapshot.product.code,key:quote.id});
+ return quote;
 }
 export async function reprice(tx,q,c,now,reserved=false){
  requireThat(+new Date(q.expires_at)>Date.parse(now),'견적 기한이 지나 새 견적이 필요해요.',409,'QUOTE_EXPIRED');

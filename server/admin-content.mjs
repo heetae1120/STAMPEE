@@ -10,6 +10,12 @@ import { choice, date, integer, invalid, requireThat, text, uuid, yes } from './
 
 // ---- Platform settings: only these keys exist, each with a type and range. No free-form configuration. ----
 export const SETTINGS = {
+  'pause.signup':{label:'신규 가입 중지',type:'boolean'},
+  'pause.orders':{label:'신규 주문 중지',type:'boolean'},
+  'pause.recruitment':{label:'새 모집 공개·신청 중지',type:'boolean'},
+  'pause.payment':{label:'신규 결제 중지',type:'boolean'},
+  'pause.tracking':{label:'선택 분석 중지',type:'boolean'},
+  'pause.maintenance':{label:'점검 안내 표시',type:'boolean'},
   'inbox.stale_hours': { label: '작업함 오래 대기 기준 (시간)', type: 'integer', min: 1, max: 720 },
   'support.reply_target_hours': { label: '문의 답변 목표 시간 (시간)', type: 'integer', min: 1, max: 720 },
   'reward.redemption_enabled': { label: '리뷰어 리워드 교환 허용', type: 'boolean' },

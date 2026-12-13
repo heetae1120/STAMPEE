@@ -1,3 +1,4 @@
+import {conversion} from '../measurement.mjs';
 import {one,audit} from '../records.mjs';
 import {choice,text,list,uuid,requireThat,invalid} from '../validation.mjs';
 import {address} from '../auth/accounts.mjs';
@@ -34,6 +35,10 @@ async function record(tx,actor,c,action,reason){
   const org=c.organization_id;
   await tx.query(`INSERT INTO verification_history(organization_id,revision,state,action,actor_id,message)
     VALUES($1,$2,$3,$4,$5,$6)`,[org,c.revision,c.state,action,actor.id,reason?seal(tx,'reason:'+org,reason):null]);
+  if(action==='submit'||action==='approve'){
+    const {owner_id}=await one(tx,'SELECT owner_id FROM organization_checks WHERE organization_id=$1',[org]);
+    await conversion(tx,owner_id,action==='submit'?'business_verification_submitted':'business_verification_complete',{key:org+':'+c.revision});
+  }
   await audit(tx,actor.id,null,'verification.'+action,org,'인증 단계 처리',{state:c.state,revision:c.revision,requestId:tx.requestId});
 }
 export async function save({tx,actor,b}){

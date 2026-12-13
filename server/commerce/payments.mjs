@@ -1,3 +1,4 @@
+import {guard} from '../measurement.mjs';
 import {syncRefunds} from './refunds.mjs';
 import {AfterCommit} from '../http-results.mjs';
 import {one} from '../records.mjs';
@@ -10,6 +11,7 @@ import {reprice} from './pricing.mjs';
 import {validKey} from './gateway.mjs';
 
 async function before(tx,o,c,now){
+ await guard(tx,'payment');
  requireThat(o.mode===tx.gateway.mode&&o.state==='pending'&&Date.parse(now)<+new Date(o.expires_at),'현재 결제할 수 없는 주문입니다.');
  requireThat(await approved(tx,c,now),'캠페인 승인 조건을 다시 확인하세요.');
  const q=await one(tx,'SELECT * FROM commerce_quotes WHERE id=$1',[o.quote_id]);
