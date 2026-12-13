@@ -11,3 +11,5 @@
 10-A-3 완료. Catalog·Portal·Wizard·Work와 관리자 화면 연결. typecheck 및 운영 빌드 PASS. 다음은 주문 불변 스냅샷과 권리.
 
 10-B-1 완료. 016·orders·fixtures에서 중복 주문, 금액 검증, 만료, 취소, 스냅샷 불변을 확인했다. 실제 PG 3건 PASS. 다음은 공급자.
+
+10-B-2 완료. gateway·providers·환경 예시와 네트워크 없는 계약 시험. infra + payment-gateway 5 PASS. 다음은 승인 및 조회 복구.

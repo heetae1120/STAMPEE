@@ -1,3 +1,4 @@
+import {paymentGateway} from './commerce/gateway.mjs';
 import {localStorage} from './storage.mjs';
 import {log} from './security.mjs';
 
@@ -26,7 +27,7 @@ export function adapters(c,root='.stampy-local/files'){
       ON CONFLICT DO NOTHING`,[dedupe,template,accountId]);
     return {mock:true,status:'mock_queued'};
   };
-  return {payment,email,
+  return {payment:c.gateway?.mode&&c.gateway.mode!=='OFF'?c.gateway:payment,email,
     storage:local&&s.STORAGE==='local'?localStorage(root):contract('put get sign download remove'),
     auth:c.auth??{...contract('signIn beginOAuth callback linkAccount verifySession revokeSession logout'),
       providers:['email','kakao','naver'],authenticated:false},
@@ -38,6 +39,7 @@ export function adapters(c,root='.stampy-local/files'){
 export async function attachAuth(db,c,options){
   if(c.selected.AUTH!=='supabase')throw Error('Supabase configuration required');
   const {authentication}=await import('./auth/index.mjs');
+  c.gateway=paymentGateway(db,c,options?.env);
   c.auth=await authentication(db,c,options);
   return adapters(c).auth;
 }
