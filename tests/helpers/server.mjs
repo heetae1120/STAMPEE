@@ -1,3 +1,4 @@
+import { isolated } from './postgres.mjs';
 import assert from 'node:assert/strict';
 import { openDatabase, seed } from '../../server/db.mjs';
 import { createAppServer } from '../../server/http.mjs';
@@ -5,12 +6,12 @@ import { createAppServer } from '../../server/http.mjs';
 // Starts an isolated in-memory server with a controllable clock and returns request helpers bound to named
 // cookie jars. `base` fixes the clock origin so period tests can use known KST dates.
 export async function start(t, { base = Date.now() } = {}) {
-  const db = await openDatabase('memory://');
+  const db = process.env.STAMPY_TEST_PG==='1'?await isolated(t):await openDatabase('memory://');
   const errors = [];
   const at = h => new Date(base + h * 3600000).toISOString();
   const clock = { now: new Date(at(0)) };
   const server = createAppServer(db, { mode: 'test', clock: () => clock.now, reportError: e => errors.push(e.message) });
-  t.after(async () => { if (server.listening) await new Promise(resolve => server.close(resolve)); await db.close(); });
+  t.after(async () => { if (server.listening) await new Promise(resolve => server.close(resolve)); if(!db.native) await db.close(); });
   await seed(db);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;

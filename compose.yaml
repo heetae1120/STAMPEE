@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_PASSWORD: ${LOCAL_PG_PASSWORD:?set a temporary local password}
+      POSTGRES_DB: stampy_test
+    ports: ["127.0.0.1:55432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d stampy_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    tmpfs: [/var/lib/postgresql/data]

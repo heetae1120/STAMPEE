@@ -29,21 +29,7 @@ export async function openDatabase(location) {
   if (location !== 'memory://') await mkdir(dirname(resolve(location)), { recursive: true });
   const db = await PGlite.create(location);
   try {
-    await db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
-    const dir = new URL('./migrations/', import.meta.url);
-    for (const name of (await readdir(dir)).filter(file => /^\d+_.+\.sql$/.test(file)).sort()) {
-      const sql = await readFile(new URL(name, dir), 'utf8');
-      const checksum = createHash('sha256').update(sql).digest('hex');
-      await db.transaction(async tx => {
-        const record = (await tx.query('SELECT checksum FROM schema_migrations WHERE name=$1', [name])).rows[0];
-        if (record) {
-          if (record.checksum !== checksum) throw new Error('Migration checksum changed: ' + name);
-          return;
-        }
-        await tx.exec(sql);
-        await tx.query('INSERT INTO schema_migrations(name,checksum) VALUES($1,$2)', [name, checksum]);
-      });
-    }
+    await migrate(db);
     return db;
   } catch (error) {
     await db.close();
@@ -72,5 +58,27 @@ export async function seed(db) {
     const supers = hasAdminRoles ? await tx.query("SELECT 1 FROM admin_role_assignments WHERE role_id='SUPER_ADMIN' LIMIT 1") : { rows: [1] };
     if (!supers.rows.length) await tx.query("INSERT INTO admin_role_assignments(account_id,role_id) VALUES('operator','SUPER_ADMIN') ON CONFLICT DO NOTHING");
     for (const sticker of STICKERS) await tx.query('INSERT INTO sticker_defs VALUES($1) ON CONFLICT DO NOTHING', [sticker.id]);
+  });
+}
+
+export async function migrate(db,{through='~',checkOnly=false}={}){
+  await db.transaction(async tx=>{
+    if(tx.native) await tx.query('SELECT pg_advisory_xact_lock(925091)');
+    if(!checkOnly) await tx.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
+    const dir = new URL('./migrations/', import.meta.url);
+    for (const name of (await readdir(dir)).filter(file => /^\d+_.+\.sql$/.test(file)).sort()) {
+      const sql = await readFile(new URL(name, dir), 'utf8');
+      const checksum = createHash('sha256').update(sql).digest('hex');
+      if(name>through) break;
+        const record = (await tx.query('SELECT checksum FROM schema_migrations WHERE name=$1', [name])).rows[0];
+        if (record) {
+          if (record.checksum !== checksum) throw new Error('Migration checksum changed: ' + name);
+          continue;
+        }
+        if(checkOnly) throw Error('Pending migration: '+name);
+        await tx.exec(sql);
+        await tx.query('INSERT INTO schema_migrations(name,checksum) VALUES($1,$2)', [name, checksum]);
+
+    }
   });
 }
