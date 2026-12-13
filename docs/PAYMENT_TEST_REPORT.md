@@ -1,5 +1,11 @@
 # Phase 10 시험 결과
 
+## 11.5 재검증
+
+`tests/rc-webhook.test.mjs`의 합성 HMAC·HTTP 수신과 주입 전송 시험 3건, `tests/payment-gateway.test.mjs` 2건이 통과했다. 승인 응답 유실 직후 프로세스 종료와 재조회도 `tests/rc-faults.test.mjs`에서 확인했다. 전액·부분 취소와 대사는 로컬 Mock이다. 최신 공식 서명 호환과 PG 왕복은 미검증이다. [상세 대조표](TOSS_API_CONTRACT_REVIEW.md)와 [최종 QA](FINAL_INDEPENDENT_QA_REPORT.md)에 근거를 구분했다.
+
+## Phase 10 당시 기록
+
 2026-12-13에 Node 24.22.3, npm 11.19.1, Chromium 156.0.8078.79, PostgreSQL 17.12와 로컬 GoTrue v2.177.0으로 확인했다. 최종 집계는 91건 통과, 실패·취소·건너뜀 각 0건이다. 별도 환경에서 반복한 시나리오를 포함하며 재실행 횟수는 중복 합산하지 않았다.
 
 | 실제 명령 | 통과 | 소요 시간 | 범위 |

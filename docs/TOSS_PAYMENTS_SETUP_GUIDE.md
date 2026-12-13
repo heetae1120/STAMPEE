@@ -1,5 +1,9 @@
 # 토스페이먼츠 등록과 시험 가이드
 
+## 11.5 전송 잠금
+
+[명세 대조](TOSS_API_CONTRACT_REVIEW.md)와 [서명 정책](PAYMENT_WEBHOOK_POLICY.md)이 우선한다. 아래 표는 추후 staging 등록에 필요한 조건이다. 현재는 모든 환경의 외부 PG 전송이 잠겨 있다. TOSS_MID와 상점별 TOSS_WEBHOOK_SECRET를 별도 비밀 저장소에 두며 이전 키는 TOSS_WEBHOOK_SECRET_PREVIOUS에 회전 기간만 보관한다. 실제 발급 위치·주문 상품의 서명 지원·검증 예제는 개발자센터와 계약 담당자에게 확인해야 한다. 일반 Secret Key로 대신하지 않는다.
+
 2026-12-13 현재 계약·심사·외부 키·실제 PG 왕복·운영 승인은 없다. [공식 사이트](https://www.tosspayments.com/)와 [개발자센터](https://docs.tosspayments.com/)에서 현재 계약 상품과 요건을 재확인한다.
 
 ## 근거와 확인 한계

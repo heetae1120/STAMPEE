@@ -1,14 +1,28 @@
 # 환경 변수와 등록 위치
 
+## 11.5 사전 검사
+
+`.env.staging.example`과 `.env.production.example`에는 이름과 비활성 기본값만 둔다. 값은 웹 또는 필요한 워커의 비밀 설정에 주입한다. 아래 기준이 이전 단계의 설정 조건에 우선한다.
+
+|변수|등록 위치와 제한|
+|---|---|
+|PUBLIC_SIGNUP_ENABLED|인증 서버, 기본 false. 가입 코드 검토와 정책 확정 전 비활성|
+|TOSS_MID|서버와 PG 전용 작업자의 해당 상점 식별자. 합성 시험에서는 mId와 결합한다|
+|TOSS_WEBHOOK_SECRET, TOSS_WEBHOOK_SECRET_PREVIOUS|같은 상점 웹훅 전용 키와 회전 중의 이전 키. API 키와 분리한다. 시험 파서는 16~512자, 서로 다른 값만 허용한다. 공식 인코딩과 발급 위치는 확인이 필요하다|
+|STAMPY_PDF_ENGINE|worker-paged 안에서만 weasyprint. 나머지는 chromium 기본. 웹 이미지에 강제 설정하지 않는다|
+|AUTH_SEND_ENABLED, EVIDENCE_STORAGE_APPROVED, NTS_LOOKUP_ENABLED, PAYMENT_ENABLED|각 기능 설정과 별도 승인 코드가 함께 필요하다. 운영 결제는 계속 OFF|
+
+기본 `npm run diagnose`는 키 자체를 출력하지 않는다. HTTPS origin, 환경 혼용, 공급자, 서명, 분석 형식, 기능별 차단을 표시한다. 미설정 서비스는 NOT_CONFIGURED, 잘못된 형식·연결 실패는 종료 코드 1이다. 로컬 PostgreSQL URL이 들어 있으면 연결·마이그레이션 체크섬과 환경, 마지막 2분 내 worker_pulse, 정책 상태를 읽는다. `node --env-file=.stampy-local/auth.env scripts/diagnose.mjs`로 인증 실습 DB를 확인한다. STALE은 현재 워커 수신 확인 필요, BINARY_ONLY는 PDF 실행 파일 존재만 의미한다. PDF 실제 생성은 해당 이미지에서 `node scripts/pdf-check.mjs`로 확인한다. 승인 후 외부 DB·공급자 점검은 [운영 절차](LAUNCH_RUNBOOK.md)의 별도 작업이다.
+
 ## Phase 10 결제 설정
 
-`PAYMENT_ENABLED=false`, `PAYMENT_MODE=OFF`, `PAYMENT_TEST_APPROVED=false`가 기본이다. `npm run auth:start`의 test 실습 전용 진입점만 별도 Mock 기본값을 사용한다. worker는 같은 시험 DB와 mock 선택값을 명시한다. [토스 설정표](TOSS_PAYMENTS_SETUP_GUIDE.md)의 staging 조건을 모두 충족해야 TEST 경로를 사용할 수 있다. 콜백과 웹훅은 APP_BASE_URL에서 유도한다. 운영 결제는 항상 차단된다.
+`PAYMENT_ENABLED=false`, `PAYMENT_MODE=OFF`, `PAYMENT_TEST_APPROVED=false`가 기본이다. `npm run auth:start`의 test 실습 전용 진입점만 별도 Mock 기본값을 사용한다. worker는 같은 시험 DB와 mock 선택값을 명시한다. [토스 설정표](TOSS_PAYMENTS_SETUP_GUIDE.md)의 조건에 더해 외부 TEST 전송을 허용하는 별도 코드 검토가 필요하다. 콜백과 웹훅은 APP_BASE_URL에서 유도한다. 운영 결제는 항상 차단된다.
 
 ## Phase 09-C 서버 설정
 
 | 변수 | 기본값 및 사용 조건 |
 |---|---|
-| BUSINESS_LOOKUP_PROVIDER | disabled. mock은 로컬 test만, nts는 별도 승인된 hosted staging만 |
+| BUSINESS_LOOKUP_PROVIDER | disabled. mock은 로컬 test만, nts는 hosted staging 형식의 주입 시험 함수만 |
 | NTS_LOOKUP_ENABLED | false. 명시적 true와 키가 함께 있어야 함 |
 | NTS_SERVICE_KEY | 빈 값. 서버 전용 비밀이며 URL 로그와 오류 수집에서 제외 |
 | EVIDENCE_STORAGE_APPROVED | false. staging에서만 별도 저장소·권한·개인정보 검토 후 사용 |
@@ -35,7 +49,7 @@
 | KAKAO_CLIENT_ID, KAKAO_CLIENT_SECRET, NAVER_CLIENT_ID, NAVER_CLIENT_SECRET | 공급자별 OAuth 앱 ID·비밀값. 각각 쌍으로 설정 | STAMPY 인증 서버만 |
 | STORAGE_PROVIDER, SUPABASE_SERVER_SECRET_KEY | local 또는 supabase 후보. 서버 비밀키는 공개 금지 | 서버 비밀 설정 |
 | EMAIL_PROVIDER, RESEND_API_KEY, EMAIL_FROM | outbox 또는 resend 후보. API 키와 검증된 발신 주소 | 인증 서버 |
-| AUTH_SEND_ENABLED | staging에서만 명시적 true와 Resend 설정이 있어야 인증을 시작한다. 기본 false | 서버 |
+| AUTH_SEND_ENABLED | Resend 설정과 별도 코드 승인이 필요하다. 기본 false | 서버 |
 | NAVER_PKCE | NAVER 웹 지원 확인 후 true. 카카오는 S256 고정 | 서버 |
 | SUPABASE_AUTH_URL | 로컬 GoTrue의 http://127.0.0.1:59999 | 생성된 auth.env |
 | LAB_PASSWORD, LAB_JWT_SECRET | 폐기 가능한 실습 PG와 로컬 JWT 서명 전용 | 생성된 compose.env |

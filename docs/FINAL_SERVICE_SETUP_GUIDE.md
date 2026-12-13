@@ -1,12 +1,20 @@
 # STAMPY 외부 서비스 등록과 검증 안내서
 
+## 11.5 적용 순서
+
+[서비스 19종 등록표와 18단계 순서](EXTERNAL_SERVICES_FINAL_REGISTER.md)에서 최소 구성을 선택한다. 호스트 후보는 한 조합만 선택한다. 초기비·월비·무료 플랜 상업 이용 조건은 계약 확인 필요다. 가입과 결제 전에 [운영 전환 코드](PRODUCTION_ACTIVATION_GAPS.md)와 [관리자 매뉴얼](OWNER_INITIAL_SETUP_GUIDE.md)을 확인한다.
+
+- `npm run diagnose`는 로컬 DB만 조회한다. hosted의 EXTERNAL_NOT_PROBED는 미접속 상태다. staging도 키 등록만으로 외부 인증, 증빙, 발송, 사업자 조회, PG가 열리지 않는다.
+- 웹은 web, 워커는 worker-paged 이미지를 우선 검토한다. 기존 Chromium worker의 namespace 문제는 미해결이다.
+- 결제는 [계약 대조표](TOSS_API_CONTRACT_REVIEW.md)와 [서명 정책](PAYMENT_WEBHOOK_POLICY.md)을 먼저 확인한다. 상점 MID와 웹훅 전용 키를 별도 관리한다. 실제 시험은 승인 코드 변경 이후에만 가능하다.
+
 2026-12-13 현재 외부 계정·도메인·유료 계약·카드 등록·광고 집행·실제 발송·PG 왕복은 모두 보류했다. **모든 공급자의 외부 시험과 운영 검증은 NOT RUN**이다. 여기 적은 경로와 인증은 현 코드 기준이다. 공급자 포털의 최신 메뉴, 요금, 할당량, 약관과 심사 요건은 계약 직전에 다시 확인한다. 등록 순서는 [운영 절차](LAUNCH_RUNBOOK.md), 변수 형식과 미설정 동작은 [통합 등록표](ENVIRONMENT_VARIABLES.md)에 있다.
 
 ## 공통 준비
 
 - 회사 소유 계정으로 등록하고 담당자별 최소 권한, MFA와 복구 담당자를 지정한다. 약관과 예산을 승인하기 전에는 유료 플랜이나 사용량 과금을 켜지 않는다. 무료 구간도 초과 비용과 저장·전송·보존 비용을 확인한다.
 - 개발·시험·staging·운영의 프로젝트, DB, 버킷, OAuth 앱, 발신 도메인과 키를 분리한다. 호스트 비밀 저장소에 등록한다. 설정 표의 `O`는 승인된 HTTPS origin이다. 로컬 시험은 http://127.0.0.1:3400 에서만 진행한다.
-- `npm run diagnose`는 주입된 설정의 누락, DB 접속과 최근 워커 상태를 진단한다. 인증 실습에서는 `node --env-file=.stampy-local/auth.env scripts/diagnose.mjs`를 사용한다. 공급자 계약 성공을 증명하지 않는다. 비밀은 CI 로그, 브라우저, Git, 고객지원 첨부에 넣지 않는다.
+- `npm run diagnose`는 주입된 설정의 누락, 로컬 DB 접속과 최근 워커 상태를 진단한다. 인증 실습에서는 `node --env-file=.stampy-local/auth.env scripts/diagnose.mjs`를 사용한다. 공급자 계약 성공을 증명하지 않는다. 비밀은 CI 로그, 브라우저, Git, 고객지원 첨부에 넣지 않는다.
 - 승인 후 준비된 staging에서만 `curl -fsS "$APP_BASE_URL/api/v1/health"`와 `curl -fsS "$APP_BASE_URL/robots.txt"`를 확인한다. 정상은 status ok와 색인 차단이다. HTTP 401/403은 키 범위·프로젝트·최근 MFA, 429는 제한, 5xx·시간 초과는 공급자 상태와 요청 UUID를 확인한다. 외부 변경 요청은 처리 여부를 조회한 뒤 재시도한다.
 
 ## 도메인과 호스팅 선택
@@ -42,7 +50,7 @@ OAuth는 두 앱 모두 서버가 code를 교환하고 Bearer로 프로필을 �
 
 - [공식 샘플](https://github.com/tosspayments/tosspayments-sample/tree/d3011d48e736ec2be3d80f36dedbcc79a72c21b8/express-react) HEAD와 로컬 사본이 일치했다. v2 SDK 사용과 Basic 인증 POST /v1/payments/confirm의 orderId·amount·paymentKey를 대조했다. 현재 앱은 js.tosspayments.com/v2/standard를 사용한다.
 - 현 코드의 조회는 GET /v1/payments/orders/{orderId}, 취소는 POST /v1/payments/{paymentKey}/cancel이다. 서버만 인증하며 변경 요청에는 기존 작업 UUID를 쓴다. 성공과 실패 복귀 경로는 `O/checkout/success`와 `O/checkout/fail`이다. `O/api/v1/payments/webhook`에서 PAYMENT_STATUS_CHANGED를 조회 계기로만 사용한다. 성공 화면이나 알림으로 단독 승인하지 않는다.
-- [공식 API 문서](https://docs.tosspayments.com/reference)와 결제창 가이드는 두 차례 프록시 403이었다. 최신 고객 키·익명 처리, 승인 기한, 멱등 키 보관, 취소·영수증·웹훅 인증과 재전송, 오류 코드와 정산 API는 미확정이다. 최신 규격을 추정해 변경하지 않았다.
+- [공식 API 문서](https://docs.tosspayments.com/reference)와 결제창 가이드는 두 차례 프록시 403이었다. 최신 고객 키·익명 처리, 승인 기한, 멱등 키 보관, 취소·영수증·웹훅 인증과 재전송, 오류 코드와 정산 API는 미확정이다. 11.5 합성 벡터의 서명 검증은 실제 제품과의 대조가 필요하다.
 - `npm run test:infra`는 주입된 시험 전송 대역, `npm run test:auth`는 로컬 Mock 통합이다. 승인된 시험 상점에서 소액 **시험 모드** 승인·조회·부분/전액 취소, 순서 역전·중복·실패 응답, 명세서와 입금 대사를 별도 검증한다. 불확실하면 주문을 확인 중으로 유지하고 조회·복구한다. 운영은 설정만으로 열리지 않는다.
 
 ## 검색과 분석
