@@ -1,5 +1,15 @@
 # PostgreSQL 논리 스키마
 
+## Phase 09-C 이관 013·014
+
+[013](../server/migrations/013_compliance.sql)은 012의 조직 소속·동의·관리자 역할을 확장하고 [014](../server/migrations/014_compliance_history.sql)는 09-B 통합 문구, 이력 보호 트리거와 인덱스를 추가한다. 기존 이관 체크섬은 유지한다.
+
+- organization_checks 1대1 verification_cases와 1대다 verification_versions를 연결한다. organization_id와 revision이 신청 차수를 식별하고 version은 상태 전이 충돌을 방지한다. verification_claims의 fingerprint는 고유하다. verification_history와 verification_lookups는 추가 전용이다.
+- private_evidence는 조직·생성자·객체 키·종류·보존 및 삭제 상태를 가진다. evidence_tickets는 파일·계정·만료와 소모용 HMAC을 보관한다. 제출 목록은 UUID 배열이며 서버가 행 잠금으로 소유권과 삭제 여부를 검사한다.
+- privacy_requests는 본문·답변 암호문과 담당자, version을 관리한다. retention_rules는 범주·버전별로 분리하고 retention_runs에 실행자와 후보 집합·완료 시각을 기록한다. sensitive_access는 요청 ID로 감사 이벤트와 연결한다.
+- policy_versions의 키는 policy와 version이다. 현행·과거 본문을 consent_events와 같은 식별자로 찾는다. channel_rules의 채널별 버전과 campaign_terms의 승인 시점 스냅샷을 보존한다. usage_events는 리뷰 차수와 작성자, 캠페인 및 이용 허락·철회 기록이다.
+- 기존 operations.shipping 열은 인증 서버에서 암호문 객체를 담는다. 레거시 개발 DB의 가상 배송 자료는 별도 환경에 유지한다. identity_runtime DB를 일반 샘플 DB로 가져올 수 없다.
+
 ## Phase 09-B 이관 012
 
 [계정 모델](ACCOUNT_MODEL.md)과 server/migrations/012_identity.sql을 기준으로 한다. accounts와 account_roles, memberships의 키를 그대로 유지하고 members와 organization_checks로 확장한다. 외부 subject, 동의, 세션과 일회용 인증 데이터는 분리한다. 브라우저에 DB를 직접 공개하지 않는다. identity_runtime이 설정된 DB는 휴대용 개발 스냅샷에서 제외한다. 운영 이관에는 별도 백업, 접근 권한 및 복원 검증이 필요하다.

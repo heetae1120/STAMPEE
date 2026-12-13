@@ -1,5 +1,16 @@
 # 환경 변수와 등록 위치
 
+## Phase 09-C 서버 설정
+
+| 변수 | 기본값 및 사용 조건 |
+|---|---|
+| BUSINESS_LOOKUP_PROVIDER | disabled. mock은 로컬 test만, nts는 별도 승인된 hosted staging만 |
+| NTS_LOOKUP_ENABLED | false. 명시적 true와 키가 함께 있어야 함 |
+| NTS_SERVICE_KEY | 빈 값. 서버 전용 비밀이며 URL 로그와 오류 수집에서 제외 |
+| EVIDENCE_STORAGE_APPROVED | false. staging에서만 별도 저장소·권한·개인정보 검토 후 사용 |
+
+기존 SESSION_SECRET과 ENCRYPTION_KEY는 독립된 32바이트 난수다. 암호화 키 변경에는 기존 증빙과 본문의 복호화·재암호화 및 번호 HMAC 재색인이 필요하다. 파일의 변수 예시만으로 공급자 활성화를 승인하지 않는다.
+
 개발에서는 .env.development.example을 참고해 로컬 .env에 필요한 값만 둔다. dev:phase02만 .env를 자동으로 읽는다. 다른 명령은 현재 프로세스의 환경을 읽는다. 예를 들어 로컬 전용 셸에서 검토한 파일에만 `set -a; source .env; set +a`를 사용한다. 서비스별 호스팅 환경 설정에 별도 등록하고 서버·작업자를 재시작한다. .example 파일에는 값이나 실제 URL을 채워서 커밋하지 않는다. DEMO는 서버 환경 변수를 사용하지 않는다.
 
 | 변수 | 필수 조건과 형식 | 등록처 |

@@ -1,5 +1,38 @@
 # 운영 API 계약 초안
 
+## Phase 09-C 검수·개인정보·정책
+
+접두 경로는 `/api/v1`이며 아래 표는 회원 서버 기준이다. 변경은 같은 Origin, JSON과 `X-Stampy: 1`이 필요하다. 응답은 data 또는 error와 요청 ID이며 바이너리 응답은 예외다. 권한은 현재 세션에서 얻는다. 아래 :id, :org는 실제 리소스 ID로 치환한다. POST는 변경 또는 민감 검색을 뜻한다.
+
+| 메서드와 경로 | 계약 |
+|---|---|
+| GET /business/verification | 소유 조직의 상태·version·revision·신청 버전·파일 목록·동의 안내와 공개 이력 |
+| POST /business/verification/files | name, type, data(base64), purpose(certificate 또는 authority). 반환 id |
+| POST /business/verification/files/:id/remove | 미첨부·보존 제외 파일 제거 |
+| POST /business/verification/draft | version, type(individual 또는 company), number, name, representative, address, industry, category, contact, email, phone, authority, 선택 opened, files 배열. 승인 자료 변경 시 recheck=true |
+| POST /business/verification/submit | version, consent=true, policy에 안내 버전. 기존 점유는 409 CLAIM |
+| GET /business/entitlement | verified, canPurchase, paidPublication, canRunTest. [권리 계약](BUSINESS_VERIFICATION.md) |
+| POST /evidence/:id/ticket, /evidence/:id/download | 빈 객체로 받은 token을 60초 내 교환. 성공 시 image/jpeg 첨부, 공개 URL 없음 |
+| POST /admin/console/verification/search | 선택 조건 day, type, name, number, assignee, state, delayed. 번호와 상호를 URL에 넣지 않음 |
+| GET /admin/console/verification/:org | 제출 차수, 조회 기록, 중복 후보, 처리 이력·증빙과 감사 기록 |
+| POST /admin/console/verification/:org/decision | action, version, revision, reason. 승인 시 certificate, authority, duplicate를 true로 보내고 사전 증빙 열람 필요 |
+| POST /admin/console/verification/:org/lookup | version, operation(status 또는 validate). 미설정은 503 |
+| PATCH /admin/console/inbox/verification/:org | 기존 배정 API의 version, assigneeId, status 등. 원본 검수 상태와 별도 |
+| GET /privacy, POST /privacy/requests | 본인 내역 조회, kind(access, correct, delete, export, question), message. 삭제·반출 요청은 current 필수 |
+| POST /privacy/export | current로 재인증 후 본인 한정 JSON |
+| GET /admin/console/privacy, POST /admin/console/privacy/:id | 요청·동의·접근 내역, version과 state(reviewing, answered, denied), response로 처리 |
+| GET 또는 POST /admin/console/retention | 최신 규칙 목록. category, version, action(draft, approve, preview, hold, execute, retry). 실행은 미리보기 id, confirm=true 필요. [제약](PRIVACY_RETENTION_POLICY.md) |
+| GET /policies | 로그인 없이 current와 history. 승인 전 초안 제외 |
+| GET 또는 POST /admin/console/policies | 목록 또는 policy, version, action(draft, approve, publish). 초안은 title, body, reason, effective, impact 필요 |
+| POST /admin/console/channels | channel, version, enabled, mission(experience 또는 none), guidance |
+| GET /auth/status, POST /auth/reconsent | docs, 가입 버전 policy, user.requiredPolicies. 새 동의는 accepted=true와 versions 문서별 버전 맵 |
+| POST /manage/campaigns/:id/state | approved 전이에 checks 내 benefit, eligibility, dates, mission, disclosure, compensation, industry, misleading, reuse 모두 true |
+| POST /me/applications/:id/experience | 배송 체험 선정자만 shipping_info, reason, shipping(name, phone, address) 입력 가능. 권한 있는 관리자도 처리 가능 |
+| POST /manage/applications/:id/shipping | 해당 조직 또는 권한 있는 운영자. reason은 delivery 또는 delivery_issue |
+| POST /reviewer/usage/:id | 승인된 리뷰 작성자의 allowed, 허용 시 purpose, channel, expires, conditions. false는 철회 |
+
+[실제 요청 예제](../tests/auth-compliance.test.mjs) · [브라우저 검증](../tests/auth-verification-browser.test.mjs) · [감사](PRIVACY_ACCESS_CONTROL.md)
+
 ## Phase 09-B 회원 API
 
 공통 접두 경로는 /api/v1/auth다. 인증을 활성화한 서버에서는 모든 변경에 동일 Origin과 application/json, X-Stampy 값 1이 필요하다. 실패는 400 링크 오류, 401 세션·자격 오류, 403 역할·추가 인증·소속 오류, 404 비공개 자원, 409 중복, 422 형식, 429 횟수 제한, 503 공급자 차단 등으로 구분한다.

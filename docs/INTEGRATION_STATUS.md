@@ -1,5 +1,9 @@
 # 연결 체크리스트
 
+## Phase 09-C 판정
+
+조직 소유자 신청·최근 MFA 검수, 비공개 로컬 증빙, 권리 제한과 개인정보 요청·정책 처리는 LOCAL_VERIFIED다. 국세청과 Supabase Storage 어댑터는 코드만 구현했고 실제 연결은 꺼져 있다. 국세청은 대체 전송 함수로 계약 흐름만 확인했다. [공급자](BUSINESS_VERIFICATION_PROVIDER.md)와 [최종 보고](PHASE_09_C_REPORT.md)를 참조한다.
+
 공식 사이트·키 위치·등록 방법은 [가입 안내서](EXTERNAL_SERVICE_SETUP_GUIDE.md), 전체 변수명은 [등록표](ENVIRONMENT_VARIABLES.md) 참조. 현재 모든 서비스의 외부 SANDBOX_VERIFIED와 LIVE_VERIFIED는 미달이며 운영 활성화는 보류한다. 현재 실가입·결제는 전부 불필요하다.
 
 | 서비스와 공식 사이트 | 필수 여부와 준비 시점 | 코드와 검증 | 키 위치와 설정 | 콜백·웹훅 | 활성화와 비용 판단 |

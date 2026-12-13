@@ -1,5 +1,9 @@
 # 관리자 권한 모델
 
+## 09-C 권한 추가
+
+013에서 SUPER_ADMIN에 verification.review, evidence.read, privacy.manage, retention.manage, policy.manage, policy.publish를 추가했다. OPERATIONS_MANAGER는 인증 검수와 증빙 열람, CONTENT_MANAGER는 문서 초안만 추가된다. 매장 노출을 다루는 business.verify와 구분한다. 최근 인증 및 민감 로그 조건은 [접근 통제](PRIVACY_ACCESS_CONTROL.md)를 참조한다.
+
 ## 구조
 
 계정의 기본 역할(`account_roles`: reviewer·business·admin)은 그대로 두고, admin 계정에 세분 역할을 하나 이상 배정합니다(`admin_role_assignments`). 역할은 권한 키 배열을 가집니다(`admin_roles`). 계정의 권한은 배정된 역할 권한의 합집합입니다.

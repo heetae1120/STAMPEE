@@ -1,5 +1,15 @@
 # STAMPY 스탬피
 
+## Phase 09-C 검수와 개인정보
+
+[실습 방법](docs/BUSINESS_VERIFICATION.md) · [기술 보고서](docs/PHASE_09_C_REPORT.md) · [결정할 사항](docs/COMPLIANCE_DECISION_REGISTER.md)
+
+아래 09-B 격리 실습 서버에서 가상 정보만 사용합니다. 기존 실습 DB가 있으면 서버 시작 전 `node --env-file=.stampy-local/auth.env scripts/migrate.mjs`로 014까지 적용합니다. 운영용 빌드 후 `npm run test:auth`로 가입부터 증빙 검수, 재동의와 개인정보 처리까지 확인합니다.
+
+- 브랜드 소유자는 `/business/verification`에서 모의 증빙으로 신청합니다. 운영자는 MFA 후 `/admin/inbox`와 `/admin/verification`에서 검수합니다.
+- 회원은 `/account`, 방문자는 `/policies`에서 문서를 확인합니다. 관리자 메뉴는 `/admin/privacy`, `/admin/retention`, `/admin/policies`입니다.
+- 수동 승인 후에도 유료 구매·실제 모집 공개는 비활성입니다. 외부 사업자 조회·실제 발송·실증빙 업로드와 자동 파기는 활성화하지 않습니다.
+
 ## Phase 09-B 회원 인증 실습
 
 Node 24에서 npm ci, npm run auth:up, GoTrue 상태 확인 후 npm run auth:start를 실행합니다. http://127.0.0.1:3400/signup 에서 가상 회원으로 가입하고 .stampy-local/inbox의 테스트 메일을 확인합니다. PostgreSQL은 임시 저장소이며 GoTrue와 함께 로컬에서만 동작합니다. 운영 인증·실제 소셜 로그인·외부 발송은 활성화하지 않았습니다.
