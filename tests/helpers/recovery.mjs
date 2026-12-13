@@ -4,7 +4,13 @@ import assert from 'node:assert/strict';
 import {config} from '../../server/config.mjs';
 import {postgres} from '../../server/postgres.mjs';
 
-// Only the generated test schema, no auth service schema. No dump file on disk.
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {security} from '../../server/auth/security.mjs';
+import {evidenceStorage} from '../../server/storage.mjs';
+
+// Only the generated test schema and its synthetic accounts. Never dump unrelated users.
 export async function rehearseRestore(db){
  const c=config(),url=new URL(c.url);
  assert.equal(c.mode,'test');assert.equal(url.host,'127.0.0.1:55433');
@@ -15,6 +21,9 @@ export async function rehearseRestore(db){
  const run=(cmd,args,input)=>execFileSync('docker',['exec','-i','stampy-auth-identity-db-1',cmd,'-U','postgres',...args],{input,maxBuffer:32*1024*1024});
  const start=performance.now();
  const before=await totals(db);
+ const authSchema=run('pg_dump',['-s','-O','-x','-n','auth','stampy_test_identity']);
+ const authRows=await identities(db);
+ const evidence=await objects(db,c);
  const backup=run('pg_dump',['-Fc','-n',schema,'stampy_test_identity']);
  run('createdb',[dest]);
  try{
@@ -23,12 +32,33 @@ export async function rehearseRestore(db){
    const restored=postgres({...c,url:url.href},schema);
    try{
      assert.deepEqual(await totals(restored),before);
+     run('psql',['-q','-v','ON_ERROR_STOP=1','-d',dest],authSchema);
+     for(const {table,data} of authRows){
+       const columns=(await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='auth' AND table_name=$1 AND is_generated='NEVER' ORDER BY ordinal_position",[table])).rows.map(r=>'"'+r.column_name+'"').join(',');
+       await restored.query('INSERT INTO auth.'+table+' ('+columns+') SELECT '+columns+' FROM jsonb_populate_recordset(NULL::auth.'+table+',$1::jsonb)',[JSON.stringify(data)]);
+     }
+     const after=await identities(restored);
+     // Never include user or password data in an assertion diff.
+     assert(JSON.stringify(authRows)===JSON.stringify(after),'identity mismatch');
+     await verifyObjects(restored,c,evidence);
+     const revoke=['oauth_flows','login_sessions','dev_sessions','auth_links','evidence_tickets'];
+     const count=async table=>(await restored.query('SELECT count(*)::int AS n FROM '+table)).rows[0].n;
+     for(const k of ['login_sessions','evidence_tickets','measurement_sessions'])assert(await count(k)>0);
+     const visits=(await restored.query('SELECT digest FROM measurement_sessions')).rows.map(v=>v.digest);
+     await restored.transaction(async tx=>{
+       for(const k of revoke)await tx.query('DELETE FROM '+k);
+       await tx.query("UPDATE measurement_sessions SET digest=gen_random_uuid()::text");
+     });
+     for(const k of revoke)assert.equal(await count(k),0);
+     assert.equal((await restored.query('SELECT 1 FROM measurement_sessions WHERE digest=ANY($1)',[visits])).rowCount,0);
+     assert.deepEqual(await totals(restored),before);
+     console.log('RESTORED',after[0].data.length,after[1].data.length,evidence.length);
      console.log('RECOVERY',JSON.stringify({ms:Math.round(performance.now()-start),bytes:backup.length,...before}));
    }finally{await restored.close()}
  }finally{run('dropdb',[dest])}
 }
 async function totals(db){
- const tables='members organizations memberships organization_checks campaigns applications business_candidates operations reviews stamp_ledger user_stickers reward_items reward_stock_movements reward_redemptions commerce_versions commerce_quotes sale_orders sale_rights sale_payments sale_refunds sale_statements consent_events audit_events private_evidence generated_reports report_renders'.split(' ');
+ const tables='members organizations memberships organization_checks campaigns applications business_candidates operations reviews stamp_ledger user_stickers reward_items reward_stock_movements reward_redemptions commerce_versions commerce_quotes sale_orders sale_rights sale_payments sale_refunds sale_statements consent_events audit_events private_evidence generated_reports report_renders measurement_sessions measurement_events delivery_attempts'.split(' ');
  const counts={};
  for(const table of tables){
    const n=(await db.query('SELECT count(*)::int AS n FROM '+table)).rows[0].n;
@@ -43,4 +73,39 @@ async function totals(db){
  assert.equal(s.stock,s.movements);assert.equal(s.stamps,'0');assert.equal(s.selected,'2');
  assert(+s.approved>+s.refunded);assert.equal(+s.settled,+s.approved-s.refunded-900);
  return {counts,...s};
+}
+
+async function identities(db){
+ const result=[];
+ for(const table of ['users','identities']){
+  const key=table==='users'?'id':'user_id';
+  const data=(await db.query('SELECT to_jsonb(u) AS entry FROM auth.'+table+' u JOIN accounts a ON a.auth_subject=u.'+key+'::text ORDER BY u.id')).rows.map(r=>r.entry);
+  assert(data.length>=5);
+  assert(data.every(row=>row.email.endsWith('@example.test')));
+  if(table==='users')assert(data.every(row=>row.encrypted_password&&row.email_confirmed_at));
+  result.push({table,data});
+ }
+ return result;
+}
+async function objects(db,c){
+ const list=(await db.query('SELECT id,object_key,size_bytes FROM private_evidence ORDER BY id')).rows;
+ const archive=[];
+ for(const f of list)archive.push({...f,bytes:await evidenceStorage(c,{}).get(f.object_key)});
+ return archive;
+}
+async function verifyObjects(db,c,archive){
+ const dir=await mkdtemp(join(tmpdir(),'stampy-restore-'));
+ try{
+  const vault=security(c,process.env),store=evidenceStorage(c,{},dir);
+  for(const {id,object_key:key,bytes} of archive){
+   const row=(await db.query('SELECT object_key,size_bytes FROM private_evidence WHERE id=$1',[id])).rows[0];
+   assert.equal(row.object_key,key);
+   await writeFile(join(dir,key),bytes,{flag:'wx',mode:0o600});
+   const restored=await store.get(row.object_key);
+   assert(bytes.equals(restored));
+   const body=vault.decrypt('file:'+id,restored.toString('base64'),true);
+   assert.equal(body.length,Number(row.size_bytes));assert.equal(body.subarray(0,3).toString('hex'),'ffd8ff');
+   assert.throws(()=>vault.decrypt('file:'+randomUUID(),restored.toString('base64'),true));
+  }
+ }finally{await rm(dir,{recursive:true,force:true})}
 }

@@ -37,7 +37,9 @@ export async function apply(tx,actor,id,b,now) {
   requireThat(row,'이미 신청한 체험단이에요.',409,'DUPLICATE');
   await guard(tx,'recruitment');
   await conversion(tx,actor.id,'application_complete',{key:row.id,campaign:id});
-  await audit(tx,actor.id,id,'application.apply',row.id,'신청 접수');
+  await audit(tx,actor.id,id,'application.apply',row.id,'신청 접수',{
+    reward:{campaignVersion:c.version,stamps:c.stamps,sticker_id:c.sticker_id}
+  });
   await notify(tx,actor.id,'application_received',id,'신청이 접수됐어요.');
   return row;
 }
@@ -182,16 +184,21 @@ export async function moderate(tx,actor,id,b) {
   if(decision==='approved'){
     await conversion(tx,a.reviewer_id,'review_approved',{key:id,campaign:c.id});
     await one(tx,'SELECT account_id FROM stamp_wallets WHERE account_id=$1 FOR UPDATE',[a.reviewer_id]);
-    if(c.stamps>0){
+    // The application audit is append-only. Older applications have no snapshot
+    // and keep the original locked-campaign rules.
+    const promise=(await tx.query(`SELECT changes->'reward' AS terms FROM audit_events
+      WHERE campaign_id=$1 AND action='application.apply' AND target=$2 AND actor_id=$3
+      ORDER BY created_at LIMIT 1`,[c.id,a.id,a.reviewer_id])).rows[0]?.terms??c;
+    if(promise.stamps>0){
       await tx.query('INSERT INTO stamp_ledger(id,account_id,campaign_id,review_id,amount,reason) VALUES($1,$2,$3,$4,$5,$6)',
-        [randomUUID(),a.reviewer_id,c.id,id,c.stamps,'리뷰 미션 승인']);
+        [randomUUID(),a.reviewer_id,c.id,id,promise.stamps,'리뷰 미션 승인']);
       await conversion(tx,a.reviewer_id,'stamp_earned',{key:id,campaign:c.id});
-      await notify(tx,a.reviewer_id,'stamps_awarded',c.id,'스탬프 '+c.stamps+'개가 적립됐어요.');
+      await notify(tx,a.reviewer_id,'stamps_awarded',c.id,'스탬프 '+promise.stamps+'개가 적립됐어요.');
     }
     const earned=await tx.query('INSERT INTO user_stickers(account_id,sticker_id,review_id,campaign_id) VALUES($1,$2,$3,$4) ON CONFLICT(account_id,sticker_id) DO NOTHING RETURNING sticker_id',
-      [a.reviewer_id,c.sticker_id,id,c.id]);
+      [a.reviewer_id,promise.sticker_id,id,c.id]);
     if(earned.rows.length)await conversion(tx,a.reviewer_id,'sticker_earned',{key:id,campaign:c.id});
-    if(earned.rows.length)await notify(tx,a.reviewer_id,'sticker_awarded',c.id,'새로운 스티커를 획득했어요.','sticker:'+a.reviewer_id+':'+c.sticker_id);
+    if(earned.rows.length)await notify(tx,a.reviewer_id,'sticker_awarded',c.id,'새로운 스티커를 획득했어요.','sticker:'+a.reviewer_id+':'+promise.sticker_id);
   }
   await audit(tx,actor.id,c.id,'review.decision',id,reason||'검수 승인',{decision,revision:r.revision});
   await refreshGrowth(tx,a.reviewer_id);

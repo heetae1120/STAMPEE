@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {lab} from './helpers/identity.mjs';
 import {verify} from './helpers/compliance.mjs';
-import {directory,pay,shop,desk} from './helpers/commerce.mjs';
+import {approve,directory,pay,shop,desk} from './helpers/commerce.mjs';
 import {standardCampaign} from './helpers/server.mjs';
 import {rehearseRestore} from './helpers/recovery.mjs';
 import {randomUUID} from 'node:crypto';
@@ -39,6 +39,8 @@ test('A–H: opt-in → verified organization, selection, rewards, reports, part
  await exp('scheduled',{scheduledAt:at(12)});await exp('no_show');
  let current=(await r('ops','/manage/campaigns/'+c.id)).campaign;
  for(const state of ['reviewing','completed'])current=await r('ops','/manage/campaigns/'+c.id+'/state',{state,version:current.version,reason:'완료'});
+ const promised=(await db.query("SELECT changes->'reward' AS terms FROM audit_events WHERE target=$1 AND action='application.apply'",[a.rookie.id])).rows[0].terms;
+ assert.equal(promised.stamps,3);assert.equal(promised.sticker_id,'st-cup');assert(promised.campaignVersion>0);
  const reports='/business/report-files';
  const report=await r('brand',reports,{kind:'final',campaignIds:[c.id]});
  const file=reports+'/'+report.id;
@@ -63,5 +65,12 @@ test('A–H: opt-in → verified organization, selection, rewards, reports, part
  await r('rookie','/privacy/requests',{kind:'access',message:'열람 요청',current:reader.password});
  await r('rookie','/tracking',{analytics:false,ads:false});
  assert.equal((await r('ops','/admin/console/marketing?period=all')).counts.application_complete,undefined);
+ const second=await pay(ctx,await approve(ctx,{recruit_start:at(34),recruit_end:at(39),announce_at:at(40),
+   experience_start:at(41),experience_end:at(47),review_due:at(78)}));
+ const full=await r('brand',shop+'orders/'+second.id+'/refunds',{key:randomUUID(),reason:'전액 취소',amount:second.total});
+ await r('ops',desk+'orders/'+second.id+'/refunds/'+full.id,{action:'approve',amount:second.total,protect:true,campaign:'approved',reason:'미사용 전액'});
+ assert.equal((await r('brand',shop+'orders/'+second.id)).refunded,second.total);
+ const fileId=(await db.query('SELECT id FROM private_evidence LIMIT 1')).rows[0].id;
+ await r('ops','/evidence/'+fileId+'/ticket',{});
  await rehearseRestore(db);
 });
