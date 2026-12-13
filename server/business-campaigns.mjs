@@ -1,4 +1,5 @@
 
+import {access} from './compliance/common.mjs';
 import { admin, getCampaign, manageable, writeCampaign, moveCampaign } from './campaigns.mjs';
 import { business, orgRecord } from './business-org.mjs';
 import { one, audit } from './records.mjs';
@@ -30,6 +31,7 @@ export async function campaignList(tx,actor,query,now) {
     JOIN reviews r ON r.application_id=a.id AND r.status='approved'
     JOIN review_submissions s ON s.review_id=r.id AND s.revision=r.revision
     WHERE c.organization_id=$1 AND c.id=ANY($2::uuid[]) ORDER BY s.submitted_at DESC LIMIT 5`,[org,campaignIds]);
+  if(tx.vault&&actor.verification!=='verified')return {campaigns:filtered.filter(c=>['draft','changes'].includes(c.state)),recent:[],content:[],now};
   return {campaigns:filtered,recent:recent.rows,content:content.rows,now};
 }
 export async function saveBusinessCampaign(tx,actor,b,id) {
@@ -104,8 +106,9 @@ export async function candidates(tx,actor,id,b) {
 const csvRow=(values)=>values.map(value=>'"'+String(value??'').replace(/^[\s\uFEFF]*[=+\-@\u0009\u000D\u000A]/u,match=>"'"+match).replaceAll('"','""')+'"').join(',');
 export async function contentCsv(tx,actor,id,query) {
   const {campaign,applicants}=await campaignDetail(tx,actor,id,query);
-  const rows=applicants.filter(a=>a.content).flatMap(a=>[a.content.url,...a.content.additional].map(url=>
-    [campaign.title,a.nickname,a.channel,a.review_status,a.submitted_at,a.content.missions.length,campaign.details.mission.length,url]));
+  if(tx.vault)await access(tx,actor.id,id,'content.export');
+  const rows=applicants.filter(a=>a.content&&a.status==='selected').flatMap(a=>[a.content.url,...a.content.additional].map(url=>
+    [campaign.title,tx.vault?'':a.nickname,a.channel,a.review_status,a.submitted_at,a.content.missions.length,campaign.details.mission.length,url]));
   const header=['캠페인','리뷰어','채널','검수 상태','제출일','수행 미션','필수 미션','콘텐츠 URL'];
   return {filename:'stampy-content-'+id+'.csv',csv:'\uFEFF'+[header,...rows].map(csvRow).join('\r\n')};
 }

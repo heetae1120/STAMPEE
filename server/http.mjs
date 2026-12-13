@@ -1,3 +1,5 @@
+import {complianceRoutes} from './compliance/routes.mjs';
+import {access} from './compliance/common.mjs';
 import {perimeter} from './security.mjs';
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -26,14 +28,14 @@ const routes=[];
 function route(method,pattern,fn,auth=true,permission) { routes.push({method,pattern,fn,auth,permission}); }
 const staticFiles=new Map([['js','text/javascript'],['css','text/css'],['svg','image/svg+xml'],['png','image/png'],
   ['webp','image/webp'],['jpg','image/jpeg'],['jpeg','image/jpeg'],['woff2','font/woff2']]);
-const shellPaths=/^\/(?:|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|login|signup|forgot|account|confirm|admin-login|onboarding|my(?:\/[a-z0-9-]+)*|admin(?:\/[a-z0-9-]+)*|styleguide|campaign-ops|business(?:\/[a-z0-9-]+)*)(?:\/)?$/;
-async function readBody(req) {
+const shellPaths=/^\/(?:|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|policies|login|signup|forgot|account|confirm|admin-login|onboarding|my(?:\/[a-z0-9-]+)*|admin(?:\/[a-z0-9-]+)*|styleguide|campaign-ops|business(?:\/[a-z0-9-]+)*)(?:\/)?$/;
+async function readBody(req,limit=64*1024) {
   if(!String(req.headers['content-type']).startsWith('application/json'))throw new HttpError(415,'CONTENT_TYPE','JSON 요청이 필요해요.');
   const chunks=[];
   let size=0;
   for await (const chunk of req){
     size+=chunk.length;
-    if(size>64*1024)throw new HttpError(413,'BODY_TOO_LARGE','입력 데이터가 너무 커요.');
+    if(size>limit)throw new HttpError(413,'BODY_TOO_LARGE','입력 데이터가 너무 커요.');
     chunks.push(chunk);
   }
   try {
@@ -94,6 +96,7 @@ route('POST',/^\/admin\/reviews\/([^/]+)\/decision$/,({tx,actor,m,b})=>moderate(
 route('POST',/^\/admin\/stamps\/adjust$/,({tx,actor,b})=>adjustStamps(tx,actor,b));
 route('GET',/^\/admin\/overview$/,({tx,actor,now})=>overview(tx,actor,now));
 
+complianceRoutes(route);
 registerBusinessRoutes(route);
 registerBusinessAnalyticsRoutes(route);
 registerReviewerAnalyticsRoutes(route);
@@ -108,7 +111,8 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
   const protect=site && perimeter(runtime);
   if(!hosted && (['production','staging'].includes(process.env.APP_ENV)||!['development','test'].includes(mode)||process.env.NODE_ENV==='production'||process.env.STAMPY_ENV==='production'))throw new Error('Phase 02 server is restricted to development/test.');
   const server=createServer(async(req,res)=>{
-    const requestId=randomUUID();
+    const requestId=randomUUID(),rollback=[];
+    let subject=null,sensitive=null;
     const send=(status,body)=>{
       res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
       res.end(JSON.stringify(body));
@@ -156,28 +160,33 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       requireThat(methods.has(req.method),'허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
       if(req.method!=='GET') requireThat(req.headers.origin===origin,'같은 개발 사이트에서 요청해 주세요.',403,'ORIGIN');
       const path=url.pathname.replace(/^\/api\/v1(?=\/)/,'');
+      if(auth&&/\/(verification|evidence|privacy|retention|shipping)(\/|$)/.test(path))
+        sensitive=path.match(/\/(verification|evidence|privacy|retention|shipping)(\/|$)/)[1];
       if(site){
         requireThat(!path.startsWith('/dev/'),'페이지를 찾을 수 없어요.',404,'NOT_FOUND');
-        if(!auth)requireThat(req.method==='GET' && /^\/(health|content|campaigns(?:\/[^/]+)?)$/.test(path),'인증 서비스 준비 중이에요.',401,'AUTH_REQUIRED');
+        if(!auth)requireThat(req.method==='GET' && /^\/(health|content|policies|campaigns(?:\/[^/]+)?)$/.test(path),'인증 서비스 준비 중이에요.',401,'AUTH_REQUIRED');
       }
       if(auth){
         if(req.method!=='GET')requireThat(req.headers['x-stampy']==='1','요청을 확인해 주세요.',403,'CSRF');
         const callback=path.match(/^\/auth\/callback\/(kakao|naver)$/);
         if(callback&&req.method==='GET')return await auth.callback(req,res,url,callback[1]);
         if(/^\/auth\/[a-z-]{2,24}$/.test(path)){
-          const data=await auth.request(req,res,path.slice(6),req.method==='GET'?{}:await readBody(req));
+          const data=await auth.request(req,res,path.slice(6),req.method==='GET'?{}:await readBody(req),requestId);
           return send(200,{data});
         }
       }
       const item=routes.find(r=>r.method===req.method&&r.pattern.test(path));
       requireThat(item,'API를 찾을 수 없어요.',404,'NOT_FOUND');
-      const body=req.method==='GET'?{}:await readBody(req);
+      const body=req.method==='GET'?{}:await readBody(req,auth&&path==='/business/verification/files'?3*1024*1024:64*1024);
+      if(auth&&['/privacy/export','/privacy/requests'].includes(path))await auth.limitPrivacy(db,req);
       const now=clock().toISOString();
       const data=await db.transaction(async tx=>{
+        Object.assign(tx,{requestId,mode,onRollback:rollback});
         const token=site?null:sessionToken(req);
         const actor=auth?await auth.actor(tx,req,path,item.auth):token?(await tx.query(`SELECT u.id,u.nickname,r.role,m.organization_id FROM dev_sessions s
           JOIN accounts u ON u.id=s.account_id JOIN account_roles r ON r.account_id=u.id
           LEFT JOIN memberships m ON m.account_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(token)])).rows[0]:null;
+        subject=actor?.id??null;
         if(item.auth)requireThat(actor,'개발 계정을 선택해 주세요.',401,'AUTH_REQUIRED');
         if(actor?.role==='admin')Object.assign(actor,await loadAdminAccess(tx,actor.id));
         if(actor?.role==='admin'&&guardedPath.test(path)){
@@ -186,8 +195,10 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           requirePermission(actor,permission);
         }
         if((!hosted||auth)&&/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,now);
+        if(auth&&path==='/reviewer/profile'&&req.method==='PATCH')await access(tx,actor.id,actor.id,'account.profile');
         return item.fn({tx,actor,mode,m:path.match(item.pattern),b:body,req,res,query:url.searchParams,now});
       });
+      rollback.length=0;
       const result=data instanceof AfterCommit?await data.run(db):data;
       if(result instanceof FileResult){
         res.writeHead(200,{'content-type':result.type,'content-length':result.body.length,'cache-control':'no-store','x-content-type-options':'nosniff',
@@ -196,6 +207,8 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       }
       send(200,{data:result});
     } catch (error) {
+      for(const undo of rollback)await undo().catch(()=>reportError(Error('Cleanup required'),requestId));
+      if(sensitive)await db.transaction(tx=>access(Object.assign(tx,{requestId}),subject,sensitive,sensitive+'.request','denied')).catch(()=>reportError(Error('Audit failed'),requestId));
       if(auth)res.removeHeader('Set-Cookie');
       if(error instanceof URIError)return send(400,{error:{code:'BAD_PATH',message:'요청 주소를 확인해 주세요.'},requestId});
       const known=error instanceof HttpError;

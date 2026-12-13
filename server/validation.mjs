@@ -71,7 +71,7 @@ function deliveryFields(b) {
   return { options: list(b.options,'options',text), method: text(b.method,'method',120),
     expectedAt: date(b.expectedAt,'expectedAt'), feePayer: choice(b.feePayer,'feePayer',['brand','reviewer']) };
 }
-const prohibitedReviewDemand=/(긍정적(?:인)?\s*(?:리뷰|후기)|높은\s*(?:평점|별점)|별점\s*5\s*점|5\s*점\s*(?:필수|작성|부여|이상)|추천\s*표현\s*(?:필수|강제)|좋은\s*(?:리뷰|후기)\s*(?:필수|작성)|무조건\s*추천)/i;
+const prohibitedReviewDemand=/(긍정적(?:인)?\s*(?:리뷰|후기)|높은\s*(?:평점|별점)|별점\s*5\s*점|5\s*점\s*(?:필수|작성|부여|이상)|추천\s*표현\s*(?:필수|강제)|좋은\s*(?:리뷰|후기)\s*(?:필수|작성)|무조건\s*추천|추천\s*(문구|멘트)\s*(필수|강제)|(?:검색|상위|노출|순위|모집|매출).{0,12}보장|(?:구글\s*지도|구글맵|플레이스)\s*(평점|리뷰)\s*(작성|필수))/i;
 export function campaignInput(b) {
   const kind = choice(b.kind,'kind',['visit','delivery','editorial']);
   const timings = dates.map(key => date(b[key],key));
@@ -88,7 +88,7 @@ export function campaignInput(b) {
     ...(kind === 'visit' ? {visit:visitFields(b.visit)} : {}),
     ...(kind === 'delivery' ? {delivery:deliveryFields(b.delivery)} : {}),
   };
-  if ([...details.mission,...details.keywords,...details.conditions,...details.notices,...details.eligibility].some(value=>prohibitedReviewDemand.test(value)))
+  if ([b.title,details.offer,details.benefit,details.offering,...details.mission,...details.keywords,...details.conditions,...details.notices,...details.eligibility].some(value=>prohibitedReviewDemand.test(value)))
     invalid('mission','긍정적인 리뷰, 높은 평점 또는 추천 표현을 요구할 수 없어요.');
   if (!details.mission.length) invalid('mission','미션을 한 가지 이상 입력해 주세요.');
   return { title: text(b.title,'title',120), kind, category: choice(b.category,'category',categories),

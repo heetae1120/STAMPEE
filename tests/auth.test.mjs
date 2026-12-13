@@ -1,3 +1,4 @@
+import {verify} from "./helpers/compliance.mjs";
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {randomUUID} from 'node:crypto';
@@ -176,8 +177,8 @@ test('Verified test fixture → campaign → review and rewards, admin and busin
   const ctx=await lab(t);
   const {request:r,member,admin,db}=ctx;
   const brand=await member('brand','business');
-  await db.query("UPDATE organization_checks SET state='verified' WHERE organization_id=$1",[brand.organization_id]);
   await admin();
+  await verify(ctx,brand);
   for(const who of ['rookie','active','excellent'])await member(who);
   const {campaign,applications}=await standardCampaign(ctx,{organization_id:brand.organization_id});
   await r('active','/reviewer/applications/'+applications.rookie.id,undefined,404);

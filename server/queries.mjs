@@ -49,9 +49,22 @@ export async function manageDetail(tx,actor,id,query) {
     LEFT JOIN reviewer_levels l ON l.level=coalesce(rl.level,1)
     ${submissions} WHERE a.campaign_id=$1 AND ($2='' OR a.status=$2)
       AND (u.nickname ILIKE $3 OR a.channel ILIKE $3) ORDER BY a.created_at DESC,a.id`,[id,status,q])).rows;
+  if(tx.vault&&actor.role==='business'){
+    if(actor.verification!=='verified'&&applicants.length)applicants.length=0;
+    for(const a of applicants){
+      delete a.reviewer_id;
+      if(a.status!=='selected'){
+        for(const k of ['channel_url','plan','availability','message','history','public_profile','tracking','preferred_at','schedule_request','content'])delete a[k];
+      }
+    }
+    const rights=(await tx.query(`SELECT DISTINCT ON(review_id) review_id,allowed AND expires_at>now() AS allowed,
+      purpose,channel,expires_at,conditions FROM usage_events WHERE campaign_id=$1 ORDER BY review_id,id DESC`,[id])).rows;
+    for(const a of applicants)a.usage=rights.find(r=>r.review_id===a.review_id&&r.allowed)??null;
+  }
   const audit=(await tx.query(`SELECT actor_id,action,target,reason,changes,created_at FROM audit_events
     WHERE campaign_id=$1 AND ($2 OR action IN ('campaign.state','application.note','application.decision','experience.schedule_request'))
     ORDER BY created_at DESC,id LIMIT 100`,[id,actor.role==='admin'])).rows;
+  if(tx.vault&&actor.role==='business')for(const e of audit)delete e.actor_id;
   return {campaign,applicants,audit};
 }
 export async function report(tx,actor,id) {

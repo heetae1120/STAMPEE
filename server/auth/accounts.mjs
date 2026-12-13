@@ -2,7 +2,8 @@ import {randomUUID} from 'node:crypto';
 import {audit} from '../records.mjs';
 import {saveProfile,defaultProfile} from '../reviewer-profile.mjs';
 import {choice,text,requireThat,yes} from '../validation.mjs';
-import {consent,forbidden,oneRow,policy,random} from './security.mjs';
+import {signupPolicies} from '../compliance/policies.mjs';
+import {consent,forbidden,oneRow,random} from './security.mjs';
 
 export function address(input){
   const email=text(input,'email',254).toLowerCase();
@@ -40,7 +41,7 @@ export function links(sec,provider){
 
 export async function register(tx,b,identity,provider,admin){
   const role=admin?'admin':choice(b.role,'role',['reviewer','business']);
-  if(!admin)requireThat(b.service===true&&b.privacy===true&&b.version===policy,'필수 약관을 확인해 주세요.',422,'CONSENT');
+  if(!admin)requireThat(b.service===true&&b.privacy===true&&b.version===(await signupPolicies(tx)).version,'필수 약관을 확인해 주세요.',422,'CONSENT');
   const email=admin?.recipient??address(b.email);
   password(b);
   const id=randomUUID();

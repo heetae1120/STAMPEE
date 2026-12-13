@@ -106,7 +106,7 @@ export async function decide({tx,actor,b,m}){
   if(action==='approve'){
     requireThat(b.certificate===true&&b.authority===true&&b.duplicate===true,'증빙, 운영 권한, 중복 여부를 모두 확인하세요.',422);
     forbidden(await oneRow(tx,'SELECT 1 FROM verification_claims WHERE fingerprint=$1 AND organization_id=$2',[v.fingerprint,org]));
-    forbidden(await oneRow(tx,`SELECT 1 FROM sensitive_access WHERE actor_id=$1 AND target=ANY($2::text[])
+    forbidden(await oneRow(tx,`SELECT 1 FROM sensitive_access WHERE actor_id=$1 AND target IN (SELECT id::text FROM private_evidence WHERE id=ANY($2::uuid[]) AND purpose='certificate' AND deleted_at IS NULL)
       AND purpose='evidence.download' AND outcome='success' AND created_at>=$3`,[actor.id,v.files,c.submitted_at]));
     await tx.query('DELETE FROM verification_claims WHERE organization_id=$1 AND fingerprint<>$2',[org,v.fingerprint]);
   }

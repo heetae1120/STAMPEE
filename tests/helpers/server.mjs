@@ -48,7 +48,8 @@ export async function standardCampaign(ctx, over = {}, shift = 0) {
   const { request, clock, draft } = ctx;
   const at = h => ctx.at(h + shift);
   const dates = { recruit_start: at(1), recruit_end: at(6), announce_at: at(7), experience_start: at(8), experience_end: at(14), review_due: at(48) };
-  const move = (c, state) => request('ops', '/manage/campaigns/' + c.id + '/state', { state, version: c.version, reason: 'Phase 07 시나리오' });
+  const move = (c, state) => request('ops', '/manage/campaigns/' + c.id + '/state', { state, version: c.version, reason: 'Phase 07 시나리오',
+    checks:{benefit:true,eligibility:true,dates:true,mission:true,disclosure:true,compensation:true,industry:true,misleading:true,reuse:true} });
   let c = await request('ops', '/manage/campaigns', draft({ quota: 3, ...dates, ...over }));
   for (const s of ['pending', 'approved', 'scheduled']) c = await move(c, s);
   clock.now = new Date(at(2));

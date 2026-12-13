@@ -1,4 +1,6 @@
 
+import {access,open} from './compliance/common.mjs';
+import {disclosure} from './compliance/campaigns.mjs';
 import { reviewer } from './campaigns.mjs';
 import { activity } from './queries.mjs';
 import { refreshGrowth, reviewerStats } from './reviewer-growth.mjs';
@@ -22,7 +24,12 @@ export async function applicationDetail(tx,actor,id){
     LEFT JOIN review_decisions d ON d.review_id=r.id AND d.revision=r.revision
     LEFT JOIN reviewer_review_drafts rd ON rd.application_id=$2 WHERE c.id=$1`,[a.campaign_id,a.id]);
   const {shipping,...details}=rows[0];
-  return {...a,...details,shipping:a.status==='selected'&&a.kind==='delivery'?shipping:null};
+  let own=a.status==='selected'&&a.kind==='delivery'?shipping:null;
+  if(tx.vault&&own){
+    await access(tx,actor.id,a.id,'shipping.self');
+    own=open(tx,'shipping:'+a.id,own.encrypted);
+  }
+  return {...a,...details,shipping:own,...(tx.vault?await disclosure(tx,{id:a.campaign_id}):{})};
 }
 export async function saveDraft(tx,actor,id,b){
   const row=await ownApplication(tx,actor,uuid(id),true);

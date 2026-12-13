@@ -1,4 +1,5 @@
 
+import {assertCampaign,disclosure} from './compliance/campaigns.mjs';
 import {randomUUID} from 'node:crypto';
 import { campaignInput, requireThat, text, choice, uuid } from './validation.mjs';
 import { notify, audit, one } from './records.mjs';
@@ -25,11 +26,16 @@ export function manageable(actor, campaign) {
 }
 
 export async function refreshStates(tx, now) {
-  const due = (await tx.query(`SELECT id,state,recruit_end FROM campaigns
+  const due = (await tx.query(`SELECT id,state,recruit_end,organization_id FROM campaigns
     WHERE (state='scheduled' AND recruit_start <= $1) OR (state='open' AND recruit_end <= $1)
     ORDER BY id FOR UPDATE`, [now])).rows;
   for (const c of due) {
     const next = Date.parse(c.recruit_end) <= Date.parse(now) ? 'closed' : 'open';
+    if(next==='open'){
+      const gate=(await tx.query(`SELECT 1 FROM organization_checks o JOIN verification_cases v USING(organization_id) WHERE organization_id=$1 AND o.state='verified' AND v.state='verified'
+        AND NOT EXISTS(SELECT 1 FROM runtime_environment WHERE mode IN ('production','staging'))`,[c.organization_id])).rows.length;
+      if(!gate&&(await tx.query("SELECT 1 FROM identity_runtime UNION ALL SELECT 1 FROM runtime_environment WHERE mode IN ('production','staging')")).rows.length)continue;
+    }
     await audit(tx,null,c.id,'campaign.state',c.id,'모집 일정 자동 반영',{from:c.state,to:next});
     await tx.query('UPDATE campaigns SET state=$2,version=version+1 WHERE id=$1',[c.id,next]);
   }
@@ -85,6 +91,7 @@ export async function moveCampaign(tx,actor,id,body,now) {
   requireThat(transitions[c.state].includes(next),'허용되지 않은 캠페인 상태 변경이에요.');
   if (actor.role !== 'admin') requireThat(next === 'pending','검수 요청만 할 수 있어요.',403,'FORBIDDEN');
   requireThat(body.version === c.version,'최신 상태를 다시 확인해 주세요.',409,'VERSION_CONFLICT');
+  if(['pending','approved','scheduled','open'].includes(next))await assertCampaign(tx,c,next,actor,body);
   if (next === 'scheduled') requireThat(Date.parse(now) < Date.parse(c.recruit_start),'모집 시작일이 이미 지났어요.');
   if (next === 'open') requireThat(Date.parse(now) >= Date.parse(c.recruit_start) && Date.parse(now) < Date.parse(c.recruit_end),'현재 모집 가능 기간이 아니에요.');
   if (['experiencing','reviewing','completed','cancelled'].includes(next)) {
@@ -171,5 +178,5 @@ export async function publicDetail(tx,id,actor) {
   requireThat(publicStates.includes(c.state),'체험단을 찾을 수 없어요.',404,'NOT_FOUND');
   const applicants = (await tx.query("SELECT count(*)::int AS n FROM applications WHERE campaign_id=$1 AND status<>'cancelled'",[id])).rows[0].n;
   const application = actor?.role === 'reviewer' ? (await tx.query('SELECT id,status FROM applications WHERE campaign_id=$1 AND reviewer_id=$2',[id,actor.id])).rows[0] : null;
-  return {...c,applicants,application};
+  return {...c,applicants,application,...(tx.vault?await disclosure(tx,c):{})};
 }

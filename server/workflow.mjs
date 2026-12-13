@@ -1,4 +1,6 @@
 
+import {access,seal} from './compliance/common.mjs';
+import {entitlement} from './compliance/campaigns.mjs';
 import { reviewerRestriction } from './reviewer-profile.mjs';
 import { refreshGrowth } from './reviewer-growth.mjs';
 import { randomUUID } from 'node:crypto';
@@ -20,6 +22,7 @@ export async function apply(tx,actor,id,b,now) {
   reviewer(actor);
   requireThat(!await reviewerRestriction(tx,actor.id),'현재 새 체험단 신청이 제한돼 있어요. 운영자에게 문의해 주세요.',403,'ACTIVITY_RESTRICTED');
   const c=await getCampaign(tx,id,true);
+  if(tx.vault)requireThat((await entitlement(tx,c.organization_id)).canRunTest,'현재 모집이 제한된 조직입니다.',403,'NO_ENTITLEMENT');
   requireThat(c.state==='open' && Date.parse(c.recruit_start)<=Date.parse(now) &&
     Date.parse(now)<Date.parse(c.recruit_end),'모집 중인 체험단에만 신청할 수 있어요.');
   requireThat(b.agree===true,'필수 조건에 동의해 주세요.',422,'VALIDATION');
@@ -100,12 +103,14 @@ export async function updateExperience(tx,actor,id,b) {
     return {state:old.state,requested:true};
   }
   if(action==='shipping_info'){
-    admin(actor);
+    if(!own||!tx.vault)admin(actor);
+    if(tx.vault&&actor.role==='admin')requireThat(tx.member.recent,'최근 인증이 필요합니다.',403,'MFA_REQUIRED');
     requireThat(c.kind==='delivery'&&['pending','preparing'].includes(old.state),'배송 정보를 수정할 수 없어요.');
     const s=b.shipping;
     requireThat(s&&typeof s==='object','배송 정보를 확인해 주세요.',422,'VALIDATION');
     const shipping={name:text(s.name,'name',80),address:text(s.address,'address',350),phone:text(s.phone,'phone',30)};
-    await tx.query('UPDATE operations SET shipping=$2,updated_at=now() WHERE application_id=$1',[id,JSON.stringify(shipping)]);
+    await tx.query('UPDATE operations SET shipping=$2,updated_at=now() WHERE application_id=$1',[id,JSON.stringify(tx.vault?{encrypted:seal(tx,'shipping:'+id,shipping)}:shipping)]);
+    if(tx.vault)await access(tx,actor.id,id,'shipping.update');
     await audit(tx,actor.id,c.id,'experience.shipping_info',id,'배송 정보 저장');
     return {state:old.state,saved:true};
   }

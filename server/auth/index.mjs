@@ -2,17 +2,22 @@ import {STICKERS} from '../../app/data/catalog.ts';
 import {audit} from '../records.mjs';
 import {loadAdminAccess,requirePermission} from '../admin-permissions.mjs';
 import {requireThat,choice,text,uuid} from '../validation.mjs';
-import {security,forbidden,needed,recent,oneRow,policy} from './security.mjs';
+import {evidenceStorage} from '../storage.mjs';
+import {registry} from '../compliance/provider.mjs';
+import {signupPolicies,reaccept} from '../compliance/policies.mjs';
+import {access} from '../compliance/common.mjs';
+import {security,forbidden,needed,recent,oneRow} from './security.mjs';
 import {identityProvider,deny} from './provider.mjs';
 import {social} from './social.mjs';
 import {address,password,register,links,findMember,onboard,withdraw,preferences,details,impacts} from './accounts.mjs';
 
 const ok={ok:true};
-const safeActor=s=>({id:s.account_id,nickname:s.nickname,role:s.role,verification:s.verification,organization_id:s.organization_id});
-const status=s=>s?{...safeActor(s),ready:!!s.onboarded_at,mfa:!!s.mfa_at,enrolled:!!s.enrolled_at,
+const safeActor=s=>({id:s.account_id,owner:s.owner,nickname:s.nickname,role:s.role,verification:s.verification,organization_id:s.organization_id});
+const status=s=>s?{...safeActor(s),requiredPolicies:s.pending,ready:!!s.onboarded_at,mfa:!!s.mfa_at,enrolled:!!s.enrolled_at,
   manage:s.permissions?.includes('admin.permission.manage')&&!!s.mfa_at,verification:s.verification,owner:s.owner}:null;
 function full(s){
   needed(s);
+  requireThat(!s.pending?.length,'개정 정책 동의가 필요해요.',403,'CONSENT_REQUIRED');
   forbidden(s.onboarded_at);
   if(s.role==='admin')forbidden(s.mfa_at);
 }
@@ -20,6 +25,8 @@ export async function authentication(db,c,{env=process.env,mock}={}){
   if(!db.native)throw Error('Native PostgreSQL required');
   const provider=identityProvider(c,env);
   const sec={...security(c,env),origin:c.origin};
+  const vault={...sec,objects:evidenceStorage(c,env)};
+  const lookup=registry(c,env);
   const oauth=social(c,env,sec,mock);
   const {issue,use}=links(sec,provider);
   await db.transaction(async tx=>{
@@ -88,27 +95,31 @@ export async function authentication(db,c,{env=process.env,mock}={}){
   }
   async function actor(tx,req,path,required){
     const s=await sec.load(tx,req);
-    if(!required&&(!s||!s.onboarded_at||s.role==='admin'&&!s.mfa_at))return null;
+    tx.vault=vault;
+    tx.registry=lookup;
+    tx.member=s;
+    tx.reauthenticate=async password=>provider.check(s,password);
+    if(!required&&(!s||s.pending.length||!s.onboarded_at||s.role==='admin'&&!s.mfa_at))return null;
     full(s);
     if(path.startsWith('/reviewer/')||path.startsWith('/me/applications/')||path==='/me/activity')forbidden(s.role==='reviewer');
     if(path.startsWith('/admin/'))forbidden(s.role==='admin');
-    if(s.role==='admin'&&/\/(roles|stamps\/adjust|private|reveal|refunds|reviewer-support|business-inquiries|support|disputes)(\/|$)/.test(path))recent(s);
+    if(s.role==='admin'&&/\/(verification|evidence|privacy|retention|policies|channels|shipping|roles|stamps\/adjust|private|reveal|refunds|reviewer-support|business-inquiries|support|disputes)(\/|$)/.test(path))recent(s);
     if(s.role==='business'){
       if(!s.owner&&path==='/business/settings'&&req.method!=='GET')forbidden(false);
       if(s.verification!=='verified'){
-        const allowed=/^\/(me|meta|services\/[^/]+|business\/(directory\/(brands|venues)(\/[^/]+)?|settings|inquiries|notifications|campaigns(\/[^/]+)?))$/.test(path);
+        const allowed=/^\/(privacy(?:\/(requests|export))?|evidence\/[^/]+\/(ticket|download)|business\/(entitlement|verification(?:\/.*)?))$/.test(path)||/^\/(me|meta|services\/[^/]+|business\/(directory\/(brands|venues)(\/[^/]+)?|settings|inquiries|notifications|campaigns(\/[^/]+)?))$/.test(path);
         if(required)requireThat(allowed,'사업자 인증 후 이용할 수 있어요.',403,'VERIFICATION_PENDING');
       }
     }
     return safeActor(s);
   }
-  async function request(req,res,action,b){
+  async function request(req,res,action,b,requestId){
     const get=req.method==='GET';
     const reads=['status','account','impact'];
     requireThat(get?reads.includes(action):req.method==='POST'&&!reads.includes(action),'요청을 확인해 주세요.',405);
     if(!get&&!['logout','logout-all'].includes(action)){
       requireThat(['signup','admin-accept','login','resend','forgot','verify','reset','social','mfa-enroll','mfa',
-        'onboard','join','revoke','admin-invite','suspend','password','team','switch','preferences','email','change',
+        'reconsent','onboard','join','revoke','admin-invite','suspend','password','team','switch','preferences','email','change',
         'unlink','withdraw'].includes(action),'요청을 확인해 주세요.',404,'NOT_FOUND');
       const email=typeof b.email==='string'?b.email.trim().toLowerCase():null;
       const subject=['signup','login','forgot','resend'].includes(action)?email:
@@ -116,10 +127,17 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       await sec.limit(db,req,action,subject);
     }
     const result=await db.transaction(async tx=>{
+      tx.requestId=requestId;
       const s=await sec.load(tx,req);
-      if(action==='status')return {user:status(s),providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,policy};
+      if(action==='status'){
+        const {docs,version}=await signupPolicies(tx);
+        return {user:status(s),providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,policy:version,docs};
+      }
+      if(s&&['email','change','password','preferences','withdraw','unlink'].includes(action))
+        await access(tx,s.account_id,s.account_id,'account.'+action);
       if(action==='logout'){await sec.logout(tx,req,res);return ok}
       if(action==='signup'){
+        requireThat(!c.hosted,'필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
         forbidden(!s);
         const identity=b.social===true&&await oauth.pending(tx,req,true);
         if(b.social===true)forbidden(identity);
@@ -173,6 +191,8 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       }
       needed(s);
       const id=s.account_id;
+      if(action==='reconsent')return reaccept(tx,s,b);
+      if(s.pending.length)forbidden(false);
       if(action==='mfa-enroll')return sec.factor(tx,s);
       if(action==='mfa'){
         await sec.factor(tx,s,text(b.code,'code',6));
@@ -263,5 +283,6 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     await tx.query("DELETE FROM auth_links WHERE account_id=$1 AND purpose IN ('reset','change')",[id]);
     await sec.logout(tx,req,res,id);
   }
-  return {request,callback,actor,bootstrap};
+  const limitPrivacy=(db,req)=>sec.limit(db,req,'privacy',sec.read(req,'sid'));
+  return {request,callback,actor,bootstrap,limitPrivacy};
 }

@@ -1,3 +1,4 @@
+import {pending,recordConsent} from '../compliance/policies.mjs';
 import {createHmac,randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';
 import {Secret,TOTP} from 'otpauth';
 import {loadAdminAccess} from '../admin-permissions.mjs';
@@ -8,10 +9,7 @@ export const forbidden=(ok)=>requireThat(ok,'접근 권한을 확인해 주세�
 export const needed=ok=>requireThat(ok,'다시 로그인해 주세요.',401,'AUTH_REQUIRED');
 export const recent=s=>requireThat(s.recent,'계정 설정에서 인증 앱 코드를 다시 확인해 주세요.',403,'MFA_REQUIRED');
 export const oneRow=async(tx,sql,params)=>(await tx.query(sql,params)).rows[0];
-export const policy='test-09b';
-export async function consent(tx,id,name,value){
-  await tx.query("INSERT INTO consent_events(account_id,policy,version,effective_on,accepted) VALUES($1,$2,$3,'2026-12-13',$4)",[id,name,policy,value]);
-}
+export const consent=recordConsent;
 export function security(c,e){
   const secret=e.SESSION_SECRET,key=e.ENCRYPTION_KEY;
   if(![secret,key].every(v=>/^[a-f0-9]{64}$/i.test(v))||secret.toLowerCase()===key.toLowerCase())throw Error('Require independent 32-byte keys');
@@ -67,16 +65,16 @@ export function security(c,e){
   async function accepted(tx,id){
     const rows=(await tx.query(`SELECT DISTINCT ON(policy) policy,version,accepted FROM consent_events
       WHERE account_id=$1 AND policy IN ('service','privacy') ORDER BY policy,id DESC`,[id])).rows;
-    return rows.length===2&&rows.every(x=>x.version===policy&&x.accepted);
+    return rows.length===2&&rows.every(x=>x.accepted);
   }
   async function load(tx,req){
     const token=read(req,'sid');
     if(!token)return;
     const s=await oneRow(tx,`SELECT m.*,a.nickname,a.auth_subject,l.organization_id,l.id AS sid,l.mfa_at,
-      l.mfa_at>now()-interval '10 minutes' AS recent,o.state AS verification,o.owner_id=m.account_id AS owner
+      l.mfa_at>now()-interval '10 minutes' AS recent,CASE WHEN o.state='verified' AND v.state='verified' THEN 'verified' ELSE 'pending' END AS verification,o.owner_id=m.account_id AS owner
       FROM login_sessions l JOIN members m USING(account_id) JOIN accounts a ON a.id=m.account_id
       JOIN account_roles r ON r.account_id=m.account_id AND r.role=m.role
-      LEFT JOIN organization_checks o USING(organization_id)
+      LEFT JOIN organization_checks o USING(organization_id) LEFT JOIN verification_cases v USING(organization_id)
       WHERE l.digest=$1 AND l.expires_at>now() AND l.touched_at>now()-
       CASE WHEN m.role='admin' THEN interval '30 minutes' ELSE interval '7 days' END
       AND m.verified_at IS NOT NULL AND m.status='ACTIVE'
@@ -88,6 +86,7 @@ export function security(c,e){
       Object.assign(s,await loadAdminAccess(tx,s.account_id));
       if(!s.adminRoles.length)return;
     }else if(!await accepted(tx,s.account_id))return;
+    s.pending=await pending(tx,s.account_id,s.role);
     await tx.query("UPDATE login_sessions SET touched_at=now() WHERE id=$1 AND touched_at<now()-interval '1 minute'",[s.sid]);
     return s;
   }
@@ -104,5 +103,6 @@ export function security(c,e){
       VALUES($1,$2,$3,now()+$4*interval '1 second',CASE WHEN $5 THEN now() END)`,[digest(token),s.account_id,org,seconds,mfa]);
     set(res,'sid',token,seconds);
   }
-  return {accepted,digest,read,set,encrypt,decrypt,limit,load,logout,rotate,factor};
+  const fingerprint=n=>createHmac('sha256',Buffer.from(key,'hex')).update('business:'+n).digest('hex');
+  return {fingerprint,accepted,digest,read,set,encrypt,decrypt,limit,load,logout,rotate,factor};
 }
