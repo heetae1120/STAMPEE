@@ -1,3 +1,4 @@
+import {enqueue} from '../queue.mjs';
 import { randomUUID } from 'node:crypto';
 import { business } from '../business-org.mjs';
 import { audit, one } from '../records.mjs';
@@ -81,6 +82,7 @@ export async function generateReport(tx, actor, b, now) {
   await tx.query(`INSERT INTO generated_reports(id,organization_id,campaign_ids,kind,params,metric_version,data_as_of,snapshot,created_by)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, org, ids, kind, JSON.stringify(params), METRIC_VERSION, now, JSON.stringify(snapshot), actor.id]);
   await audit(tx, actor.id, ids.length === 1 ? ids[0] : null, 'report.generate', id, snapshot.title, { kind, campaigns: ids, metricVersion: METRIC_VERSION });
+  if(tx.native) await enqueue(tx,"pdf",id,{id});
   return reportSummary(await ownReport(tx, org, id));
 }
 
