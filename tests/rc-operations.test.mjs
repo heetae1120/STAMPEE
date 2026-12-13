@@ -8,6 +8,9 @@ test('decisions require recent operator MFA, consecutive versions, approved tran
  const {db,member,admin,raw,request:r}=await lab(t);
  await admin();await member('reader');
  await r('reader',policy,undefined,403);
+ // Treat punctuation as literal data and verify the filtered result on PostgreSQL.
+ assert.deepEqual(await r('ops',desk+'stamps?q='+encodeURIComponent("O'Brien; [test]")),[]);
+ assert.equal((await r('ops',desk+'stamps?q=reader')).length,1);
  const list=await r('ops',policy);
  assert.equal(list.length,20);assert(list.every(item=>item.state==='pending'));
  const change={topic:'price',version:0,state:'draft',reference:'DOC-1'};

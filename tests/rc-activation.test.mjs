@@ -50,6 +50,8 @@ test('injected identity outage and private storage put/get/delete, failure, redi
  const id=await storage.put(buffer);
  assert.deepEqual(await storage.get(id),buffer);await storage.remove(id);
  await assert.rejects(storage.get('../file'));
+ await assert.rejects(storage.get('https://unrelated.invalid/'));
+ assert.throws(()=>evidenceStorage(c,{...e,SUPABASE_URL:'https://unrelated.invalid'},undefined,async()=>assert.fail('unexpected network')).get(id));
  assert.deepEqual(requests,['POST','GET','DELETE']);
  await assert.rejects(evidenceStorage(c,e,undefined,async()=>new Response(null,{status:503})).put(buffer));
 });
