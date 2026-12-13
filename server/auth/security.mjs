@@ -25,12 +25,13 @@ export function security(c,e){
     cipher.setAAD(Buffer.from(id));
     return Buffer.concat([iv,cipher.update(plain),cipher.final(),cipher.getAuthTag()]).toString('base64');
   }
-  function decrypt(id,encoded){
+  function decrypt(id,encoded,binary=false){
     const data=Buffer.from(encoded,'base64');
     const cipher=createDecipheriv('aes-256-gcm',Buffer.from(key,'hex'),data.subarray(0,12));
     cipher.setAAD(Buffer.from(id));
     cipher.setAuthTag(data.subarray(-16));
-    return Buffer.concat([cipher.update(data.subarray(12,-16)),cipher.final()]).toString();
+    const plain=Buffer.concat([cipher.update(data.subarray(12,-16)),cipher.final()]);
+    return binary?plain:plain.toString();
   }
   async function factor(tx,s,code){
     forbidden(s.role==='admin');

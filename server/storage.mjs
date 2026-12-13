@@ -59,3 +59,33 @@ export function localStorage(root){
     }
   };
 }
+
+// Separate namespace for encrypted business evidence. No public URL or anonymous reads.
+export function evidenceStorage(c,e,root='.stampy-local/private-evidence'){
+  const idPath=id=>{if(!valid.test(id))deny();return join(root,id)};
+  if(!c.hosted&&c.mode==='test')return {
+    async put(bytes){
+      const id=randomUUID();
+      await mkdir(root,{recursive:true,mode:0o700});
+      await writeFile(idPath(id),bytes,{flag:'wx',mode:0o600});
+      return id;
+    },
+    get:id=>readFile(idPath(id)),
+    remove:id=>unlink(idPath(id)).catch(error=>{if(error.code!=='ENOENT')throw error})
+  };
+  if(c.hosted&&c.mode==='staging'&&c.selected.STORAGE==='supabase'&&e.EVIDENCE_STORAGE_APPROVED==='true'
+      &&e.SUPABASE_SERVER_SECRET_KEY&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(e.SUPABASE_URL)){
+    const request=async(method,id,body)=>{
+      idPath(id);
+      const key=e.SUPABASE_SERVER_SECRET_KEY;
+      const res=await fetch(e.SUPABASE_URL+'/storage/v1/object/stampy-private/evidence/'+id,{
+        method,body,headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/octet-stream'},
+        redirect:'error',signal:AbortSignal.timeout(8000)});
+      if(!res.ok&&!(method==='DELETE'&&res.status===404))deny();
+      if(method==='GET')return Buffer.from(await res.arrayBuffer());
+    };
+    return {async put(bytes){const id=randomUUID();await request('POST',id,bytes);return id},
+      get:id=>request('GET',id),remove:id=>request('DELETE',id)};
+  }
+  return {put:deny,get:deny,remove:deny};
+}

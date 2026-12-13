@@ -2,7 +2,7 @@
 // SQL identifiers come from the destination catalog, never from the file.
 import {isDeepStrictEqual} from 'node:util';
 const skip=new Set(['runtime_environment','schema_migrations','dev_sessions','email_outbox','background_jobs','worker_alerts']);
-const defaults=new Set(['admin_roles','reviewer_levels','reviewer_achievement_definitions','reviewer_policy',
+const defaults=new Set(['policy_versions','retention_rules','channel_rules','admin_roles','reviewer_levels','reviewer_achievement_definitions','reviewer_policy',
   'automation_rules','platform_setting_versions','platform_settings','service_products','service_product_versions']);
 async function tables(tx){
   if((await tx.query('SELECT 1 FROM identity_runtime')).rows.length)throw Error('Identity databases cannot use portable snapshots');
