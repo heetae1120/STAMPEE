@@ -71,6 +71,13 @@ function App() {
   );
 }
 
+if (__HOSTED__) {
+  // Do not send raw exceptions, paths, form values or URLs to third parties.
+  for (const event of ['error', 'unhandledrejection']) {
+    window.addEventListener(event, () => console.error(JSON.stringify({ scope: 'web', event })));
+  }
+}
+
 const root = document.getElementById('root')!;
 root.removeAttribute('aria-busy');
 createRoot(root).render(<StrictMode><ToastProvider><App /></ToastProvider></StrictMode>);

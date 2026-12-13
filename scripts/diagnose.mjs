@@ -14,13 +14,16 @@ async function diagnose(){
   result.push(row('PDF','chromium',available?[]:['STAMPY_CHROME']));
   if(c.url){
     const db=postgres(c);
+    let connected=false;
     try{
       await db.query('SELECT 1');
+      connected=true;
       result.push(row('Database','postgres',[],c.hosted?'CONFIGURED':'LOCAL_VERIFIED',new Date()));
       const r=(await db.query('SELECT finished_at,last_error FROM background_jobs ORDER BY finished_at DESC NULLS LAST LIMIT 1')).rows[0];
       result.push(row('Worker','postgres',[],r?.last_error?'BLOCKED':'CONFIGURED',r?.finished_at??null,r?.last_error?'JOB_FAILED':null));
     }catch{
-      result.push(row('Database/Worker','postgres',[],'BLOCKED',new Date(),'DB_OR_SCHEMA_UNAVAILABLE'));
+      if(!connected)result.push(row('Database','postgres',[],'BLOCKED',new Date(),'DB_UNAVAILABLE'));
+      result.push(row('Worker','postgres',[],'BLOCKED',new Date(),'DB_OR_SCHEMA_UNAVAILABLE'));
       process.exitCode=1;
     }finally{await db.close()}
   }else result.push(row('Database','pglite'),row('Worker','postgres',['DATABASE_URL']));
