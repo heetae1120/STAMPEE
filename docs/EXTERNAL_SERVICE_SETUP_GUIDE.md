@@ -1,5 +1,9 @@
 # STAMPY 외부 서비스 등록 안내서
 
+## Phase 11 등록 안내
+
+[서비스별 가입·비용·키와 점검](FINAL_SERVICE_SETUP_GUIDE.md), [통합 환경 변수](ENVIRONMENT_VARIABLES.md), [등록 및 복구 순서](LAUNCH_RUNBOOK.md)를 먼저 확인한다. 아래는 이전 단계의 배경 자료다. 계약, 발송, 실거래, 운영 계정 연결과 광고 활성화는 미실행이다.
+
 ## Phase 10 인수인계
 
 현재 외부 가입·PG 계약·운영 결제는 보류 중이다. [상점 등록 및 검증 가이드](TOSS_PAYMENTS_SETUP_GUIDE.md)와 [서비스별 승인 조건](PHASE_10_REPORT.md#h-외부-서비스-등록)을 따른다. 기존 공급자의 실제 인증·발송·증빙 저장 검증도 독립적으로 필요하다.
