@@ -1,0 +1,80 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {lab} from './helpers/identity.mjs';
+import {info,example} from './helpers/compliance.mjs';
+import {chromium,until} from './helpers/chromium.mjs';
+
+test('Mobile owner submits evidence and administrator manually approves the downloaded certificate in Chromium',async t=>{
+ const {db,origin,cookies,member,admin,request:r}=await lab(t);
+ const a=await member('brand','business');
+ await admin();
+ const {cdp,evaluate,waitFor,fill,click,widthFits,exceptions}=await chromium(t,null,{origin});
+ await cdp('Emulation.setDeviceMetricsOverride',{width:375,height:812,deviceScaleFactor:1,mobile:true});
+ const open=async(who,path)=>{
+   const {success}=await cdp('Network.setCookie',{url:origin,name:'stampy_sid',value:cookies[who].stampy_sid,httpOnly:true});
+   assert(success);
+   await cdp('Page.navigate',{url:origin+path});
+   await until(()=>evaluate('location.pathname==='+JSON.stringify(path.split('?')[0])+'&&document.readyState==="complete"'),'navigation');
+ };
+ const hasText=async label=>until(()=>evaluate('document.body.innerText.includes('+JSON.stringify(label)+')'),label);
+ const button=async label=>{
+   const match='Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==='+JSON.stringify(label)+')';
+   await until(()=>evaluate('!!('+match+')'),label);
+   await evaluate(match+'.click()');
+ };
+ await open('brand','/business/verification');
+ await waitFor('[name=proof]');
+ const {data}=await example();
+ await evaluate(`(()=>{
+  const transfer=new DataTransfer();
+  transfer.items.add(new File([Uint8Array.from(atob('${data}'),c=>c.charCodeAt(0))],'sample.png',{type:'image/png'}));
+  document.querySelector('[name=proof]').files=transfer.files;
+ })()`);
+ await button('증빙 올리기');
+ await waitFor('[name=files]');
+ for(const [key,value] of Object.entries(info))await fill('.policy-flow [name='+key+']',value);
+ assert(await widthFits(),'owner form mobile width');
+ await button('신청서 저장');
+ await waitFor('[name=consent]');
+ await click('[name=consent]');
+ await button('인증 신청하기');
+ await hasText('신청 완료');
+ assert.equal((await r('brand','/business/verification')).state,'submitted');
+ await open('ops','/admin/verification');
+ await waitFor('.ac-main a[href*="verification?id="]');
+ await click('.ac-main a[href*="verification?id="]');
+ await waitFor('[name=action]');
+ assert(await widthFits(),'admin form mobile width');
+ async function decide(action){
+   await fill('.ac-main [name=action]',action);
+   await fill('.ac-main [name=reason]','가상 자료 수동 확인');
+   await button('검수 결과 저장');
+ }
+ await decide('start');
+ await waitFor('[name=certificate]');
+ await button('증빙 다운로드');
+ await until(async()=>(await db.query("SELECT count(*)::int AS n FROM sensitive_access WHERE purpose='evidence.download'")).rows[0].n>0,'evidence access');
+ for(const k of ['certificate','authority','duplicate'])await click('[name='+k+']');
+ await decide('approve');
+ await hasText('인증 승인');
+ assert.equal((await r('brand','/business/entitlement')).canPurchase,false);
+ assert.equal((await r('brand','/business/verification')).organization_id,a.organization_id);
+ await open('brand','/business/verification');
+ await hasText('수동 인증 승인');
+ await open('brand','/account');
+ await waitFor('.policy-flow [name=kind]');
+ await evaluate("document.querySelector('.policy-flow [name=kind]').closest('details').open=true");
+ await fill('.policy-flow [name=message]','시험용 열람 요청');
+ await button('요청 접수');
+ await hasText('시험용 열람 요청');
+ await open('ops','/admin/privacy');
+ await hasText('시험용 열람 요청');
+ await open('ops','/admin/retention');
+ await hasText('사업자 증빙');
+ await open('ops','/admin/policies');
+ await hasText('문서 이력');
+ await open('brand','/policies?policy=privacy&version=test-09b');
+ await waitFor('.policy-copy');
+ assert(await widthFits(),'policy mobile width');
+ assert.deepEqual(exceptions,[]);
+});
