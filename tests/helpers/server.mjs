@@ -5,8 +5,8 @@ import { createAppServer } from '../../server/http.mjs';
 
 // Starts an isolated in-memory server with a controllable clock and returns request helpers bound to named
 // cookie jars. `base` fixes the clock origin so period tests can use known KST dates.
-export async function start(t, { base = Date.now() } = {}) {
-  const db = process.env.STAMPY_TEST_PG==='1'?await isolated(t):await openDatabase('memory://');
+export async function start(t, { base = Date.now(), database } = {}) {
+  const db = database ?? (process.env.STAMPY_TEST_PG==='1'?await isolated(t):await openDatabase('memory://'));
   const errors = [];
   const at = h => new Date(base + h * 3600000).toISOString();
   const clock = { now: new Date(at(0)) };
