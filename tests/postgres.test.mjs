@@ -55,8 +55,10 @@ test('native concurrent applications, selection, review, redemption and refund',
   assert.equal(report.counts.stamp_ledger,3);
   assert.equal(report.ledger[0].balance,'3');
   const pdf=await request('owner','/business/report-files',{kind:'interim',campaignIds:[campaign.id]});
-  assert.equal((await runOne(db,handlers({}))).status,'done');
-  const download=await raw('owner','/business/report-files/'+pdf.id+'/pdf');
+  const [job,download]=await Promise.all([
+    runOne(db,handlers({})),raw('owner','/business/report-files/'+pdf.id+'/pdf')
+  ]);
+  assert.equal(job.status,'done');
   assert.equal(download.bytes.subarray(0,5).toString(),'%PDF-');
   assert.equal(await count('report_renders'),1);
 });

@@ -1,3 +1,4 @@
+import {renderStored} from './cache.mjs';
 import {enqueue} from '../queue.mjs';
 import { randomUUID } from 'node:crypto';
 import { business } from '../business-org.mjs';
@@ -135,13 +136,13 @@ export async function reportPdf(tx, actor, id) {
   return new AfterCommit(async db => {
     let bytes;
     try {
-      bytes = await renderPdf(reportHtml(r.snapshot, r.id), { footer: `STAMPY · ${r.snapshot.organization} · ${r.id.slice(0, 8)}` });
+      bytes = db.native ? await db.transaction(t=>renderStored(t,r.id,actor.id)) : await renderPdf(reportHtml(r.snapshot, r.id), { footer: `STAMPY · ${r.snapshot.organization} · ${r.id.slice(0, 8)}` });
     } catch (error) {
       await db.transaction(t => t.query(`INSERT INTO report_renders(report_id,format,status,error,created_by) VALUES($1,'pdf','failed',$2,$3)`,
         [r.id, String(error.message).slice(0, 500), actor.id]));
       throw error;
     }
-    await db.transaction(t => t.query(`INSERT INTO report_renders(report_id,format,status,bytes,created_by) VALUES($1,'pdf','ready',$2,$3)`,
+    if(!db.native)await db.transaction(t => t.query(`INSERT INTO report_renders(report_id,format,status,bytes,created_by) VALUES($1,'pdf','ready',$2,$3)`,
       [r.id, bytes, actor.id]));
     await db.transaction(t => recordDownload(t, actor, r, 'pdf'));
     return new FileResult({ body: bytes, type: 'application/pdf', filename: fileName(r, 'pdf') });
