@@ -28,7 +28,7 @@ export async function rehearseRestore(db){
  }finally{run('dropdb',[dest])}
 }
 async function totals(db){
- const tables='members organization_checks campaigns applications business_candidates operations reviews stamp_ledger user_stickers reward_items reward_stock_movements reward_redemptions commerce_versions commerce_quotes sale_orders sale_payments sale_refunds sale_statements consent_events audit_events private_evidence generated_reports report_renders'.split(' ');
+ const tables='members organizations memberships organization_checks campaigns applications business_candidates operations reviews stamp_ledger user_stickers reward_items reward_stock_movements reward_redemptions commerce_versions commerce_quotes sale_orders sale_rights sale_payments sale_refunds sale_statements consent_events audit_events private_evidence generated_reports report_renders'.split(' ');
  const counts={};
  for(const table of tables){
    const n=(await db.query('SELECT count(*)::int AS n FROM '+table)).rows[0].n;

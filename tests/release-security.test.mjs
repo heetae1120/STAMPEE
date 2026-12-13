@@ -90,11 +90,16 @@ test('worker rollback after write, release on restart, duplicate enqueue, retry 
 });
 
 test('dashboard reads may overlap while manager suspension and logout stay fenced',async t=>{
- const {admin,db,request}=await lab(t);
+ const {admin,db,request,runtime,cookies}=await lab(t);
  const user=await admin();
  let elapsed;
  await db.transaction(async tx=>{
-   await tx.query('SELECT 1 FROM members m JOIN login_sessions l USING(account_id) WHERE m.account_id=$1 FOR SHARE OF m FOR KEY SHARE OF l',[user.id]);
+   const req={method:'GET',headers:{cookie:'stampy_sid='+cookies.ops.stampy_sid}};
+   await runtime.auth.actor(tx,req,'/admin/console/dashboard',true);
+   // A second connection must wait before changing membership or deleting this session.
+   for(const table of ['members','login_sessions']){
+     await assert.rejects(db.query('SELECT account_id FROM '+table+' WHERE account_id=$1 FOR UPDATE NOWAIT',[user.id]),{code:'55P03'});
+   }
    const read=request('ops','/admin/console/dashboard');
    const during=await Promise.race([read.then(()=>true),new Promise(resolve=>{const timeout=setTimeout(()=>resolve(false),2500);timeout.unref()})]);
    elapsed={during,read};
