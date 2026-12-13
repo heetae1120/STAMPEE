@@ -29,7 +29,7 @@
     "db:migrate": "node scripts/migrate.mjs",
     "worker": "node server/worker.mjs",
     "diagnose": "node scripts/diagnose.mjs",
-    "test:infra": "node --test tests/infra.test.mjs",
+    "test:infra": "node --test tests/infra.test.mjs tests/payment-gateway.test.mjs",
     "test:pg": "APP_ENV=test STAMPY_TEST_PG=1 node --test --test-concurrency=1 tests/postgres.test.mjs tests/phase07.test.mjs tests/phase08.test.mjs",
     "test:hosted": "APP_ENV=test node --test tests/hosted-browser.test.mjs",
     "check:public": "node scripts/check-public.mjs",

@@ -1,3 +1,4 @@
+import {diagnostic} from '../server/commerce/finance.mjs';
 import {config,requirements} from '../server/config.mjs';
 import {postgres} from '../server/postgres.mjs';
 import {chromePath} from '../server/reports/pdf.mjs';
@@ -33,6 +34,7 @@ async function diagnose(){
     const status=missing.length?'NOT_CONFIGURED':blocked?'BLOCKED':'IMPLEMENTED';
     result.push({...row(service,provider,missing,status),phase09bTestEvidence:evidence});
   }
+  result.push({...row('PG readiness',c.selected.PAYMENT,[],'BLOCKED'),...diagnostic()});
   const available=existsSync(chromePath()||'');
   result.push(row('PDF','chromium',available?[]:['STAMPY_CHROME']));
   if(c.url){

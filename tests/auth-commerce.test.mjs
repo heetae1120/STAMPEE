@@ -159,3 +159,26 @@ test('After PG refund, rollback internal writes and recover by worker lookup, ne
  assert.equal((await r('brand',p)).refunded,o.total);
  assert.equal((await db.query('SELECT cancellations FROM simulated_pg')).rows[0].cancellations.length,1);
 });
+test('Reconcile settlement snapshots, duplicate import, permission, outbox, statement variance, KST metrics',async t=>{
+ const ctx=await setup(t),{request:r,at}=ctx;
+ const o=await pay(ctx,await approve(ctx)),a=adminPath+'orders/'+o.id;
+ const f=await r('brand',base+'orders/'+o.id+'/refunds',requestBody(1000));
+ await r('ops',a+'/refunds/'+f.id,decision(1000));
+ const path=adminPath+'finance?period=today';
+ await r('brand',path,undefined,403);
+ const result=await r('ops',path);
+ assert.equal(result.summary.net,52900);assert.equal(result.settlements[0].actual,null);
+ assert.equal(result.settlements[0].contribution,null);
+ assert.equal(result.summary.vat,4900);assert.equal(result.summary.supply,49000);
+ const d=at(0).slice(0,10),s={reference:'file-1',mode:'MOCK',number:o.number,approved:53900,cancelled:1000,fee:900,expected:52000,due:d,received:d,actual:51000};
+ const load=(x,expected)=>r('ops',adminPath+'statements',{rows:[x]},expected);
+ await load({...s,actual:'bad'},422);
+ await load(s);await load(s,409);
+ assert.equal((await r('ops',path)).settlements[0].difference,-1000);
+ assert((await r('ops',a)).alerts.find(x=>x.kind==='settlement'));
+ assert((await r('ops','/admin/console/inbox')).items.some(x=>x.kind==='pg_alert'));
+ await load({...s,reference:'file-2',actual:52000});
+ for(const category of ['labor','reward','shipping','support','campaign','acquisition','other'])await r('ops',a+'/cost',{category,basis:'actual',amount:100,key:randomUUID()});
+ const row=(await r('ops',path)).settlements[0];
+ assert.equal(row.match,'일치');assert.equal(row.contribution,51300);
+});
