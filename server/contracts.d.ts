@@ -1,22 +1,20 @@
-// Reserved for 09-B and 10. These ports intentionally have no live implementation.
+// Server-only boundaries. The checkout contract remains reserved for Phase 10.
 export interface ExternalIdentity {
   provider: 'email' | 'kakao' | 'naver';
   subject: string;
 }
-export interface Session {
-  accountId: string;
-  roles: ('reviewer' | 'business' | 'admin')[];
-  organizationId?: string;
-  expiresAt: string;
+export interface SessionActor {
+  id: string;
+  nickname: string;
+  role: 'reviewer' | 'business' | 'admin';
+  organization_id?: string;
+  verification?: 'pending' | 'verified';
 }
-export interface AuthPort {
-  signIn(email: string, password: string): Promise<ExternalIdentity>;
-  beginOAuth(provider: 'kakao' | 'naver', state: string, redirectUri: string): Promise<URL>;
-  callback(code: string, state: string, verifier: string): Promise<ExternalIdentity>;
-  linkAccount(identity: ExternalIdentity, accountId: string): Promise<void>;
-  verifySession(cookie: string): Promise<Session>;
-  revokeSession(id: string): Promise<void>;
-  logout(cookie: string): Promise<void>;
+export interface AuthPort<Request, Response, Tx> {
+  request(req: Request, res: Response, action: string, body: Record<string, unknown>): Promise<unknown>;
+  callback(req: Request, res: Response, url: URL, provider: 'kakao' | 'naver'): Promise<void>;
+  actor(tx: Tx, req: Request, path: string, required: boolean): Promise<SessionActor | null>;
+  bootstrap(email: string): Promise<void>;
 }
 export interface Checkout {
   organizationId: string;

@@ -28,8 +28,16 @@ export function adapters(c,root='.stampy-local/files'){
   };
   return {payment,email,
     storage:local&&s.STORAGE==='local'?localStorage(root):contract('put get sign download remove'),
-    auth:{...contract('signIn beginOAuth callback linkAccount verifySession revokeSession logout'),
+    auth:c.auth??{...contract('signIn beginOAuth callback linkAccount verifySession revokeSession logout'),
       providers:['email','kakao','naver'],authenticated:false},
     monitoring:{capture:()=>log('provider_error',c.mode)}
   };
+}
+
+// The HTTP port owns cookie writes and transaction boundaries. Provider credentials stay in the adapter closure.
+export async function attachAuth(db,c,options){
+  if(c.selected.AUTH!=='supabase')throw Error('Supabase configuration required');
+  const {authentication}=await import('./auth/index.mjs');
+  c.auth=await authentication(db,c,options);
+  return adapters(c).auth;
 }

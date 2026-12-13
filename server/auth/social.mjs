@@ -17,7 +17,7 @@ export function social(c,e,sec,mock){
     if(mock||c.hosted&&id&&secret)configured[name]={
       as:{issuer:mock||issuer,authorization_endpoint:(mock||issuer)+authorize,token_endpoint:(mock||issuer)+token},
       client:{client_id:mock?name:id},secret:mock?random():secret,profile:mock?mock+'/'+name:profile,
-      redirect:c.origin+callbacks[name],pkce:!!mock||e[prefix+'_PKCE']==='true'
+      redirect:c.origin+callbacks[name],pkce:!!mock||name==='kakao'||e.NAVER_PKCE==='true'
     };
   }
   function provider(name){

@@ -4,6 +4,7 @@
 !scripts/build-app.mjs
 !scripts/health.mjs
 !scripts/migrate.mjs
+!scripts/admin-invite.mjs
 !scripts/diagnose.mjs
 !server/
 !server/**

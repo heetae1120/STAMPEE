@@ -12,9 +12,15 @@ type AccountData={email:string;notifications:boolean;current:string;sessions:{id
   teams:{id:string;name:string;state:string}[];social:{provider:string}[];
   history:{policy:string;version:string;accepted:boolean;recorded_at:string}[]};
 const channel=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel('stampy-session');
-channel?.addEventListener('message',()=>location.reload());
+function clearMarkers(){
+  try{
+    for(const k of Object.keys(sessionStorage))if(k.startsWith('stampy.local.grantSeen.'))sessionStorage.removeItem(k);
+  }catch{ /* private browsing */ }
+}
+channel?.addEventListener('message',()=>{clearMarkers();location.reload()});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 function go(path:string){
+  clearMarkers();
   channel?.postMessage('refresh');
   location.replace(path);
 }
@@ -108,6 +114,7 @@ function Login({st,admin}:{st:Status;admin:boolean}){
   return <>
     <h1>{admin?'운영자 로그인':'다시 만나 반가워요!'}</h1>
     {admin&&<p>초대받은 계정과 인증 앱이 필요합니다.</p>}
+    {query.has('withdraw')&&<p role="status">{query.get('withdraw')==='WITHDRAWAL_PENDING'?'탈퇴 신청이 접수되었습니다. 미해결 업무를 검토합니다.':'탈퇴 처리가 완료되었습니다.'}</p>}
     {query.has('social')&&<p role="alert">소셜 인증에 실패했어요. 연결 상태를 확인해 주세요.</p>}
     {(sent||query.has('sent'))&&<p role="status">요청을 받았어요. 메일함을 확인해 주세요.</p>}
     {query.has('verified')&&<p role="status">인증을 마쳤어요. 로그인해 주세요.</p>}
@@ -244,7 +251,18 @@ export default function Gate({children}:{children:ReactNode}){
   const required=/^\/(my|business|admin|rewards|onboarding|account)(\/|$)/.test(path);
   const special=/^\/(signup|forgot|login|admin-login|confirm|account|onboarding)$/.test(path);
   useEffect(()=>{
-    if(st&&!st.user&&required)location.replace((path.startsWith('/admin')?'/admin-login':'/login')+'?next='+encodeURIComponent(full));
+    if(!st)return;
+    const check=()=>{
+      if(document.visibilityState!=='visible')return;
+      api<Status>('/auth/status').then(({user})=>{
+        if(user?.id!==st.user?.id||user?.organization_id!==st.user?.organization_id||user?.mfa!==st.user?.mfa){
+          clearMarkers();location.reload();
+        }
+      }).catch(()=>{if(required)location.reload()});
+    };
+    document.addEventListener('visibilitychange',check);
+    if(!st.user&&required)location.replace((path.startsWith('/admin')?'/admin-login':'/login')+'?next='+encodeURIComponent(full));
+    return ()=>document.removeEventListener('visibilitychange',check);
   },[st,required,full,path]);
   if(!required&&!special)return children;
   if(!st||required&&!st.user)return <p role="status" className="auth-box">{error||'로그인 상태 확인 중…'}</p>;

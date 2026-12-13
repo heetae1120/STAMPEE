@@ -42,12 +42,13 @@ export async function register(tx,b,identity,provider,admin){
   const role=admin?'admin':choice(b.role,'role',['reviewer','business']);
   if(!admin)requireThat(b.service===true&&b.privacy===true&&b.version===policy,'필수 약관을 확인해 주세요.',422,'CONSENT');
   const email=admin?.recipient??address(b.email);
+  password(b);
   const id=randomUUID();
   await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',[email]);
   const existing=await findMember(tx,email);
   requireThat(!existing,'가입할 수 없는 주소예요. 로그인 또는 비밀번호 찾기를 이용해 주세요.',409,'DUPLICATE');
   const nickname=admin?text(b.nickname,'nickname',40):'새 회원';
-  const subject=await provider.create(email,password(b),!!admin);
+  const subject=await provider.create(email,b.password,!!admin);
   await tx.query('INSERT INTO accounts(id,nickname,auth_subject) VALUES($1,$2,$3)',[id,nickname,subject]);
   await tx.query('INSERT INTO account_roles VALUES($1,$2)',[id,role]);
   await tx.query('INSERT INTO members(account_id,role,email) VALUES($1,$2,$3)',[id,role,email]);

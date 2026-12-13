@@ -9,7 +9,30 @@ async function diagnose(){
     service,provider,environment:c.mode,configured:!missing.length,
     status:status??(missing.length?'NOT_CONFIGURED':'CONFIGURED'),checkedAt,error,canActivate:false,missing});
   const result=Object.entries(c.selected).map(([name,p])=>row(name,p,
-    p==='disabled'?[name+'_PROVIDER']:requirements[name].filter(k=>!process.env[k]&&!['mock','outbox','local'].includes(p))));
+    p==='disabled'?[name+'_PROVIDER']:requirements[name].map(k=>name==='AUTH'&&c.mode==='test'&&k==='SUPABASE_URL'?'SUPABASE_AUTH_URL':k).filter(k=>!process.env[k]&&!['mock','outbox','local'].includes(p))));
+  // Capabilities of this build and current configuration are independent of test evidence.
+  const local=c.mode==='test';
+  const authKeys=requirements.AUTH.map(k=>local&&k==='SUPABASE_URL'?'SUPABASE_AUTH_URL':k);
+  const missingAuth=authKeys.filter(k=>!process.env[k]);
+  if(c.selected.AUTH!=='supabase')missingAuth.push('AUTH_PROVIDER');
+  if(!c.url)missingAuth.push('DATABASE_URL');
+  if(c.selected.EMAIL!==(local?'outbox':'resend'))missingAuth.push('EMAIL_PROVIDER');
+  if(!local){
+    missingAuth.push(...requirements.EMAIL.filter(k=>!process.env[k]));
+    if(process.env.AUTH_SEND_ENABLED!=='true')missingAuth.push('AUTH_SEND_ENABLED');
+  }
+  for(const [service,provider,evidence] of [['Email Auth','supabase','LOCAL_VERIFIED'],['Kakao','kakao','MOCK_VERIFIED'],
+    ['Naver','naver','MOCK_VERIFIED'],['Admin MFA','totp','LOCAL_VERIFIED']]){
+    const missing=[...missingAuth];
+    const social=['kakao','naver'].includes(provider);
+    if(social)for(const suffix of ['_CLIENT_ID','_CLIENT_SECRET']){
+      const key=provider.toUpperCase()+suffix;
+      if(!process.env[key])missing.push(key);
+    }
+    const blocked=c.mode==='production'||social&&local;
+    const status=missing.length?'NOT_CONFIGURED':blocked?'BLOCKED':'IMPLEMENTED';
+    result.push({...row(service,provider,missing,status),phase09bTestEvidence:evidence});
+  }
   const available=existsSync(chromePath()||'');
   result.push(row('PDF','chromium',available?[]:['STAMPY_CHROME']));
   if(c.url){

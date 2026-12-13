@@ -1,4 +1,4 @@
-import {authentication} from './auth/index.mjs';
+import {attachAuth} from './providers.mjs';
 import {config} from './config.mjs';
 import {connect} from './postgres.mjs';
 import {createAppServer} from './http.mjs';
@@ -10,7 +10,7 @@ async function main(){
   if(!runtime.hosted)throw Error('Hosted configuration required');
   await access('dist/index.html');
   const db=await connect(runtime);
-  if(runtime.selected.AUTH==='supabase')runtime.auth=await authentication(db,runtime);
+  if(runtime.selected.AUTH==='supabase')await attachAuth(db,runtime);
   const server=createAppServer(db,{runtime,mode:runtime.mode,reportError:(_,id)=>log('api_error',runtime.mode,id)});
   server.listen(runtime.port,'0.0.0.0');
   for(const sig of ['SIGTERM','SIGINT'])process.once(sig,()=>server.close(()=>db.close()));

@@ -1,11 +1,11 @@
 import {config} from '../server/config.mjs';
 import {connect} from '../server/postgres.mjs';
-import {authentication} from '../server/auth/index.mjs';
+import {attachAuth} from '../server/providers.mjs';
 
 const c=config();
 const db=await connect(c);
 try{
-  const auth=await authentication(db,c);
+  const auth=await attachAuth(db,c);
   await auth.bootstrap(process.env.ADMIN_INVITE_EMAIL);
   console.log('Invitation queued');
 }catch{

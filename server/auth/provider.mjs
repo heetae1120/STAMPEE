@@ -1,3 +1,4 @@
+import {decodeJwt} from 'jose';
 import {AuthClient} from '@supabase/auth-js';
 import {randomUUID} from 'node:crypto';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -46,6 +47,10 @@ export function identityProvider(c,e){
       const result=await auth.getUser(data.session.access_token);
       const logout=await auth.signOut({scope:'local'});
       if(logout.error||result.error)fail();
+      // Inspect only after getUser has verified the exact token with the fixed GoTrue server.
+      const claims=decodeJwt(data.session.access_token);
+      if(claims.iss!==url||claims.sub!==member.auth_subject||claims.aud!=='authenticated'||
+        !Number.isFinite(claims.exp)||claims.exp<=Date.now()/1000)deny();
       const user=result.data.user;
       if(!user?.email_confirmed_at||user.email!==member.email||user.id!==member.auth_subject||user.aud!=='authenticated')deny();
     },

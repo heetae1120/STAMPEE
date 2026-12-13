@@ -56,8 +56,17 @@ export function security(c,e){
       requireThat(result.attempts<=max,'잠시 후 다시 시도해 주세요.',429,'RATE_LIMIT');
     };
     await check('ip:'+req.socket.remoteAddress,strict?30:100);
-    if(subject)await check('subject:'+subject,strict?4:10);
+    if(subject){
+      const sessionAction=['mfa','mfa-enroll','password','change','email','social','unlink','withdraw','team','admin-invite'].includes(action);
+      const owner=sessionAction&&await oneRow(db,'SELECT account_id FROM login_sessions WHERE digest=$1 AND expires_at>now()',[digest(subject)]);
+      await check('subject:'+(owner?.account_id||subject),strict?4:10);
+    }
     if(Math.random()<0.02)await db.exec('DELETE FROM auth_limits WHERE until_at<now(); DELETE FROM auth_links WHERE expires_at<now(); DELETE FROM oauth_flows WHERE expires_at<now(); DELETE FROM login_sessions WHERE expires_at<now()');
+  }
+  async function accepted(tx,id){
+    const rows=(await tx.query(`SELECT DISTINCT ON(policy) policy,version,accepted FROM consent_events
+      WHERE account_id=$1 AND policy IN ('service','privacy') ORDER BY policy,id DESC`,[id])).rows;
+    return rows.length===2&&rows.every(x=>x.version===policy&&x.accepted);
   }
   async function load(tx,req){
     const token=read(req,'sid');
@@ -77,11 +86,7 @@ export function security(c,e){
     if(s.role==='admin'){
       Object.assign(s,await loadAdminAccess(tx,s.account_id));
       if(!s.adminRoles.length)return;
-    }else{
-      const consents=(await tx.query(`SELECT DISTINCT ON(policy) policy,version,accepted FROM consent_events
-        WHERE account_id=$1 AND policy IN ('service','privacy') ORDER BY policy,id DESC`,[s.account_id])).rows;
-      if(consents.length!==2||consents.some(x=>x.version!==policy||!x.accepted))return;
-    }
+    }else if(!await accepted(tx,s.account_id))return;
     await tx.query("UPDATE login_sessions SET touched_at=now() WHERE id=$1 AND touched_at<now()-interval '1 minute'",[s.sid]);
     return s;
   }
@@ -98,6 +103,6 @@ export function security(c,e){
       VALUES($1,$2,$3,now()+$4*interval '1 second',CASE WHEN $5 THEN now() END)`,[digest(token),s.account_id,org,seconds,mfa]);
     set(res,'sid',token,seconds);
   }
-  return {digest,read,set,encrypt,decrypt,limit,load,logout,rotate,factor};
+  return {accepted,digest,read,set,encrypt,decrypt,limit,load,logout,rotate,factor};
 }
 

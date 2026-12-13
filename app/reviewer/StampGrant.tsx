@@ -14,10 +14,10 @@ const GRANT = '리뷰 미션 승인';
 const storageKey = (account: string) => 'stampy.local.grantSeen.' + account;
 
 function readMarker(account: string): string | null {
-  try { return localStorage.getItem(storageKey(account)); } catch { return null; }
+  try { return (__HOSTED__?sessionStorage:localStorage).getItem(storageKey(account)); } catch { return null; }
 }
 function writeMarker(account: string, value: string) {
-  try { localStorage.setItem(storageKey(account), value); } catch { /* private mode: feedback may show again, grants are unaffected */ }
+  try { (__HOSTED__?sessionStorage:localStorage).setItem(storageKey(account), value); } catch { /* private mode: feedback may show again, grants are unaffected */ }
 }
 const latest = (dates: string[]) => dates.reduce((a, b) => (b > a ? b : a), '');
 

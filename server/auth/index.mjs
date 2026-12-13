@@ -45,6 +45,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
   }
   async function signIn(tx,req,res,s){
     if(!s.verified_at||s.status!=='ACTIVE')deny();
+    if(s.role!=='admin'&&!await sec.accepted(tx,s.account_id))deny();
     if(s.role==='admin'&&!(await loadAdminAccess(tx,s.account_id)).adminRoles.length)deny();
     if(s.role==='business'&&s.onboarded_at){
       const row=await oneRow(tx,`SELECT organization_id FROM memberships JOIN organization_checks USING(organization_id)
@@ -89,8 +90,9 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     const s=await sec.load(tx,req);
     if(!required&&(!s||!s.onboarded_at||s.role==='admin'&&!s.mfa_at))return null;
     full(s);
+    if(path.startsWith('/reviewer/')||path.startsWith('/me/applications/')||path==='/me/activity')forbidden(s.role==='reviewer');
     if(path.startsWith('/admin/'))forbidden(s.role==='admin');
-    if(s.role==='admin'&&/\/(roles|stamps\/adjust|private|reveal|refunds)(\/|$)/.test(path))recent(s);
+    if(s.role==='admin'&&/\/(roles|stamps\/adjust|private|reveal|refunds|reviewer-support|business-inquiries|support|disputes)(\/|$)/.test(path))recent(s);
     if(s.role==='business'){
       if(!s.owner&&path==='/business/settings'&&req.method!=='GET')forbidden(false);
       if(s.verification!=='verified'){
@@ -105,6 +107,9 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     const reads=['status','account','impact'];
     requireThat(get?reads.includes(action):req.method==='POST'&&!reads.includes(action),'요청을 확인해 주세요.',405);
     if(!get&&!['logout','logout-all'].includes(action)){
+      requireThat(['signup','admin-accept','login','resend','forgot','verify','reset','social','mfa-enroll','mfa',
+        'onboard','join','revoke','admin-invite','suspend','password','team','switch','preferences','email','change',
+        'unlink','withdraw'].includes(action),'요청을 확인해 주세요.',404,'NOT_FOUND');
       const email=typeof b.email==='string'?b.email.trim().toLowerCase():null;
       const subject=['signup','login','forgot','resend'].includes(action)?email:
         ['verify','reset','admin-accept'].includes(action)?text(b.token,'token',64):sec.read(req,'sid');
