@@ -1,3 +1,4 @@
+import {renderPaged} from './paged.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -21,20 +22,22 @@ const waiting = [];
 async function slot() {
   if (running < PDF_CONCURRENCY) { running++; return; }
   await new Promise(resolve => waiting.push(resolve));
-  running++;
+  // A queued waiter inherits the released slot.
 }
-function release() { running--; waiting.shift()?.(); }
+function release() { const next=waiting.shift(); if(next)next(); else running--; }
 
 const unavailable = message => new HttpError(503, 'PDF_UNAVAILABLE', message);
 
-export async function renderPdf(html, { footer = 'STAMPY', timeoutMs = PDF_TIMEOUT_MS } = {}) {
+export async function renderPdf(html, { footer = 'STAMPY', timeoutMs = process.env.STAMPY_PDF_ENGINE==='weasyprint' ? 120000 : PDF_TIMEOUT_MS } = {}) {
   const chrome = chromePath();
-  if (!chrome) throw unavailable('PDF를 만들 브라우저(Chromium)를 찾지 못했어요. STAMPY_CHROME 경로를 설정해 주세요.');
+  const paged=process.env.STAMPY_PDF_ENGINE==='weasyprint';
+  if (!paged&&!chrome) throw unavailable('PDF를 만들 브라우저(Chromium)를 찾지 못했어요. STAMPY_CHROME 경로를 설정해 주세요.');
   await slot();
   let dir;
   let proc, ws, timer;
   try {
     dir = await mkdtemp(join(tmpdir(), 'stampy-pdf-'));
+    if(paged)return await renderPaged(html,footer,timeoutMs,dir);
     const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
       '--remote-debugging-port=0', '--user-data-dir=' + join(dir, 'profile'), 'about:blank'];
 
@@ -88,8 +91,14 @@ export async function renderPdf(html, { footer = 'STAMPY', timeoutMs = PDF_TIMEO
   } finally {
     clearTimeout(timer);
     try { ws?.close(); } catch {}
-    if (proc && proc.exitCode === null) proc.kill('SIGKILL');
-    if(dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
+    if (proc?.pid && proc.exitCode===null && proc.signalCode===null) {
+      await new Promise(resolve=>{
+        const stop=setTimeout(()=>proc.kill('SIGKILL'),500);
+        proc.once('exit',()=>{clearTimeout(stop);resolve()});
+        proc.kill('SIGTERM');
+      });
+    }
+    if(dir) await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
     release();
   }
 }

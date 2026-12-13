@@ -135,6 +135,13 @@ export async function reportPdf(tx, actor, id) {
     await recordDownload(tx, actor, r, 'pdf');
     return new FileResult({ body: Buffer.from(ready.bytes), type: 'application/pdf', filename: fileName(r, 'pdf') });
   }
+  // The hosted web image serves authorized cached bytes only. A worker owns
+  // the render and its retries, even when a download races the first render.
+  if(tx.native&&['production','staging'].includes(tx.mode)){
+    const job=await one(tx,"SELECT status FROM background_jobs WHERE dedupe_key=$1",['pdf:'+r.id]);
+    requireThat(job.status!=='failed','보고서 생성에 실패했어요. 운영자에게 문의해 주세요.',503,'PDF_UNAVAILABLE');
+    requireThat(false,'보고서를 생성 중이에요. 잠시 후 다시 내려받아 주세요.',409,'PDF_PENDING');
+  }
   return new AfterCommit(async db => {
     let bytes;
     try {

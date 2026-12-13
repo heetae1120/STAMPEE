@@ -25,4 +25,17 @@ ENV NODE_ENV=production
 HEALTHCHECK NONE
 CMD ["node","server/worker.mjs"]
 
+FROM node:24-bookworm-slim AS paged
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv libpango-1.0-0 libpangoft2-1.0-0 fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=secret,id=proxy_ca if [ -f /run/secrets/proxy_ca ]; then export PIP_CERT=/run/secrets/proxy_ca; fi; python3 -m venv /opt/pdf && /opt/pdf/bin/pip install --disable-pip-version-check --no-cache-dir weasyprint==70.0
+
+# Browser-free alternative. Use only the internal report template and data URIs.
+FROM paged AS worker-paged
+WORKDIR /srv
+COPY --from=build --chown=node:node /srv /srv
+USER node
+ENV NODE_ENV=production STAMPY_PDF_ENGINE=weasyprint
+HEALTHCHECK NONE
+CMD ["node","server/worker.mjs"]
+
 FROM api AS web
