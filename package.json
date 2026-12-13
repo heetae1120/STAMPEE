@@ -44,6 +44,8 @@
     "test:release-security": "node --env-file=.stampy-local/auth.env --test tests/release-security.test.mjs",
     "test:release-pdf": "node --test tests/release-pdf.test.mjs",
     "test:release-load": "node --env-file=.stampy-local/auth.env --test tests/release-load.test.mjs",
+    "test:rc": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/rc-activation.test.mjs tests/rc-browser.test.mjs tests/rc-faults.test.mjs tests/rc-operations.test.mjs tests/rc-webhook.test.mjs",
+    "test:rc-pdf": "node --env-file=.stampy-local/auth.env --test tests/rc-pdf.test.mjs",
     "test:release-readiness": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/seo.test.mjs tests/marketing.test.mjs tests/release*.test.mjs",
     "test:auth": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/auth*.test.mjs"
   },

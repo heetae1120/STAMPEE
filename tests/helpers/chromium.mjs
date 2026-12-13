@@ -12,8 +12,14 @@ import { createAppServer } from '../../server/http.mjs';
 
 export async function until(check,label){
  for(let i=0;i<120;i++){
-   const value=await check();
-   if(value)return value;
+   // A cross-document navigation can destroy the execution context between
+   // read-only polls. Retry only the observation, never a submit or a click.
+   try{
+     const value=await check();
+     if(value)return value;
+   }catch(error){
+     if(!/^(Inspected target navigated or closed|Execution context was destroyed|Cannot find context with specified id)/.test(error.message))throw error;
+   }
    await delay(75);
  }
  assert.fail(label);

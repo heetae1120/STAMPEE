@@ -36,7 +36,9 @@ test('Mobile Chromium verifies reviewer recovery, brand onboarding and administr
   await send('onboard',{nickname:'브라우저',interest:'cafe'});
   await waitFor('.rv-profile');
   assert.equal((await db.query('SELECT 1 FROM members WHERE email=$1 AND onboarded_at IS NOT NULL',[email])).rowCount,1);
+  const previous=await evaluate('performance.timeOrigin');
   await cdp('Page.reload');
+  await until(()=>evaluate('performance.timeOrigin!=='+previous+'&&document.readyState==="complete"'),'new document after reload');
   await waitFor('.rv-profile');
   assert.equal(await evaluate('document.cookie.includes("stampy_sid")'),false);
   assert.equal(await evaluate('localStorage.length'),0);
