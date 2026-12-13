@@ -1,3 +1,4 @@
+import {useEffect,useState} from 'react';
 import { Link } from '../router';
 import { api, displayTime } from '../phase02/model';
 import { DataState, useBusinessData } from '../business/model';
@@ -7,9 +8,9 @@ import { Stat, StateView } from '../components/system';
 
 // Reward shop on the development server. Balance, stock and redemptions come from the server ledger only;
 // if the server fails, the error is shown and nothing falls back to the public demo store.
-export interface RewardItem {id:string;name:string;description:string;cost:number;stock:number;per_account_limit:number|null;redeemed:number}
+export interface RewardItem {digital?:boolean;id:string;name:string;description:string;cost:number;stock:number;per_account_limit:number|null;redeemed:number}
 interface Catalog {items:RewardItem[];balance:number;enabled:boolean}
-export interface Redemption {id:string;item_id:string;item_name:string;cost:number;status:'requested'|'fulfilled'|'cancelled'|'rejected';decision_note:string;created_at:string;updated_at:string}
+export interface Redemption {digital?:boolean;used_at?:string|null;id:string;item_id:string;item_name:string;cost:number;status:'requested'|'fulfilled'|'cancelled'|'rejected';decision_note:string;created_at:string;updated_at:string}
 
 const statuses={requested:'처리 대기',fulfilled:'지급 완료',cancelled:'취소·환급',rejected:'반려·환급'};
 const tones={requested:'info',fulfilled:'ok',cancelled:undefined,rejected:'warn'} as const;
@@ -30,7 +31,7 @@ function Redeem({item,catalog,refresh}:{item:RewardItem;catalog:Catalog;refresh:
   run={f=>api('/reviewer/rewards/'+item.id+'/redeem',{idempotencyKey:f.get('key'),expectedCost:item.cost})}/>;
 }
 function ItemFacts({item}:{item:RewardItem}){
- return <p className="ac-note">재고 {item.stock}개{item.per_account_limit?' · 1인 '+item.per_account_limit+'회 (사용 '+item.redeemed+'회)':''}</p>;
+ return <p className="ac-note">{item.digital?'디지털 쿠폰 · 교환 내역에서 확인 · ':''}재고 {item.stock}개{item.per_account_limit?' · 1인 '+item.per_account_limit+'회 (사용 '+item.redeemed+'회)':''}</p>;
 }
 export function RewardShop({revision,refresh}:{revision:number;refresh:()=>void}){
  const data=useBusinessData<Catalog>('/reviewer/rewards',revision);
@@ -62,6 +63,17 @@ export function RewardDetail({id,revision,refresh}:{id:string;revision:number;re
    <Redeem item={item} catalog={catalog} refresh={refresh}/></>;
  }}</DataState>;
 }
+function Voucher({id}:{id:string}){
+ const [code,show]=useState('');
+ useEffect(()=>{
+  const hide=()=>show('');
+  const timer=setTimeout(hide,30000);
+  document.addEventListener('visibilitychange',hide);
+  return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',hide)};
+ },[code]);
+ return code?<p><strong style={{overflowWrap:'anywhere'}}>{code}</strong> <button className="btn btn-sm" onClick={()=>show('')}>숨기기</button></p>:
+  <ConsoleForm button="쿠폰 번호 30초 보기" onDone={()=>{}} run={async()=>show((await api<{code:string}>('/reviewer/redemptions/'+id+'/reveal',{})).code)}/>;
+}
 export function Redemptions({revision,refresh}:{revision:number;refresh:()=>void}){
  const data=useBusinessData<Redemption[]>('/reviewer/redemptions',revision);
  return <><h1>리워드 교환 내역</h1>
@@ -69,6 +81,7 @@ export function Redemptions({revision,refresh}:{revision:number;refresh:()=>void
   <DataState state={data} retry={refresh}>{rows=>rows.length?<ul className="rv-list">{rows.map(r=><li key={r.id}>
    <h2 className="h3">{r.item_name} <Badge tone={tones[r.status]}>{statuses[r.status]}</Badge></h2>
    <p className="ac-note">스탬프 {r.cost}개 · 신청 {displayTime(r.created_at)}{r.status!=='requested'?' · 처리 '+displayTime(r.updated_at):''}</p>
+   {r.digital&&r.status==='fulfilled'&&(r.used_at?<p>사용 확인됨</p>:<Voucher id={r.id}/>)}
    {r.decision_note&&r.status!=='requested'&&<p>{r.decision_note}</p>}
    {r.status==='requested'&&<ConsoleForm button="교환 취소" confirm="교환을 취소하고 스탬프를 돌려받을까요?" onDone={refresh}
     run={()=>api('/reviewer/redemptions/'+r.id+'/cancel',{})}/>}

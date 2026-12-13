@@ -1,3 +1,4 @@
+import {issueVoucher} from './vouchers.mjs';
 import { randomUUID } from 'node:crypto';
 import { audit, notify, one } from './records.mjs';
 import { reviewer } from './campaigns.mjs';
@@ -28,7 +29,7 @@ async function moveStock(tx, item, delta, kind, reason, actor, redemption = null
 
 export async function catalog(tx, actor) {
   reviewer(actor);
-  const items = (await tx.query(`SELECT i.id,i.name,i.description,i.cost,i.stock,i.per_account_limit,
+  const items = (await tx.query(`SELECT i.id,i.name,i.description,i.digital,i.cost,i.stock,i.per_account_limit,
       (SELECT count(*)::int FROM reward_redemptions r WHERE r.item_id=i.id AND r.account_id=$1 AND r.status IN ('requested','fulfilled')) AS redeemed
     FROM reward_items i WHERE i.active ORDER BY i.cost, i.id`, [actor.id])).rows;
   return { items, balance: await balance(tx, actor.id), enabled: await rewardConfig.redemptionEnabled(tx) };
@@ -42,7 +43,7 @@ export async function redeem(tx, actor, itemId, b) {
   const replay = (await tx.query('SELECT * FROM reward_redemptions WHERE account_id=$1 AND idempotency_key=$2', [actor.id, key])).rows[0];
   if (replay) {
     requireThat(replay.item_id === itemId, '같은 요청 키로 다른 상품을 교환할 수 없어요.', 409, 'IDEMPOTENCY_MISMATCH');
-    const { unit_cost, ...visible } = replay;
+    const { unit_cost, supplier, payer, ...visible } = replay;
     return visible;
   }
   requireThat(await rewardConfig.redemptionEnabled(tx), '지금은 리워드 교환을 잠시 멈췄어요.', 409, 'REDEMPTION_PAUSED');
@@ -59,9 +60,9 @@ export async function redeem(tx, actor, itemId, b) {
   const id = randomUUID(), debit = randomUUID();
   await tx.query('INSERT INTO stamp_ledger(id,account_id,amount,reason) VALUES($1,$2,$3,$4)', [debit, actor.id, -item.cost, '리워드 교환 · ' + item.name]);
   // unit_cost is an internal snapshot so later cost changes do not rewrite past redemptions.
-  const row = await one(tx, `INSERT INTO reward_redemptions(id,account_id,item_id,item_name,cost,idempotency_key,debit_entry_id,unit_cost)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,account_id,item_id,item_name,cost,status,decision_note,created_at,updated_at`,
-    [id, actor.id, item.id, item.name, item.cost, key, debit, item.unit_cost ?? null]);
+  const row = await one(tx, `INSERT INTO reward_redemptions(id,account_id,item_id,item_name,cost,idempotency_key,debit_entry_id,unit_cost,digital,supplier,payer)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id,account_id,item_id,item_name,cost,status,decision_note,created_at,updated_at`,
+    [id, actor.id, item.id, item.name, item.cost, key, debit, item.unit_cost ?? null,item.digital,item.supplier,item.payer]);
   await moveStock(tx, item.id, -1, 'redemption', '리워드 교환', actor.id, id);
   await conversion(tx,actor.id,'reward_redemption_complete',{key:id,product:item.id});
   await audit(tx, actor.id, null, 'reward.redeem', id, '리워드 교환 신청', { item: item.id, cost: item.cost });
@@ -69,16 +70,21 @@ export async function redeem(tx, actor, itemId, b) {
 }
 export async function myRedemptions(tx, actor) {
   reviewer(actor);
-  return (await tx.query(`SELECT id,item_id,item_name,cost,status,decision_note,created_at,updated_at FROM reward_redemptions
+  return (await tx.query(`SELECT id,item_id,item_name,cost,status,decision_note,created_at,updated_at,digital,
+    (SELECT used_at FROM reward_vouchers WHERE redemption_id=r.id) AS used_at FROM reward_redemptions r
     WHERE account_id=$1 ORDER BY created_at DESC, id LIMIT 100`, [actor.id])).rows;
 }
 
-async function closeRedemption(tx, actor, id, status, note) {
+async function closeRedemption(tx, actor, id, status, note, voucher) {
   const r = (await tx.query('SELECT * FROM reward_redemptions WHERE id=$1 FOR UPDATE', [uuid(id)])).rows[0];
   requireThat(r, '교환 내역을 찾을 수 없어요.', 404, 'NOT_FOUND');
-  const strip = (x) => { const { unit_cost, ...rest } = x; return rest; };
+  const strip = (x) => { const { unit_cost, supplier, payer, ...rest } = x; return rest; };
   if (r.status === status) return strip(r);
   requireThat(r.status === 'requested', '이미 처리된 교환이에요.', 409, 'INVALID_STATE');
+  if(r.digital && status==='fulfilled'){
+    await issueVoucher(tx,id,voucher);
+    note='디지털 쿠폰 지급';
+  }else requireThat(!voucher,'쿠폰 지급 대상을 확인해 주세요.',422,'VOUCHER');
   let refund = null;
   if (status !== 'fulfilled') {
     refund = randomUUID();
@@ -101,7 +107,7 @@ export async function decideRedemption(tx, actor, id, action, b) {
   requirePermission(actor, 'reward.fulfill');
   const status = choice(action, 'action', ['fulfilled', 'rejected']);
   const note = text(b.reason, 'reason', 500, status === 'rejected');
-  const row = await closeRedemption(tx, actor, id, status, note);
+  const row = await closeRedemption(tx, actor, id, status, note,b.voucher);
   await notify(tx, row.account_id, 'reward_' + status, id,
     status === 'fulfilled' ? row.item_name + ' 교환이 완료됐어요.' : row.item_name + ' 교환이 반려되어 스탬프를 돌려드렸어요.', 'reward:' + id + ':' + status);
   return row;
@@ -115,7 +121,7 @@ export async function adminRewards(tx, actor, query) {
     FROM reward_items i ORDER BY i.active DESC, i.cost, i.id`)).rows;
   // Unit cost is internal operating data: only people with cost.read see it.
   if (!can(actor, 'cost.read')) for (const item of items) delete item.unit_cost;
-  const redemptions = (await tx.query(`SELECT r.id,r.account_id,u.nickname,r.item_id,r.item_name,r.cost,r.status,r.decision_note,r.created_at,r.updated_at
+  const redemptions = (await tx.query(`SELECT r.id,r.digital,r.supplier,r.payer,(SELECT used_at FROM reward_vouchers WHERE redemption_id=r.id) AS used_at,r.account_id,u.nickname,r.item_id,r.item_name,r.cost,r.status,r.decision_note,r.created_at,r.updated_at
     FROM reward_redemptions r JOIN accounts u ON u.id=r.account_id WHERE $1='all' OR r.status=$1 ORDER BY r.created_at, r.id LIMIT 200`, [status])).rows;
   return { items, redemptions, status };
 }
@@ -134,21 +140,25 @@ export async function saveRewardItem(tx, actor, b, id) {
   requirePermission(actor, 'reward.manage');
   const f = itemFields(b);
   if (f.unitCost !== undefined) requirePermission(actor, 'cost.manage');
+  const digital=b.digital===undefined?false:yes(b.digital,'digital');
+  if(digital)requireThat(tx.vault,'회원 인증 환경이 필요합니다.',403,'AUTH_REQUIRED');
+  const supplier=text(b.supplier,'supplier',60,digital),payer=text(b.payer,'payer',60,digital);
   let row;
   if (!id) {
     const key = text(b.id, 'id', 60);
     if (!/^[a-z0-9-]{2,60}$/.test(key)) invalid('id', '영문 소문자, 숫자, 하이픈으로 입력해 주세요.');
-    row = (await tx.query(`INSERT INTO reward_items(id,name,description,cost,per_account_limit,active,created_by,unit_cost)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO NOTHING RETURNING *`,
-      [key, f.name, f.description, f.cost, f.limit, f.active, actor.id, f.unitCost ?? null])).rows[0];
+    row = (await tx.query(`INSERT INTO reward_items(id,name,description,cost,per_account_limit,active,created_by,unit_cost,digital,supplier,payer)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(id) DO NOTHING RETURNING *`,
+      [key, f.name, f.description, f.cost, f.limit, f.active, actor.id, f.unitCost ?? null,digital,supplier,payer])).rows[0];
     requireThat(row, '이미 있는 상품 ID예요.', 409, 'DUPLICATE');
   } else {
     const old = await one(tx, 'SELECT * FROM reward_items WHERE id=$1 FOR UPDATE', [id]);
     requireThat(b.version === old.version, '다른 담당자가 먼저 수정했어요. 새로고침해 주세요.', 409, 'VERSION_CONFLICT');
+    requireThat(b.digital===undefined||old.digital===digital,'인도 방식 변경 시 새 상품을 등록해 주세요.',409,'INVALID_STATE');
     // Price changes apply to new redemptions only; existing ones keep the cost recorded at request time.
     row = await one(tx, `UPDATE reward_items SET name=$2,description=$3,cost=$4,per_account_limit=$5,active=$6,version=version+1,
-      unit_cost=CASE WHEN $7 THEN $8::int ELSE unit_cost END WHERE id=$1 RETURNING *`,
-      [id, f.name, f.description, f.cost, f.limit, f.active, f.unitCost !== undefined, f.unitCost ?? null]);
+      unit_cost=CASE WHEN $7 THEN $8::int ELSE unit_cost END,supplier=$9,payer=$10 WHERE id=$1 RETURNING *`,
+      [id, f.name, f.description, f.cost, f.limit, f.active, f.unitCost !== undefined, f.unitCost ?? null,b.digital===undefined?old.supplier:supplier,b.digital===undefined?old.payer:payer]);
   }
   await audit(tx, actor.id, null, id ? 'reward.item.update' : 'reward.item.create', row.id, text(b.reason ?? '리워드 상품 저장', 'reason', 500),
     { cost: row.cost, active: row.active, ...(f.unitCost !== undefined ? { unitCost: row.unit_cost } : {}) });

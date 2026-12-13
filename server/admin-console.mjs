@@ -4,6 +4,7 @@ import { PERMISSIONS, requirePermission } from './admin-permissions.mjs';
 import { dashboard } from './admin-dashboard.mjs';
 import { assignees, inbox, updateWorkItem } from './admin-inbox.mjs';
 import { requireThat } from './validation.mjs';
+import {revealVoucher,markUsed} from './vouchers.mjs';
 import { adjustStock, adminRewards, cancelOwnRedemption, catalog, decideRedemption, myRedemptions, redeem, saveRewardItem, stockHistory } from './rewards.mjs';
 import { addSupportNote, adjustBalance, disputeDetail, disputeEvent, disputes, openDispute, stampAccounts, stampLedger, supportDetail, supportList } from './admin-operations.mjs';
 import './admin-extensions.mjs';
@@ -39,6 +40,8 @@ export function registerAdminConsoleRoutes(route) {
   route('POST', /^\/reviewer\/rewards\/([a-z0-9-]+)\/redeem$/, ({ tx, actor, m, b }) => redeem(tx, actor, m[1], b));
   route('GET', /^\/reviewer\/redemptions$/, ({ tx, actor }) => myRedemptions(tx, actor));
   route('POST', /^\/reviewer\/redemptions\/([^/]+)\/cancel$/, ({ tx, actor, m }) => cancelOwnRedemption(tx, actor, m[1]));
+  route('POST', /^\/reviewer\/redemptions\/([^/]+)\/reveal$/, revealVoucher);
+  admin('POST', /^\/admin\/console\/redemptions\/([^/]+)\/used$/, 'reward.fulfill', markUsed);
   // Stamps
   admin('GET', /^\/admin\/console\/stamps$/, 'stamp.read', ({ tx, actor, query }) => stampAccounts(tx, actor, query));
   admin('GET', /^\/admin\/console\/stamps\/([a-z0-9-]+)$/, 'stamp.read', ({ tx, actor, m }) => stampLedger(tx, actor, m[1]));

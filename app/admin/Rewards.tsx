@@ -5,8 +5,8 @@ import { can, number, send, type ConsoleSession } from './model';
 import { Badge, Check, ConsoleForm, Disclosure, Input, TextArea } from './ui';
 import { ScrollArea } from '../components/system';
 
-interface Item {id:string;name:string;description:string;cost:number;stock:number;per_account_limit:number|null;active:boolean;version:number;movement_total:number}
-interface Redemption {id:string;account_id:string;nickname:string;item_name:string;cost:number;status:string;decision_note:string;created_at:string;updated_at:string}
+interface Item {digital:boolean;supplier:string;payer:string;unit_cost?:number|null;id:string;name:string;description:string;cost:number;stock:number;per_account_limit:number|null;active:boolean;version:number;movement_total:number}
+interface Redemption {digital:boolean;used_at:string|null;supplier:string;payer:string;id:string;account_id:string;nickname:string;item_name:string;cost:number;status:string;decision_note:string;created_at:string;updated_at:string}
 interface Movement {id:string;delta:number;kind:string;reason:string;actor_id:string|null;created_at:string}
 interface Ledger {account:{id:string;nickname:string};balance:number;entries:{id:string;amount:number;reason:string;created_at:string;source:string;campaign_title:string|null;adjusted_by:string|null}[]}
 const statusNames:Record<string,string>={requested:'처리 대기',fulfilled:'지급 완료',cancelled:'취소·환급',rejected:'반려·환급',all:'전체'};
@@ -16,15 +16,23 @@ const tone=(s:string)=>s==='fulfilled'?'ok':s==='requested'?'warn':undefined;
 function itemBody(f:FormData,version?:number){
  const limit=String(f.get('perAccountLimit')??'');
  return {id:f.get('id'),name:f.get('name'),description:f.get('description'),cost:Number(f.get('cost')),
+  digital:f.has('digital'),supplier:f.get('supplier'),payer:f.get('payer'),
+  ...(f.has('unitCost')?{unitCost:f.get('unitCost')?Number(f.get('unitCost')):null}:{}),
   perAccountLimit:limit?Number(limit):null,active:f.has('active'),version,reason:f.get('reason')||undefined};
 }
-function ItemFields({item}:{item?:Item}){
+function ItemFields({item,session}:{item?:Item;session:ConsoleSession}){
  return <div className="ac-fields">
   {!item&&<Input label="상품 ID (영문 소문자·숫자·하이픈)" name="id" required/>}
   <Input label="상품명" name="name" value={item?.name} required/>
   <Input label="필요 스탬프" name="cost" type="number" min={1} value={item?.cost} required/>
   <Input label="1인 교환 한도 (비우면 제한 없음)" name="perAccountLimit" type="number" min={1} value={item?.per_account_limit}/>
   <TextArea label="설명" name="description" value={item?.description}/>
+  {__HOSTED__&&<>
+   {item?(item.digital&&<><input type="hidden" name="digital" value="1"/><p>디지털 쿠폰 · 번호 수동 지급</p></>):<Check label="디지털 쿠폰 (공급처·비용 부담 주체 필수)" name="digital"/>}
+   <Input label="공급처" name="supplier" value={item?.supplier}/>
+   <Input label="비용 부담 주체" name="payer" value={item?.payer}/>
+  </>}
+  {can(session,'cost.manage')&&can(session,'cost.read')&&<Input label="개당 원가 (원, 미정은 비움)" name="unitCost" type="number" min={0} value={item?.unit_cost}/>}
   <Check label="리뷰어에게 공개" name="active" checked={item?.active}/>
  </div>;
 }
@@ -68,9 +76,12 @@ export default function Rewards({query,revision,refresh,session}:{query:URLSearc
      <div className="ac-inbox-main"><p className="ac-inbox-tags"><Badge tone={tone(r.status)}>{statusNames[r.status]}</Badge></p>
       <p className="ac-inbox-title">{r.item_name} · 스탬프 {r.cost}</p>
       <p className="ac-note">{r.nickname} · 신청 {displayTime(r.created_at)}{r.decision_note?' · '+r.decision_note:''}</p></div>
+     {r.digital&&<p className="ac-note">공급 {r.supplier} · 비용 {r.payer}{r.used_at?' · 사용 확인됨':''}</p>}
+     {r.digital&&r.status==='fulfilled'&&!r.used_at&&can(session,'reward.fulfill')&&<ConsoleForm button="사용 확인" confirm="공급처에서 사용을 확인했나요? 이후 번호가 숨겨집니다." onDone={refresh} run={()=>send('/admin/console/redemptions/'+r.id+'/used',{})}/>}
      {r.status==='requested'&&can(session,'reward.fulfill')&&<Disclosure className="ac-more" summary="교환 처리">
       <ConsoleForm button="지급 완료로 처리" onDone={refresh} confirm="지급 완료로 처리할까요? 처리 후에는 되돌릴 수 없어요."
-       run={f=>send('/admin/console/redemptions/'+r.id+'/fulfilled',{reason:f.get('reason')})}><TextArea label="처리 메모" name="reason"/></ConsoleForm>
+       run={f=>send('/admin/console/redemptions/'+r.id+'/fulfilled',r.digital?{voucher:f.get('voucher')}:{reason:f.get('reason')})}>
+       {r.digital?<label>쿠폰 번호 (영문·숫자 8자 이상)<input name="voucher" autoComplete="off" type="password" required maxLength={96}/></label>:<TextArea label="처리 메모" name="reason"/>}</ConsoleForm>
       <ConsoleForm button="반려하고 환급" onDone={refresh} confirm="반려하고 스탬프를 환급할까요?"
        run={f=>send('/admin/console/redemptions/'+r.id+'/rejected',{reason:f.get('reason')})}><TextArea label="반려 사유 (리뷰어에게 안내돼요)" name="reason" required/></ConsoleForm>
      </Disclosure>}
@@ -84,7 +95,7 @@ export default function Rewards({query,revision,refresh,session}:{query:URLSearc
       <p className="ac-note">{item.id} · 스탬프 {item.cost} · 재고 {item.stock}{item.per_account_limit?' · 1인 '+item.per_account_limit+'회':''}</p></div>
      {can(session,'reward.manage')&&<Disclosure className="ac-more" summary="상품 수정">
       <ConsoleForm button="상품 저장" onDone={refresh} run={f=>send('/admin/console/rewards/'+item.id,itemBody(f,item.version),'PATCH')}>
-       <ItemFields item={item}/><p className="ac-note">가격을 바꿔도 이미 신청한 교환은 신청 때 가격 그대로예요.</p></ConsoleForm></Disclosure>}
+       <ItemFields item={item} session={session}/><p className="ac-note">가격을 바꿔도 이미 신청한 교환은 신청 때 가격 그대로예요.</p></ConsoleForm></Disclosure>}
      {can(session,'reward.inventory')&&<Disclosure className="ac-more" summary="재고 조정">
       <ConsoleForm idempotent button="재고 기록 추가" onDone={refresh} run={f=>send('/admin/console/rewards/'+item.id+'/stock',
        {delta:Number(f.get('delta')),reason:f.get('reason'),idempotencyKey:String(f.get('key'))})}>
@@ -94,7 +105,7 @@ export default function Rewards({query,revision,refresh,session}:{query:URLSearc
     </li>)}</ul>:<p className="muted">등록된 리워드 상품이 없어요.</p>}
     {can(session,'reward.manage')&&<Disclosure className="ac-more" summary="새 상품 등록">
      <ConsoleForm button="상품 등록" onDone={refresh} run={f=>send('/admin/console/rewards',itemBody(f))}>
-      <ItemFields/><p className="ac-note">새 상품은 재고 0으로 시작해요. 재고 조정으로 입고 기록을 남겨 주세요.</p></ConsoleForm></Disclosure>}
+      <ItemFields session={session}/><p className="ac-note">새 상품은 재고 0으로 시작해요. 재고 조정으로 입고 기록을 남겨 주세요.</p></ConsoleForm></Disclosure>}
    </section>
   </>}</DataState>}
   {can(session,'stamp.read')&&<section className="ac-panel"><h2>스탬프 원장</h2>
