@@ -189,6 +189,10 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       const path=url.pathname.replace(/^\/api\/v1(?=\/)/,'');
       if(auth&&/\/(verification|evidence|privacy|retention|shipping)(\/|$)/.test(path))
         sensitive=path.match(/\/(verification|evidence|privacy|retention|shipping)(\/|$)/)[1];
+      if(auth&&subject===null&&!sensitive){
+        const scope=path.match(/^\/(?:reviewer|me|business)(?:\/commerce)?\/(applications|orders|report-files)\//);
+        if(scope)sensitive=scope[1];
+      }
       if(site){
         requireThat(!path.startsWith('/dev/'),'페이지를 찾을 수 없어요.',404,'NOT_FOUND');
         if(!auth)requireThat(req.method==='GET' && /^\/(health|content|policies|campaigns(?:\/[^/]+)?)$/.test(path),'인증 서비스 준비 중이에요.',401,'AUTH_REQUIRED');
