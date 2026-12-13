@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {paymentGateway} from '../server/commerce/gateway.mjs';
+import {config} from '../server/config.mjs';
+test('Production rejects Mock and exposes no payment methods even with all flags set',()=>{
+ const production={APP_ENV:'production',APP_BASE_URL:'https://app.invalid',DATABASE_URL:'postgres://db.invalid/isolated',
+  PAYMENT_ENABLED:'true',PAYMENT_TEST_APPROVED:'true'};
+ assert.throws(()=>config({...production,PAYMENT_PROVIDER:'mock',PAYMENT_MODE:'MOCK'}),/Invalid PAYMENT/);
+ for(const PAYMENT_MODE of ['OFF','MOCK','TEST','PRODUCTION']){
+  const env={...production,PAYMENT_PROVIDER:'toss',PAYMENT_MODE};
+  const gateway=paymentGateway({native:true},config(env),env,()=>assert.fail('unexpected gateway call'));
+  assert.deepEqual(gateway,{mode:'OFF'});
+ }
+});
 test('Toss TEST transport shape, redirect safety, status and environment isolation without network',async()=>{
  const c={mode:'staging',hosted:true,selected:{PAYMENT:'toss'},origin:'https://staging.example.test'};
  const e={TOSS_CLIENT_KEY:'test_ck_stub',TOSS_SECRET_KEY:'test_sk_stub',PAYMENT_MODE:'TEST',PAYMENT_ENABLED:'true',PAYMENT_TEST_APPROVED:'true'};

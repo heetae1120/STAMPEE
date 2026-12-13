@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {lab} from './helpers/identity.mjs';
 import {examples} from '../server/commerce/catalog.mjs';
+import {requestRefund} from '../server/commerce/refunds.mjs';
 
 const adminPath='/admin/console/commerce/',base='/business/commerce/';
 test('No automatic sale seeds, append-only offers and stale editor protection',async t=>{
@@ -116,6 +117,38 @@ import {randomUUID} from 'node:crypto';
 import {commerceTick} from '../server/commerce/tick.mjs';
 const requestBody=amount=>({key:randomUUID(),amount,reason:'가상 일정 사유'});
 const decision=(amount,campaign='approved')=>({action:'approve',reason:'가상 검토',protect:true,amount,campaign});
+test('Distinct refund requests on separate PostgreSQL connections reserve the same balance only once',async t=>{
+ const ctx=await setup(t),{brand,db,clock,request:r}=ctx;
+ const order=await pay(ctx,await approve(ctx));
+ const amount=order.total-1;
+ // Start both transactions before taking the order lock, without sharing an HTTP session lock.
+ const ready=Promise.withResolvers();
+ const clients=new Set();
+ const timer=setTimeout(()=>ready.reject(Error('Two database connections required')),5000);
+ t.after(()=>clearTimeout(timer));
+ const submit=()=>db.transaction(async tx=>{
+  clients.add((await tx.query('SELECT pg_backend_pid() AS pid')).rows[0].pid);
+  if(clients.size===2)ready.resolve();
+  await ready.promise;
+  return requestRefund({tx:Object.assign(tx,{vault:{},mode:'test'}),actor:brand,
+    m:[null,order.id],b:requestBody(amount),now:clock.now.toISOString()});
+ });
+ const results=await Promise.allSettled([submit(),submit()]);
+ assert.equal(clients.size,2);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal(results.find(x=>x.status==='rejected').reason.status,409);
+ const path=base+'orders/'+order.id;
+ const held=await r('brand',path);
+ assert.equal(held.reserved,amount);
+ assert.equal(held.refunds.length,1);
+ assert.equal(held.refunded,0);
+ await r('ops',adminPath+'orders/'+order.id+'/refunds/'+held.refunds[0].id,decision(amount));
+ await r('brand',path+'/refunds',requestBody(2),422);
+ const detail=await r('brand',path);
+ assert.equal(detail.reserved,0);
+ assert.equal(detail.refunded,amount);
+ assert.equal(detail.approved_amount-detail.refunded,1);
+});
 test('Concurrent partial refund reservation, replay, stale approval, remaining total, tax request and reversal',async t=>{
  const ctx=await setup(t),{request:r,db}=ctx;
  await r('ops',adminPath+'policy',{version:0,spec:{terms:'시험 검토',approved:true,separate:false,rules:{before:'partial'}}});
