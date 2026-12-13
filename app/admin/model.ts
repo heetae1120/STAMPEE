@@ -13,6 +13,8 @@ export const can=(session:ConsoleSession|undefined,...permissions:string[])=>!!s
 export interface ConsoleSection {path:string;label:string;group:string;any:string[]}
 export const SECTIONS:ConsoleSection[]=[
  ...(__HOSTED__?[
+  {path:'/admin/orders',label:'주문·환불',group:'주문·재무',any:['finance.read']},
+  {path:'/admin/finance',label:'매출·정산',group:'주문·재무',any:['finance.read']},
   {path:'/admin/commerce',label:'상품·쿠폰',group:'주문·재무',any:['commerce.manage']},
   {path:'/admin/verification',label:'사업자 인증',group:'검수·정책',any:['verification.review']},
   {path:'/admin/privacy',label:'개인정보 요청',group:'검수·정책',any:['privacy.manage']},

@@ -1,3 +1,4 @@
+import {RefundPolicy} from './Finance';
 import {useState,type ReactNode} from 'react';
 import {api,channels,kinds,type ChannelKey,type Kind,localTime,asKst} from '../phase02/model';
 import {ActionForm,Field,Area,Select} from '../phase02/forms';
@@ -71,6 +72,8 @@ export function CatalogAdmin(){
      {all.find(y=>y.code===x.code)===x?<Editor item={x} coupon={family==='coupon'} refresh={refresh}/>:<p>{JSON.stringify(x.spec)}</p>}
    </details>)}
   </section>)}
+  <RefundPolicy version={Math.max(0,...versions.filter(x=>x.family==='refund').map(x=>x.version))} refresh={refresh}/>
+  {versions.filter(x=>x.family==='refund').map(x=><details key={x.version}><summary>환불 v{x.version}</summary><p>{JSON.stringify(x.spec)}</p></details>)}
   <details><summary>쿠폰 예약과 사용</summary>{claims.map((x,i)=><p key={i}>{x.code} · {x.organization_id} · {x.state}</p>)}</details>
  </>}</View>;
 }
