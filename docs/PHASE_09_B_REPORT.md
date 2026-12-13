@@ -1,5 +1,13 @@
 # STAMPY Phase 09-B 결과 보고서
 
+## Phase 10 브랜치에서 다시 확인한 인증과 세션
+
+`feature/phase-09-b-authentication`의 `fccf7ed`까지 9개 커밋이 09-A 위에 추가됐다. `server/auth`, `app/auth`와 이관 012를 확인했다. 로컬 GoTrue v2.177.0으로 리뷰어·브랜드 가입과 이메일 확인, 로그인·복구·세션 폐기, MFA, 조직 접근을 재검증했다. 소셜 로그인은 대역 서버를 사용한다. 외부 메일과 실제 소셜 제공자는 미검증이다.
+
+[사후 통합 검수](PHASE_08_5_REPORT.md)에서 이전의 08.5 자료 공백과 이번 시험 결과를 구분했다. 아래는 09-B 종료 당시의 기록이다. 이후 구현과 원격 상태는 [Phase 10 결과](PHASE_10_REPORT.md)에서 확인한다.
+
+## 기존 단계 종료 기록
+
 2026-12-13 기준 로컬 인증 및 업무 통합을 검증했다. 운영 인증 활성화는 보류한다.
 
 ## A. 인수인계
@@ -44,7 +52,7 @@ SANDBOX_VERIFIED, LIVE_VERIFIED 항목은 없다. [환경 변수](ENVIRONMENT_VA
 
 ## G. Git과 빌드
 
-작업 브랜치는 feature/phase-09-b-authentication이다. 940c08d에 격리 환경과 모델, 49a0d80에 인증·서버 권한, f97934c에 화면, a83a4b4에 세션·진단 강화, 2acf0d9와 d6b741f에 테스트, abc8abb에 안내서, 1f38c50에 수동 CI를 기록했다. 결과·진행 문서는 마지막 보고 커밋에 포함한다. 전체 파일은 git diff --name-status 1e1f970..HEAD로 확인한다. 운영·개발·공개 데모 빌드는 통과했다. 원격 푸시·main 병합·원격 CI 실행은 하지 않았다.
+작업 브랜치는 feature/phase-09-b-authentication이다. 940c08d에 격리 환경과 모델, 49a0d80에 인증·서버 권한, f97934c에 화면, a83a4b4에 세션·진단 강화, 2acf0d9와 d6b741f에 테스트, abc8abb에 안내서, 1f38c50에 수동 CI를 기록했다. 결과·진행 문서는 마지막 보고 커밋에 포함한다. 전체 파일은 git diff --name-status 1e1f970..fccf7ed로 확인한다. 운영·개발·공개 데모 빌드는 통과했다. 원격 푸시·main 병합·원격 CI 실행은 하지 않았다.
 
 ## H. Phase 09-C 인계
 

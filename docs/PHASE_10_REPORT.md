@@ -6,7 +6,7 @@
 
 로컬 `feature/phase-09-c-business-verification`의 `ab95196`에서 시작했다. 시작 당시 작업 트리는 깨끗했고 원격 main은 `f2952d9`였다. [09-C 보고서](PHASE_09_C_REPORT.md)의 기존 77건 결과와 실제 세션, MFA, 수동 검수, 문서 버전, 비공개 증빙, 감사 및 권한 검사를 이어받았다. 실제 사업자 외부 인증은 미검증이다.
 
-09-A의 PostgreSQL, worker, 백업 및 PGlite 개발 환경, 09-B 로컬 GoTrue를 유지했다. 08.5 보고서 파일이 없어 08 보고서와 현재 코드·회귀 테스트를 참조했다. 기존 상품은 상담용이며 승인된 판매 가격과 PG 자격 정보가 없었다. 신규 DDL은 015~018이다.
+09-A의 PostgreSQL, worker, 백업 및 PGlite 개발 환경, 09-B 로컬 GoTrue를 유지했다. 시작 당시 08.5 보고서가 없어 08 보고서와 현재 코드·회귀 테스트를 참조했고, 이후 [사후 검수 기록](PHASE_08_5_REPORT.md)을 보완했다. 기존 상품은 상담용이며 승인된 판매 가격과 PG 자격 정보가 없었다. 신규 DDL은 015~018이다.
 
 ## B. Phase 10-A 상품 및 가격
 
@@ -28,7 +28,7 @@ Toss TEST는 SDK 결제 요청, 성공·실패 경로, 승인·조회·취소와
 
 ## E. 검증
 
-[시험 결과와 명령, A~J 증빙](PAYMENT_TEST_REPORT.md) 및 [보안 점검](PAYMENT_SECURITY_REPORT.md)을 참조한다. 결제와 환불 직후 내부 저장 실패, 동시 쿠폰·승인·환불, 만료 경합, 타 조직 접근, 미승인 금액, PG 대사, 기존 참여자 보상을 검사했다. 최종 통과 91건, 실패·건너뜀 0건이다. 실제 외부 환경은 이 검증에 포함하지 않았다.
+[시험 결과와 명령, A~J 증빙](PAYMENT_TEST_REPORT.md) 및 [보안 점검](PAYMENT_SECURITY_REPORT.md)을 참조한다. 결제와 환불 직후 내부 저장 실패, 동시 쿠폰·승인·환불, 만료 경합, 타 조직 접근, 미승인 금액, PG 대사, 기존 참여자 보상을 검사했다. 개발 마감 시 91건이 통과했다. 이후 `5ca7ed2`에서 서로 다른 PostgreSQL 연결의 환불 충돌과 운영 결제 비활성 확인을 보강했다. [최종 재실행](PHASE_08_5_REPORT.md#재현과-결과)은 **93건 통과, 실패·건너뜀·취소 0건**이다. 이와 별개로 Docker 워커의 Chromium 시작 점검에서 namespace 생성 권한 오류를 재현했다. 호스트 PDF 검사는 통과했다. 실제 외부 환경은 이 검증에 포함하지 않았다.
 
 ## F. 실제 비용과 외부 활동
 
@@ -56,4 +56,6 @@ Toss TEST는 SDK 결제 요청, 성공·실패 경로, 승인·조회·취소와
 
 ## I. Git 및 다음 단계
 
-`feature/phase-10-commerce-payment` 로컬 브랜치에 단계별로 커밋했다. [진행 기록](PHASE_10_PROGRESS.md)과 `git log --oneline ab95196..HEAD`로 변경을 확인한다. 원격 푸시, main 병합, 배포를 하지 않았다. 내부 시험 결과는 검토 가능하며 실제 출시는 차단된다. Phase 11은 별도 지시 전까지 시작하지 않는다.
+`feature/phase-10-commerce-payment` 로컬 브랜치에 단계별로 커밋했다. [진행 기록](PHASE_10_PROGRESS.md)과 `git log --oneline ab95196..HEAD`로 변경을 확인한다. 최초 마감 당시에는 로컬에만 43개 커밋이 있었다. 후속 동기화 대상은 09-A부터의 이력을 담은 이 작업 브랜치 하나다. 원격 반영 여부는 `git ls-remote origin refs/heads/feature/phase-10-commerce-payment`의 SHA와 `git rev-parse HEAD`를 대조해 확인한다. main 병합과 서비스 배포는 범위에서 제외한다.
+
+**Phase 11 진입 판정은 CONDITIONAL_READY다.** 내부 필수 시험은 통과했으며 다음 단계의 설계·개발을 검토할 수 있다. 실제 상용 출시는 승인하지 않는다. 외부 시험 상점과 관리형 인프라에서 공급자 검증이 필요하고 PDF를 제공할 실행 환경도 확인해야 한다. Phase 11 개발은 별도 지시 전까지 시작하지 않는다.

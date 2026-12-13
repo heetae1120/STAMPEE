@@ -1,5 +1,13 @@
 # Phase 09-A 구현 및 검증 보고서
 
+## Phase 10 브랜치에서 다시 확인한 운영 기반
+
+`feature/phase-09-a-production-infrastructure`의 `1e1f970`까지 15개 커밋을 확인했다. `server/postgres.mjs`, `server/worker.mjs`와 이관 010~011이 실제로 존재한다. 누적 018까지의 일반 DB와 회원 DB 이관, 네이티브 DB 18건, 운영형 셸 1건, 단발 worker와 복원 훈련을 재실행했다. 복원 결과는 이관 18개, 표 98개, 감사 19건이다. 호스트에서 PDF·CSV 시험은 통과했으나 기본 Docker worker의 Chromium 실행은 namespace 권한 오류로 계속 차단된다.
+
+[사후 통합 검수](PHASE_08_5_REPORT.md)에서 이전의 08.5 자료 공백과 이번 시험 결과를 구분했다. 아래는 09-A 종료 당시의 기록이다. 이후 구현과 원격 상태는 [Phase 10 결과](PHASE_10_REPORT.md)에서 확인한다.
+
+## 기존 단계 종료 기록
+
 2026-12-13 · 로컬 인프라 검증 통과, 출시 판정 보류
 
 ## A. 인수인계
@@ -49,7 +57,7 @@ Git 읽기, 공식 문서·공개 저장소 조회, 공개 패키지와 컨테�
 
 ## H. Git
 
-feature/phase-09-a-production-infrastructure에 로컬 커밋했다. 전체 파일은 `git diff --name-status f2952d9 HEAD`, 변경 단위는 `git log --oneline f2952d9..HEAD`로 확인한다. [진행 기록](PHASE_09_A_PROGRESS.md)에 기준 커밋을 남겼다. 원격 푸시·main 병합·배포는 하지 않았다.
+feature/phase-09-a-production-infrastructure에 로컬 커밋했다. 전체 파일은 `git diff --name-status f2952d9 1e1f970`, 변경 단위는 `git log --oneline f2952d9..1e1f970`로 확인한다. [진행 기록](PHASE_09_A_PROGRESS.md)에 기준 커밋을 남겼다. 원격 푸시·main 병합·배포는 하지 않았다.
 
 ## I. Phase 09-B 인계
 

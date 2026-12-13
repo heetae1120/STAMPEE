@@ -1,12 +1,50 @@
 # STAMPY 스탬피
 
-## Phase 10 모집 상품과 시험 결제
+## 현재 개발 단계
 
-[최종 보고](docs/PHASE_10_REPORT.md) · [로컬 실습](docs/COMMERCE_ARCHITECTURE.md) · [결제 등록](docs/TOSS_PAYMENTS_SETUP_GUIDE.md) · [검증 기록](docs/PAYMENT_TEST_REPORT.md)
+**Phase 10-C까지 구현했다.** `feature/phase-10-commerce-payment`에는 Phase 09-A부터의 서버, 화면, 이관 및 시험 코드가 들어 있다. GitHub Pages의 공개 데모는 별도 정적 사이트다. 이 브랜치를 받아 회원 환경을 직접 실행해야 시험 주문과 정산을 확인할 수 있다.
 
-격리된 09-B 회원 실습 환경의 PostgreSQL에 018까지 적용하세요. MFA 관리자 `/admin/commerce`에서 시험 상품을 등록한 뒤 사업자 인증과 캠페인 검토를 완료한 조직 소유자가 `/business/shop`에서 견적을 확인합니다. `/business/orders`에서 Mock 승인과 공개 예약을 분리해 실행합니다. 운영자는 `/admin/orders`와 `/admin/finance`에서 환불과 대사를 확인합니다.
+[통합 검수와 브랜치 이력](docs/PHASE_08_5_REPORT.md) · [Phase 10 결과](docs/PHASE_10_REPORT.md) · [시험 결제 구조](docs/COMMERCE_ARCHITECTURE.md) · [출시 전 승인표](docs/COMMERCIAL_ACTIVATION_CHECKLIST.md)
 
-시험 가격·정산·세무 상담은 실제 거래 효력이 없습니다. 토스 외부 테스트와 운영 결제는 미승인입니다. 실제 자료를 입력하지 마세요.
+최신 통합 검수에서 93건이 통과했다. Phase 11 진입 판정은 **CONDITIONAL_READY**다. 실제 출시는 보류 중이다. 별도 Docker 워커 점검에서는 Chromium의 namespace 생성이 차단됐다. 호스트에서 실행한 PDF 회귀는 통과했다.
+
+### 회원과 결제 기능 실행
+
+Node 24, npm, Docker Compose v2가 필요하다. 아래 명령은 로컬 실습 PostgreSQL과 GoTrue를 사용한다. 실습 DB는 임시 저장소다. 기존 실습 DB가 있으면 정지·재생성 전에 필요한 자료를 보존한다.
+
+```bash
+npm ci
+npm run auth:up
+curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:59999/health
+node --env-file=.stampy-local/auth.env scripts/migrate.mjs
+npm run auth:start
+```
+
+1. [로컬 회원가입](http://127.0.0.1:3400/signup)에서 가상 계정으로 시작한다. 메일은 `.stampy-local/inbox`에서 확인한다. [관리자 초대와 MFA](docs/ADMIN_AUTHENTICATION.md)는 별도 절차를 따른다.
+2. 관리자는 `/admin/commerce`에서 시험 상품을 직접 등록한다. 조직 소유자는 사업자·매장 확인과 캠페인 검토 승인을 받은 후 `/business/shop`에서 견적을 확인한다.
+3. `/business/orders`에서 Mock 결제 후 공개·예약을 요청한다. 운영자는 `/admin/orders`에서 환불을 검토하고 `/admin/finance`에서 시험 실적과 정산 차이를 확인한다. 실카드·실증빙을 입력하지 않는다.
+
+### 재검증
+
+Linux 기준으로 Chromium과 Poppler를 설치한다. 아래 순서는 인증 실습이 준비된 셸에서 실행한다. `STAMPY_CHROME`은 설치 경로에 맞춘다.
+
+```bash
+export STAMPY_CHROME=/usr/bin/chromium
+npm run typecheck
+npm run build:production
+npm run build:phase02
+npm run check:public
+npm run test:infra
+npm run test:auth
+```
+
+일반 PostgreSQL 테스트는 회원 DB와 다른 55432 포트의 전용 DB가 필요하다. [로컬 DB 준비](docs/POSTGRESQL_MIGRATION_GUIDE.md) 후 해당 셸에서 `npm run test:pg`, `npm run test:hosted`, `npm run worker -- --once`, `npm run backup:drill`을 실행한다. [나머지 전체 회귀 명령과 결과](docs/PHASE_08_5_REPORT.md#재현과-결과)를 참조한다. `npm run build`는 추적된 공개 데모 파일을 바꾸므로 검증할 때는 임시 복사본을 사용한다.
+
+### 운영 준비 상태
+
+시험 결제와 운영 결제는 분리돼 있다. 실결제는 비활성이며 실제 PG 왕복 검증은 수행하지 않았다. 외부 등록 전까지 로컬 Mock과 모의 메일만 사용한다. 운영 전 관리형 PostgreSQL·인증·비공개 저장소, 메일 도메인, 토스 가맹 심사와 시험 왕복, 호스팅 및 PDF 워커 환경을 검증해야 한다. 국세청 조회·소셜 로그인·지도 등은 채택한 기능에 맞춰 별도로 등록한다.
+
+[외부 등록 순서](docs/EXTERNAL_SERVICE_SETUP_GUIDE.md) · [연결 검증 상태](docs/INTEGRATION_STATUS.md) · [토스페이먼츠 안내](docs/TOSS_PAYMENTS_SETUP_GUIDE.md)
 
 ## Phase 09-C 검수와 개인정보
 
@@ -39,7 +77,7 @@ Node.js 24에서 npm ci 후 로컬 개발은 `PORT=3000 npm run dev:phase02`, �
 
 ## 상용화 1차 설계
 
-기준은 원격 `main`의 `2c7a0b6`입니다. 최신 작업 브랜치 비교, 데모 기능 점검과 1차 결정은 [기본 계획](docs/MASTER_PLAN.md)에 정리했습니다.
+최초 설계 기준은 당시 `main`의 `2c7a0b6`입니다. 당시 브랜치 비교, 데모 기능 점검과 1차 결정은 [기본 계획](docs/MASTER_PLAN.md)에 정리했습니다.
 
 - [운영 아키텍처](docs/ARCHITECTURE.md) · [데이터베이스 모델](docs/DATABASE_SCHEMA.md)
 - [API 계약과 프론트 전환](docs/API_SPEC.md) · [인증과 권한](docs/AUTH_PLAN.md)
