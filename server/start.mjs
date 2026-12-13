@@ -13,7 +13,7 @@ const db=await connect(c);
 await seed(db);
 await seedDevelopmentCampaigns(db);
 await seedDevelopmentRewards(db);
-const app=createAppServer(db,{mode,reportError:(error,id)=>console.error(id,error.code??error.name)});
+const app=createAppServer(db,{mode,runtime:c,reportError:(error,id)=>console.error(id,error.code??error.name)});
 app.listen(port,'127.0.0.1',()=>console.log('STAMPY local: http://127.0.0.1:'+port+'/STAMPY/'));
 if(!db.native){
 let reminderRun;

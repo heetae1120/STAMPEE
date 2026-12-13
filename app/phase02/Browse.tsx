@@ -159,23 +159,24 @@ export function CampaignResults({rows,map,query,bookmarks,refresh}:{rows:Campaig
   const v=c.details.visit;
   if(!v||!c.mapEligible)return [];
   const venue:MapItem['venue']={id:c.id,brandId:c.organization_id,name:c.details.venue,category:'other',address:v.address,roadAddress:v.address,
-    region:{sido:c.details.region,sigungu:''},latitude:v.latitude,longitude:v.longitude,verificationStatus:'demo',isVerified:false,mapApproved:false,demo:true};
+    region:{sido:c.details.region,sigungu:''},latitude:v.latitude,longitude:v.longitude,verificationStatus:__HOSTED__?'verified':'demo',isVerified:__HOSTED__,mapApproved:__HOSTED__,demo:!__HOSTED__};
   return [{venue,campaigns:[],distanceKm:c.distanceKm??undefined}];
  }),[rows]);
  const params=new URLSearchParams(query);
  params.delete('view'); const listUrl='/experiences'+(params.size?'?'+params:'');params.set('view','map');
- const visible=map?rows.filter(c=>c.kind==='visit'):rows;
+ const visible=map?rows.filter(c=>c.kind==='visit'&&(!__HOSTED__||c.mapEligible)):rows;
  return <>
   <div className="p2-row p2-results-head"><p role="status" className="p2-count">검색 결과 <b className="num">{visible.length}</b>건</p>
    <nav className="ui-tabs" aria-label="보기 방식"><Link to={listUrl} aria-current={!map?'page':undefined}>목록</Link><Link to={'/experiences?'+params} aria-current={map?'page':undefined}>지도</Link></nav></div>
-  {map&&<section className="p2-map" aria-label="방문형 체험단 지도"><p className="notice">개발 데이터 지도 · 위치는 테스트 예시예요.</p>
-    <NaverExperienceMap items={items} selectedId={selected} onSelect={setSelected} fitKey={query.toString()} label="개발용 방문형 체험단 지도"/>
-    {selected&&rows.some(c=>c.id===selected)&&<div className="rv-actions"><Link className="btn" to={'/experiences/'+selected}>{rows.find(c=>c.id===selected)?.title} 상세 보기</Link>
+  {map&&<section className="p2-map" aria-label="방문형 체험단 지도">{!__HOSTED__&&<p className="notice">개발 데이터 지도 · 위치는 테스트 예시예요.</p>}
+    <NaverExperienceMap items={items} selectedId={selected} onSelect={setSelected} fitKey={query.toString()} label="방문형 체험단 지도"/>
+    {selected&&visible.some(c=>c.id===selected)&&<div className="rv-actions"><Link className="btn" to={'/experiences/'+selected}>{rows.find(c=>c.id===selected)?.title} 상세 보기</Link>
       {bookmarks&&<BookmarkButton key={selected} id={selected} saved={bookmarks.has(selected)} reload={refresh}/>}</div>}
   </section>}
   {!visible.length&&<StateView title="조건에 맞는 체험단이 없어요" actions={<><Link className="btn btn-sm" to="/experiences">전체 체험단 보기</Link><Link className="btn btn-sm btn-ghost" to="/experiences?state=scheduled">모집 예정 보기</Link></>}>
    필터를 하나씩 지우거나 모집 예정인 체험단을 확인해 보세요.</StateView>}
-  {visible.length>0&&<ul className="xgrid p2-results">{visible.map(c=><li key={c.id}>
+  {visible.length>0&&<ul className="xgrid p2-results">{visible.map(c=><li key={c.id} aria-current={map&&selected===c.id?true:undefined}>
+   {map&&c.mapEligible&&<button className="btn btn-sm" type="button" onClick={()=>setSelected(c.id)}>지도에서 선택</button>}
    <ServerCampaignCard c={c} headingLevel={2} action={bookmarks&&<BookmarkButton id={c.id} saved={bookmarks.has(c.id)} reload={refresh}/>}/></li>)}</ul>}
  </>;
 }

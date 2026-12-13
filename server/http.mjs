@@ -123,9 +123,9 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
         if(!hosted&&url.pathname==='/'){res.writeHead(302,{location:'/STAMPY/'});return res.end();}
         if(hosted||url.pathname.startsWith('/STAMPY/')){
           const relative=decodeURIComponent(hosted?url.pathname:url.pathname.slice('/STAMPY'.length));
-          if(hosted&&relative==='/assets/map-config.js'){
+          if((runtime||mode==='test')&&relative==='/assets/map-config.js'){
             res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'});
-            return res.end('window.STAMPY_MAP_CONFIG='+JSON.stringify({naverKeyId:runtime.mapKey})+';');
+            return res.end('window.STAMPY_MAP_CONFIG='+JSON.stringify({naverKeyId:runtime?.mapKey||''})+';');
           }
           if(shellPaths.test(relative)&&!(hosted&&/^\/(styleguide|campaign-ops)\/?$/.test(relative))){
             const html=(await readFile(resolve(root,hosted?'dist/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
