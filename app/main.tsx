@@ -40,7 +40,12 @@ const LocalOperations = __STAMPY_PHASE02__ ? page(() => import('./phase02/Operat
 
 const BusinessPortal = __STAMPY_PHASE02__ ? page(() => import('./business/Portal')) : null;
 
-function App() {
+const Gate=__HOSTED__&&document.querySelector('meta[name="stampy-auth"]')?lazy(()=>import('./auth/Gate')):null;
+function App(){
+  const {path}=useLocation();
+  return Gate?<Suspense fallback={<Loader/>}><Gate key={path}><Routes/></Gate></Suspense>:<Routes/>;
+}
+function Routes() {
   const { path } = useLocation();
   const first = useRef(true);
   let Comp: Page = NotFound;

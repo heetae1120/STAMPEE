@@ -64,7 +64,7 @@ export default function Operations(){
  return <div className="wrap p2">
    <LocalNav actor={actor}/>
    <ErrorMessage error={error}/>
-   {__HOSTED__ && (path==='/login'||adminPath||reviewerPath) && !actor && <p>로그인 서비스 준비 중이에요.</p>}
+   {__HOSTED__ && !document.querySelector('meta[name="stampy-auth"]') && (path==='/login'||adminPath||reviewerPath) && !actor && <p>로그인 서비스 준비 중이에요.</p>}
    {!__HOSTED__&&accounts.key&&accounts.data&&<section><h1 className="h1">개발 계정 선택</h1>
     {actor&&<p>현재 계정: {actor.nickname}</p>}
     <div className="p2-grid">{accounts.data.map(account=><div className="card p2-panel" key={account.id}>

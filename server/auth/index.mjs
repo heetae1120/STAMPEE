@@ -8,7 +8,7 @@ import {social} from './social.mjs';
 import {address,password,register,links,findMember,onboard,withdraw,preferences,details,impacts} from './accounts.mjs';
 
 const ok={ok:true};
-const safeActor=s=>({id:s.account_id,nickname:s.nickname,role:s.role,organization_id:s.organization_id});
+const safeActor=s=>({id:s.account_id,nickname:s.nickname,role:s.role,verification:s.verification,organization_id:s.organization_id});
 const status=s=>s?{...safeActor(s),ready:!!s.onboarded_at,mfa:!!s.mfa_at,enrolled:!!s.enrolled_at,
   manage:s.permissions?.includes('admin.permission.manage')&&!!s.mfa_at,verification:s.verification,owner:s.owner}:null;
 function full(s){

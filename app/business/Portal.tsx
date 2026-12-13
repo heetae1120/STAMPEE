@@ -143,10 +143,10 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
        <option value="">전체 매장</option>{venues.data?.filter(v=>!query.get('brand_id')||v.brand_id===query.get('brand_id')).map(v=><option key={v.id} value={v.id}>{v.profile.name}</option>)}
      </select></label></div>
      <Link to="/business/notifications">알림 {notices.data?.filter(n=>!n.read_at).length||''}</Link>
-     {!__HOSTED__&&<Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>}
+     {__HOSTED__?<Link to="/account">계정 설정</Link>:<Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>}
     </header>
     <main id="main" tabIndex={-1} className="biz-main">
-     <p className="biz-environment">개발 환경 · 테스트 데이터만 사용</p>
+     <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?'사업자 인증 완료':'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'}</p>
      {listPage&&<>
        <div className="biz-page-heading"><div><h1>{group==='business'?'사업자 대시보드':menus[group as keyof typeof menus]}</h1>
          <p>캠페인의 모집, 체험 및 콘텐츠 현황을 확인하세요.</p></div><Link className="biz-primary" to="/business/campaigns/new">새 캠페인 등록</Link></div>

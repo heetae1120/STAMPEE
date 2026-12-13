@@ -76,7 +76,7 @@ export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:A
     <Area label="신청 메시지" name="message" required/><Area label="콘텐츠 제작 계획" name="plan" required/>
     {c.kind==='visit'&&<Field label="방문 가능 일정" name="availability" required/>}
     <label><input type="checkbox" name="agree" required/> 신청 조건과 운영 안내를 확인했어요</label>
-   </ActionForm>:__HOSTED__?<p>로그인 서비스 준비 중이에요.</p>:<Link to="/campaign-ops">신청에 사용할 개발 리뷰어를 선택해 주세요</Link>}
+   </ActionForm>:__HOSTED__?(document.querySelector('meta[name="stampy-auth"]')?<a className="btn" href={'/login?next='+encodeURIComponent(location.pathname)}>로그인 후 신청</a>:<p>로그인 서비스 준비 중이에요.</p>):<Link to="/campaign-ops">신청에 사용할 개발 리뷰어를 선택해 주세요</Link>}
   </section>}
  </article>;
 }

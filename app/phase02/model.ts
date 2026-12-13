@@ -15,7 +15,7 @@ export const timing={recruit_start:'모집 시작',recruit_end:'모집 마감',a
 export const timeKeys=Object.keys(timing) as (keyof typeof timing)[];
 export type Kind=keyof typeof kinds;
 export type ChannelKey=keyof typeof channels;
-export interface Actor {id:string; nickname:string; role:'reviewer'|'business'|'admin'; organization_id?:string}
+export interface Actor {verification?:string;id:string; nickname:string; role:'reviewer'|'business'|'admin'; organization_id?:string}
 export interface Meta {stickers:{id:string;name:string}[]; organizations:{id:string;name:string}[]}
 export interface Campaign extends Record<keyof typeof timing,string> {
   id:string; title:string; state:string; version:number; organization_id:string; kind:Kind; category:keyof typeof categories;

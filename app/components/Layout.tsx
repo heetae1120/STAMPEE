@@ -9,6 +9,7 @@ import { StampIcon } from './ui';
 import { localCampaignMode } from '../phase02/model';
 
 // "내 주변 지도" is the real NAVER map of visit campaigns; "보물지도" is the illustrated brand map.
+const auth=__HOSTED__&&!!document.querySelector('meta[name="stampy-auth"]');
 const NAV = [
   { to: '/experiences', label: '체험단 찾기' },
   { to: '/experiences?view=map', label: '내 주변 지도' },
@@ -74,7 +75,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <a className="sr-only" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>본문으로 건너뛰기</a>
       <div className="demo-ribbon" role="note">
         <div className="wrap">
-          {__HOSTED__?<span>로그인 서비스 준비 중이에요.</span>:localCampaignMode?<span><b>개발 환경</b> · 로컬 활동 데이터는 개발 DB에 저장돼요. 가상 정보를 사용해 주세요.</span>:
+          {auth?<span>인증 테스트 환경 · 가상 정보만 입력해 주세요.</span>:__HOSTED__?<span>로그인 서비스 준비 중이에요.</span>:localCampaignMode?<span><b>개발 환경</b> · 로컬 활동 데이터는 개발 DB에 저장돼요. 가상 정보를 사용해 주세요.</span>:
             <span><b>데모 버전</b> · <span className="hide-sm">브랜드·체험단·상품은 예시이고, 신청·스탬프·교환은 이 브라우저에만 저장돼요. 실제로 처리되거나 발송되지 않아요.</span><span className="show-sm">모든 데이터는 예시이며 실제로 처리되지 않아요.</span></span>}
           <Link to="/faq">자세히</Link>
         </div>
@@ -89,7 +90,7 @@ export function Layout({ children }: { children: ReactNode }) {
             {NAV.map(n => <Link key={n.to} to={n.to} aria-current={current(path, search, n.to) ? 'page' : undefined}>{n.label}</Link>)}
           </nav>
           <div className="header-right">
-            {localCampaignMode ? <><Link to="/my" className="btn btn-sm hide-sm">마이페이지</Link>{!__HOSTED__&&<Link to="/campaign-ops" className="btn btn-sm">개발 계정</Link>}</> : user ? (
+            {auth?<Link to="/account" className="btn btn-sm">로그인 · 계정</Link>:localCampaignMode ? <><Link to="/my" className="btn btn-sm hide-sm">마이페이지</Link>{!__HOSTED__&&<Link to="/campaign-ops" className="btn btn-sm">개발 계정</Link>}</> : user ? (
               <>
                 <Link to="/my/stamps" className="stamp-pill" aria-label={`보유 스탬프 ${balance}개`}><StampIcon /> <span className="num">{balance}</span></Link>
                 <Link to={user.role === 'admin' ? '/admin' : '/my'} className="btn btn-sm hide-sm">{user.role === 'admin' ? '운영' : '마이'}</Link>
