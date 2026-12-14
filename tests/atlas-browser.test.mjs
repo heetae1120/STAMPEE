@@ -7,7 +7,7 @@ import { start } from './helpers/server.mjs';
 test('Atlas cover, category map, filters and collection dialogs on the service', async t => {
   const { origin } = await start(t);
   const { open, cdp, evaluate, click, waitFor, widthFits, exceptions, errors } = await chromium(t, null, { origin });
-  const sizes = [[320, 720], [390, 844], [430, 920], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]];
+  const sizes = [[320, 720], [375, 812], [390, 844], [430, 920], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]];
   const categories = ['food', 'living', 'beauty', 'home', 'fashion', 'tech'];
   const size = async (width, height) => {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width <= 760 });
@@ -54,6 +54,8 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
     await click('.atlas-'+key);
     await waitFor('.atlas-directory li:nth-child('+(i+1)+') [aria-pressed=true]');
     await waitFor('.atlas-details h2');
+    const query=['restaurant,cafe,food','living','beauty','home','fashion','electronics'][i];
+    assert.equal(await evaluate("new URL(document.querySelector('.atlas-details a.btn-block').href).searchParams.get('category')"),query);
     assert.equal(await evaluate('document.querySelector(".atlas-details h2").textContent'),
       await evaluate('document.querySelector(".atlas-stop[aria-pressed=true]").ariaLabel.split(" · ")[0]'));
   }

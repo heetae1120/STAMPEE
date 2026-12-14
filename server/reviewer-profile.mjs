@@ -1,9 +1,8 @@
-
 import { reviewer } from './campaigns.mjs';
 import { one } from './records.mjs';
 import { text, https, list, choice, integer, yes, invalid } from './validation.mjs';
 
-export const reviewerCategories=['restaurant','cafe','beauty','culture','experience','offline','living','electronics','food','fashion','other'];
+export const reviewerCategories=['restaurant','cafe','beauty','culture','experience','offline','living','home','electronics','food','fashion','other'];
 export const reviewerKinds=['visit','delivery','editorial'];
 export const reviewerChannels=['blog','instagram','youtube','shortform','other'];
 export const defaultProfile={avatar:'',bio:'',region:'',categories:[],kinds:[],channels:[],weekdays:[],links:[],share:false};

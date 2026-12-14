@@ -1,4 +1,3 @@
-
 declare const __STAMPY_PHASE02__: boolean;
 export const localCampaignMode = __STAMPY_PHASE02__ && document.querySelector('meta[name="stampy-phase02"][content="local"]') !== null;
 export const stateLabels: Record<string,string> = {
@@ -10,7 +9,7 @@ export const stateLabels: Record<string,string> = {
 export const label=(value:string)=>stateLabels[value] ?? value;
 export const channels={blog:'네이버 블로그',instagram:'인스타그램',youtube:'유튜브',shortform:'릴스·숏폼'};
 export const kinds={visit:'방문형',delivery:'배송형',editorial:'콘텐츠형'};
-export const categories={restaurant:'음식점',cafe:'카페',beauty:'뷰티',culture:'문화',experience:'체험',offline:'오프라인',living:'생활용품',electronics:'디지털',food:'식품',fashion:'패션',other:'기타'};
+export const categories={restaurant:'음식점',cafe:'카페',beauty:'뷰티',culture:'문화',experience:'체험',offline:'오프라인',living:'생활용품',home:'홈데코',electronics:'디지털',food:'식품',fashion:'패션',other:'기타'};
 export const timing={recruit_start:'모집 시작',recruit_end:'모집 마감',announce_at:'선정 발표',experience_start:'체험 시작',experience_end:'체험 종료',review_due:'리뷰 마감'};
 export const timeKeys=Object.keys(timing) as (keyof typeof timing)[];
 export type Kind=keyof typeof kinds;

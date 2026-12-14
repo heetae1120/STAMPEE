@@ -111,3 +111,8 @@ a.rv-reward:hover {transform:translateY(-2px);box-shadow:var(--shadow-up)}
 .rv-workspace summary::before {content:'▸';margin-right:var(--s-2);transition:transform var(--dur-1)}
 .rv-workspace details[open] > summary::before {transform:rotate(90deg)}
 .rv-workspace summary::-webkit-details-marker {display:none}
+
+@media (max-width: 350px) {
+  .rv-calendar { column-gap: 1px; }
+  .rv-calendar button { padding-inline: 0; }
+}

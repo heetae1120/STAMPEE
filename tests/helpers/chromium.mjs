@@ -1,4 +1,3 @@
-
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -78,7 +77,17 @@ export async function chromium(t,prepare,existing){
    return result.result.value;
  }
  const has=selector=>evaluate('Boolean(document.querySelector('+JSON.stringify(selector)+'))');
- const waitFor=selector=>until(()=>has(selector),selector);
+ const waitFor=async selector=>{
+   try{return await until(()=>has(selector),selector)}
+   catch(error){
+     console.error('Page readiness',await evaluate(`({state:document.readyState, dom:document.body?.children.length,
+       scripts:document.scripts.length, app:document.querySelector('#root')?.children.length,
+       alert:!!document.querySelector('[role=alert]'), fonts:document.fonts.status,
+       pending:document.querySelectorAll('[aria-busy=true]').length,
+       statuses:performance.getEntriesByType('resource').map(r=>r.responseStatus).filter(v=>v>=400)})`),exceptions);
+     throw error;
+   }
+ };
  const click=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').click()');
  const widthFits=()=>evaluate('document.documentElement.scrollWidth <= innerWidth + 1');
  const fill=(selector,value)=>evaluate('document.querySelector('+JSON.stringify(selector)+').value='+JSON.stringify(value));

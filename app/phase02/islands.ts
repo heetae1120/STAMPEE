@@ -3,12 +3,12 @@
 import type { CategoryId } from '../api/types';
 import { localCampaignMode, type Campaign } from './model';
 
-/** Server categories grouped under each island. "홈데코 정원" has no server category yet, so it shows no count. */
+/** Server categories grouped under each island. Keep home decor separate from general living. */
 export const ISLAND_SERVER: Record<CategoryId, string[]> = {
   beauty: ['beauty'],
   food: ['restaurant', 'cafe', 'food'],
   living: ['living'],
-  home: [],
+  home: ['home'],
   fashion: ['fashion'],
   tech: ['electronics'],
   etc: ['culture', 'experience', 'offline', 'other'],

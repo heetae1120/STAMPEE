@@ -18,7 +18,7 @@ export async function rehearseRestore(db){
  const schema=(await db.query('SELECT current_schema() AS name')).rows[0].name;
  assert.match(schema,/^qa_[a-f0-9]{32}$/);
  const dest='stampy_test_restore_'+randomUUID().replaceAll('-','');
- const run=(cmd,args,input)=>execFileSync('docker',['exec','-i','stampy-auth-identity-db-1',cmd,'-U','postgres',...args],{input,maxBuffer:32*1024*1024});
+ const run=(cmd,args,input)=>execFileSync('docker',['exec','-i',process.env.STAMPY_LAB_CONTAINER||'stampy-auth-identity-db-1',cmd,'-U','postgres',...args],{input,maxBuffer:32*1024*1024});
  const start=performance.now();
  const before=await totals(db);
  const authSchema=run('pg_dump',['-s','-O','-x','-n','auth','stampy_test_identity']);

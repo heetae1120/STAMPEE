@@ -1,4 +1,3 @@
-
 export class HttpError extends Error {
   constructor(status, code, message, fields = {}) {
     super(message);
@@ -50,7 +49,7 @@ export function uuid(value, field = 'id') {
   return value;
 }
 export const channels = ['blog','instagram','youtube','shortform'];
-const categories = ['restaurant','cafe','beauty','culture','experience','offline','living','electronics','food','fashion','other'];
+const categories = ['restaurant','cafe','beauty','culture','experience','offline','living','home','electronics','food','fashion','other'];
 export const dates = ['recruit_start','recruit_end','announce_at','experience_start','experience_end','review_due'];
 
 function visitFields(b) {

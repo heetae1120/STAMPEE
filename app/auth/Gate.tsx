@@ -40,7 +40,17 @@ function useData<T>(path:string){
   const [state,set]=useState<{value?:T;error?:string}>({});
   useEffect(()=>{
     const abort=new AbortController();
-    api<T>('/auth/'+path,undefined,'GET',abort.signal).then(value=>set({value}),()=>{if(!abort.signal.aborted)set({error:'연결을 확인하고 다시 시도해 주세요.'})});
+    const read=()=>api<T>('/auth/'+path,undefined,'GET',abort.signal);
+    // Only a lost initial session read is replayable. Never retry a POST, a
+    // rejected credential or a navigation that already unmounted the gate.
+    read().catch(async error=>{
+      if(path!=='status'||!(error instanceof TypeError)||abort.signal.aborted)throw error;
+      await new Promise(resolve=>setTimeout(resolve,200));
+      if(abort.signal.aborted)throw error;
+      return read();
+    }).then(value=>{if(!abort.signal.aborted)set({value})},()=>{
+      if(!abort.signal.aborted)set({error:'연결을 확인하고 다시 시도해 주세요.'});
+    });
     return ()=>abort.abort();
   },[path]);
   return state;

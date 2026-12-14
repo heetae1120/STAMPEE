@@ -15,7 +15,7 @@ const outputDir = join(target, OUT);
 rmSync(outputDir, { recursive: true, force: true });
 
 const result = await build({
-  entryPoints: { main: 'app/main.tsx', app: 'app/styles/app.css' },
+  entryPoints: { main: hosted ? 'app/hosted.ts' : 'app/main.tsx', app: 'app/styles/app.css' },
   outdir: outputDir,
   bundle: true,
   splitting: true,

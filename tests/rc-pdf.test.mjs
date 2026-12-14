@@ -7,9 +7,9 @@ import {setup,approve,pay} from './helpers/commerce.mjs';
 import {runOne} from '../server/queue.mjs';
 import {reportPdf} from '../server/reports/reports.mjs';
 
-const image='stampy:115-paged';
+const image=process.env.STAMPY_PAGED_IMAGE||'stampy:115-paged';
 function run(script,env={}){
- const network=env.DATABASE_URL?'container:stampy-auth-identity-db-1':'none';
+ const network=env.DATABASE_URL?'container:'+(process.env.STAMPY_LAB_CONTAINER||'stampy-auth-identity-db-1'):'none';
  return execFileSync('docker',['run','--init','--rm','--pull=never','--network',network,
    '--read-only','--tmpfs','/tmp:rw,nosuid,nodev,noexec,size=192m','--cap-drop','ALL','--security-opt','no-new-privileges',
    ...Object.keys(env).flatMap(key=>['-e',key]),image,'node','--input-type=module','-e',script],

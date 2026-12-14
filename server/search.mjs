@@ -14,7 +14,7 @@ const sections={
  '/policies':['이용약관과 개인정보 처리방침','게시된 정책 버전과 적용일, 개인정보 처리 내용을 확인하세요.'],
  '/guides':['스탬피 이용 가이드','리뷰어 참여 방법과 사업자를 위한 캠페인 운영 안내를 읽어 보세요.']
 };
-const categories={cafe:'카페',restaurant:'맛집',beauty:'뷰티',culture:'문화',experience:'액티비티',offline:'공간',living:'생활',electronics:'전자제품',food:'식품',fashion:'패션',other:'기타',visit:'방문형',delivery:'배송형',editorial:'기자단',blog:'블로그',instagram:'인스타그램',youtube:'유튜브',shortform:'숏폼'};
+const categories={cafe:'카페',restaurant:'맛집',beauty:'뷰티',culture:'문화',experience:'액티비티',offline:'공간',living:'생활',home:'홈데코',electronics:'전자제품',food:'식품',fashion:'패션',other:'기타',visit:'방문형',delivery:'배송형',editorial:'기자단',blog:'블로그',instagram:'인스타그램',youtube:'유튜브',shortform:'숏폼'};
 const time=d=>new Date(d).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'});
 const stamp=d=>new Date(d).toISOString();
 const link=(path,label)=>({path,label});

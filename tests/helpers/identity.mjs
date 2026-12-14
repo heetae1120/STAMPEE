@@ -30,7 +30,14 @@ export async function lab(t,mock){
   // node:test after hooks run in registration order. Drain HTTP queries
   // before closing the pool and taking DROP SCHEMA locks.
   let server;
-  t.after(()=>server?.listening?new Promise(resolve=>server.close(()=>resolve())):undefined);
+  t.after(()=>server?.listening?new Promise(resolve=>{
+    server.close(()=>resolve());
+    // Chromium may have opened speculative sockets without sending HTTP.
+    server.closeIdleConnections();
+    const timer=setTimeout(()=>server.closeAllConnections(),3000);
+    timer.unref();
+    server.once('close',()=>clearTimeout(timer));
+  }):undefined);
   const db=await isolated(t),runtime=config();
   const base=Date.now();
   const at=h=>new Date(base+h*3600000).toISOString(),clock={now:new Date(base)};

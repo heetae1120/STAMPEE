@@ -42,11 +42,12 @@ const LocalOperations = __STAMPY_PHASE02__ ? page(() => import('./phase02/Operat
 const Checkout = __HOSTED__ ? page(() => import('./commerce/Orders')) : null;
 const BusinessPortal = __STAMPY_PHASE02__ ? page(() => import('./business/Portal')) : null;
 
-const Measurement=__HOSTED__?lazy(()=>import('./Measurement')):null;
-const Gate=__HOSTED__&&document.querySelector('meta[name="stampy-auth"]')?lazy(()=>import('./auth/Gate')):null;
-function App(){
+type Hosted = {Gate: typeof import('./auth/Gate').default; Measurement: typeof import('./Measurement').default};
+function App({services}:{services?:Hosted}){
   const {path}=useLocation();
-  return Gate?<Suspense fallback={<Loader/>}><Gate key={path}><Routes/></Gate>{Measurement&&<Measurement/>}</Suspense>:<Routes/>;
+  if(!services)return <Routes/>;
+  const {Gate,Measurement}=services;
+  return <Suspense fallback={<Loader/>}><Gate key={path}><Routes/></Gate><Measurement/></Suspense>;
 }
 function Routes() {
   const { path } = useLocation();
@@ -87,6 +88,9 @@ if (__HOSTED__) {
   }
 }
 
-const root = document.getElementById('root')!;
-root.removeAttribute('aria-busy');
-createRoot(root).render(<StrictMode><ToastProvider><App /></ToastProvider></StrictMode>);
+export function mount(services?:Hosted) {
+  const root = document.getElementById('root')!;
+  root.removeAttribute('aria-busy');
+  createRoot(root).render(<StrictMode><ToastProvider><App services={services}/></ToastProvider></StrictMode>);
+}
+if (!__HOSTED__) mount();

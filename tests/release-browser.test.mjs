@@ -4,7 +4,7 @@ import {chromium,until} from './helpers/chromium.mjs';
 import {setup,approve,pay,shop} from './helpers/commerce.mjs';
 import {setTimeout as wait} from 'node:timers/promises';
 
-test('Chromium: discovery, first page view, keyboard, route changes, consent and role pages at seven widths',async t=>{
+test('Chromium: discovery, first page view, keyboard, route changes, consent and role pages at eight widths',async t=>{
  const ctx=await setup(t),{origin,db,cookies,at,clock,member}=ctx;
  await member('reader');
  const c=await approve(ctx),o=await pay(ctx,c);
@@ -33,7 +33,8 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
  await open('/?utm_source=naver&utm_medium=cpc&utm_term=forbidden','#measurement');
  await waitFor('.hero-stage');
  await wait(3000);
- const perf=await evaluate(`({...measures,images:performance.getEntriesByType('resource').filter(x=>x.initiatorType==='img').reduce((n,x)=>n+x.transferSize,0),
+ const perf=await evaluate(`({...measures,load:performance.getEntriesByType('navigation')[0].loadEventEnd,
+ fonts:performance.getEntriesByType('resource').filter(x=>x.name.endsWith('.woff2')).reduce((n,x)=>n+x.transferSize,0),images:performance.getEntriesByType('resource').filter(x=>x.initiatorType==='img').reduce((n,x)=>n+x.transferSize,0),
  js:performance.getEntriesByType('resource').filter(x=>x.name.endsWith('.js')).reduce((n,x)=>n+x.transferSize,0),
  third:performance.getEntriesByType('resource').filter(x=>!x.name.startsWith(location.origin)).length})`);
  console.log('HOME',JSON.stringify(perf));
@@ -49,6 +50,16 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
  assert.equal(perf.third,0);
  assert(!perf.shifts.some(([,value,sources])=>value>0.1&&sources.includes('ASIDE.wrap discovery')),
    'Discovery links moved through the first viewport during loading');
+ const scroll=await evaluate(`new Promise(resolve=>{
+   const elapsed=[],y=scrollY;let prev=performance.now();
+   function measure(now){
+     elapsed.push(now-prev);prev=now;
+     if(elapsed.length<24){scrollBy(0,42);requestAnimationFrame(measure)}
+     else{scrollTo(0,y);resolve({frames:elapsed.length,maxMs:Math.round(Math.max(...elapsed))})}
+   }
+   requestAnimationFrame(measure)
+ })`);
+ console.log('SCROLL',scroll);
  const pages=async()=>+(await db.query("SELECT count(*) FROM measurement_events WHERE name='page_view'")).rows[0].count;
  assert.equal(await pages(),0);
  await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
@@ -70,17 +81,22 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
  await click('#measurement summary');await click('#measurement [name=analytics]');await click('#measurement button');
  await until(async()=>await pages()===0,'revoked');
  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
- const widths=[320,390,430,768,1024,1440,1920],overflows=[],metrics=[];
+ const widths=[320,375,390,430,768,1024,1440,1920],overflows=[],metrics=[];
  const routes={
-   visitor:['/','/about','/explore','/experiences','/experiences/'+c.id,'/categories/cafe','/products','/faq','/guides','/policies','/login','/signup','/brands'],
-   reader:['/my','/my/stickerbook','/my/stamps','/rewards','/account'],
-   brand:['/business','/business/verification','/business/shop','/business/orders'],
-   ops:['/admin','/admin/content','/admin/marketing','/admin/operations','/admin/finance']
+   visitor:['/','/how-it-works','/about','/explore','/experiences','/experiences/'+c.id,'/categories/cafe','/products','/faq','/guides','/policies','/login','/signup','/brands'],
+   reader:['/my','/my/profile','/my/experiences','/my/reviews','/my/calendar','/my/notifications','/my/support','/my/bookmarks','/my/redemptions','/my/stats','/my/stickerbook','/my/stamps','/rewards','/account'],
+   brand:['/business','/business/brands','/business/venues','/business/campaigns','/business/campaigns/new','/business/analytics','/business/notifications','/business/settings','/business/verification','/business/shop','/business/orders'],
+   ops:['/admin','/admin/inbox','/admin/campaigns','/admin/reviewers','/admin/business','/admin/rewards','/admin/support','/admin/permissions','/admin/audit','/admin/automation','/admin/analytics','/admin/settings','/admin/policies','/admin/privacy','/admin/verification','/admin/orders','/admin/commerce','/admin/retention','/admin/content','/admin/marketing','/admin/operations','/admin/finance']
  };
  for(const [who,paths] of Object.entries(routes)){
    if(cookies[who])await cdp('Network.setCookie',{url:origin,name:'stampy_sid',value:cookies[who].stampy_sid,httpOnly:true});
    for(const path of paths){
+     const start=performance.now();
      await open(path,path==='/'?'.hero-stage.is-ready':path==='/admin/marketing'?'.ac-main .policy-flow h2':path==='/admin/operations'?'.ac-main .policy-flow h1':'#root h1, #root h2, .p2, .auth-box form, .ac-main');
+     if(path==='/admin'||path==='/explore'){
+       await waitFor(path==='/admin'?'.ac-main h1':'.atlas-open');
+       console.log('READY',path,Math.round(performance.now()-start));
+     }
      await wait(180);
      assert.equal(await evaluate('location.pathname'),path);
      for(const w of [...widths].reverse()){
@@ -88,11 +104,19 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
        await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
        if(!await widthFits())overflows.push(path+'@'+w);
      }
-     metrics.push(await evaluate(`({
+     metrics.push(await evaluate(`({path:location.pathname,
        alt:document.querySelectorAll('img:not([alt])').length,
        controls:[...document.querySelectorAll('input:not([type=hidden]),select,textarea')].filter(x=>!x.labels?.length&&!x.ariaLabel&&!x.hasAttribute('aria-labelledby')).length,
        small:[...document.querySelectorAll('a:not(.sr-only):not(.biz-skip),button,summary')].filter(x=>x.offsetHeight&&getComputedStyle(x).display!=='inline'&&(x.offsetWidth<40||x.offsetHeight<40)).map(x=>[x.nodeName,x.className||x.parentElement.className,x.offsetWidth,x.offsetHeight]).slice(0,15)
      })`));
+     if(path==='/my/calendar'){
+       await click('.rv-calendar button:nth-of-type(15)');
+       await until(()=>evaluate("location.search.includes('date=')"),'selected calendar day');
+     }
+     if(path==='/admin/orders'){
+       await click('.ac-main details > summary');
+       await waitFor('.ac-main details[open] input[name=campaign]');
+     }
      if(path==='/admin/content'){
        await evaluate("[...document.querySelectorAll('summary')].find(x=>x.textContent==='새 콘텐츠').click()");
        await waitFor('[name=seoTitle]');

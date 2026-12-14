@@ -89,3 +89,6 @@ details.ac-inbox-edit > summary, details.ac-more > summary { display: inline-fle
 .ac-filters :is(select, input) { max-width: 100%; min-width: 0; box-sizing: border-box; }
 
 .ac-main a:not(.sr-only) { min-width:40px; }
+
+.ac-main summary { min-width: var(--tap); min-height: var(--tap); cursor: pointer; }
+.ac-main article > a[href*="/admin/verification?"] { display: flex; align-items: center; min-height: var(--tap); }
