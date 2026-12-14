@@ -1,4 +1,80 @@
-# 독립 최종 QA · 11.5-G
+# 독립 최종 QA · Phase 13
+
+## Phase 13 독립 재검수 · 2026-12-14 KST
+
+인수 기준의 tests/*.test.mjs 40개에서 46개로 늘었다. 최종 실행별 통과 제목을 비교했다. **기존 111개, 신규 15개, 고유 126개 통과**. 새 파일 6개의 14건과 atlas-browser에 추가한 로드 복구 1건이다. 기존 검증 안에 추가한 단언은 신규 시험으로 세지 않았다. 별도 실행 138건 중 12개는 phase07과 phase08의 PGlite·PostgreSQL 재실행이다. 11.5와 12의 보고 숫자를 합산하지 않았다.
+
+|실제 실행 명령 또는 묶음|PASS|FAIL|
+|---|---:|---:|
+|기본 서버·인프라·카테고리 12개 파일|42|0|
+|npm run test:pg|18|0|
+|npm run test:auth|29|0|
+|npm run test:release-readiness|13|0|
+|npm run test:rc|14|0|
+|npm run test:rc-pdf|2|0|
+|npm run test:production-readiness|12|0|
+|개발 서비스 브라우저 6개 파일|7|0|
+|npm run test:hosted · 격리 DB 지정|1|0|
+|합계|138|0|
+
+등록된 자동 시험의 최종 BLOCKED 0, NOT RUN 0, skip·취소 0. 공식 문서와 실제 외부·기기 시험은 아래 별도 범위다. 수정 도중 실패한 실행과 동일한 세부 명령의 재실행을 통과 숫자에 더하지 않았다.
+
+```bash
+npm run typecheck
+npm run build:production
+npm run build:phase02
+npm run build:app
+npm run check:public
+node --test --test-concurrency=2 tests/{demo-rules,phase02,phase03,phase04,reviewer-migration,phase06,phase07,phase07-perf,phase08,infra,payment-gateway,phase12-5}.test.mjs
+node --test --test-concurrency=1 tests/{atlas,admin,business,reviewer,analytics,phase08}-browser.test.mjs
+npm run test:infra
+npm run test:auth
+npm run test:release-readiness
+npm run test:rc
+npm run test:rc-pdf
+npm run test:production-readiness
+npm run test:notification-worker
+npm run test:activation-security
+npm run test:payment-contract
+# 아래는 별도 test DB 환경에서 실행
+npm run db:migrate
+npm run test:pg
+npm run test:hosted
+npm run backup:drill
+npm run worker -- --once
+npm run diagnose
+```
+
+세부 명령 infra 6, notification-worker 2, activation-security 8, payment-contract 7은 상위 묶음과 중복이다. `test:phase12-5`의 파일은 위 명령으로 실행했다. 실제 환경과 Docker 빌드 방법은 [후보 명세](RELEASE_CANDIDATE_MANIFEST.md)에 있다. CI의 유료 실행이나 공급자 연결은 호출하지 않았다.
+
+### A–L 경로와 증거
+
+|흐름|Chromium에서 확인|별도 서버·DB 시험|
+|---|---|---|
+|A 리뷰어|가입·인증·로그인·프로필, 지도·목록·신청|실제 로컬 GoTrue와 DB 세션|
+|B 브랜드|온보딩, 증빙 업로드·관리자 열람·승인, 브랜드와 매장 화면|조직과 소유권, 수동 버전 검수, 형식·보존|
+|C 모집 구매|상품·주문·결제·공개 UI 및 실제 신청|승인된 캠페인 준비, 금액·가격 스냅샷, 중복 승인·권리와 공개|
+|D 체험|관리자·리뷰어 작업 화면, 승인 후 피드백|선정 후보→선정→방문→제출→보완→재제출→승인 연속 경로는 API|
+|E 보상|스탬프·스티커, 리워드·쿠폰 지급·본인 열람·사용|경합, 수량 한도, 코드 중복과 암호화, 원장·재고 대조|
+|F 보고서|통계·보고서 화면|종료와 승인 수, PDF·CSV 실제 다운로드·수치 대조. 후속 복제 전 과정을 동일 브라우저로 연결하지 않았다|
+|G 환불|부분·전액·초과 거절·정산 화면과 MFA|별도 PG 연결 경쟁, 환불 예약과 응답 유실 후 조회, 입금 차이|
+|H 알림|운영 상태와 알림 화면|실제 업무 47개 큐 항목, 기한 알림 중복 방지, 로컬 접수, 429·제한·미상·반송|
+|I 복구|별도 복원본에서 재로그인과 교환 내역|서버 프로세스 종료, 작업자 종료, DB 연결 단절, 재조회는 각각 별도 결함 주입|
+|J 개인정보|계정·복구, 동의 변경과 증빙 권한|탈퇴·세션 폐기·철회·암호화·교차 접근 거절|
+|K 미설정|위치 거절, 로그인 및 관리자 준비 상태|승인 없는 연결과 잘못된 설정에서 차단. 공식 인증 없는 일부 경로는 서버 기동 거절|
+|L 운영 차단|외부 요청 없는 초기 로드|production/staging 설정·가짜 키, 강제 MOCK, 임의 게이트웨이, 잘못된 상점·통화 차단|
+
+한 브라우저의 단일 세션으로 A–L을 모두 실행한 것은 아니다. 계정 준비와 시간 이동에 직접 API 및 합성 자료를 사용했다. 권한 경계, 중복 처리, 오리진, 리디렉션, 파일 재인코딩, 외부 다운로드 제한, 특수문자 검색과 HTML 이스케이프를 검사했다. 독립 모의해킹이나 운영 보안 인증은 미실행이다.
+
+### 실제 측정과 재실행
+
+- Linux Chromium 156, Node 24.22.3, PostgreSQL 17, 로컬 루프백. 61개 경로 × 8폭에서 가로 넘침 0. 각 경로의 최종 소형 화면 표본에서 alt 누락·레이블 누락·검사 대상 소형 링크/버튼 0. Tab, Escape, 모달 포커스, 접근성 트리, 동작 감소와 지도 확대를 표본 확인했다.
+- 390px 홈 LCP 596ms, CLS 0, longtask의 50ms 초과분 합 4ms, load 171ms, JS 422,006B, 폰트 411,124B, 해당 이미지 항목 0B, 외부 리소스 0. img 요청 합계와 별도로 서버 빌드의 WebP 305,820B, PNG 107,393B, 번들 글꼴 94,788B를 디스크에서 확인했다. CTA 대비 7.08대 1. 24프레임 최대 간격 17ms. 지도 419ms, 관리자 538ms. TBT는 브라우저 관측 근삿값이다.
+- 루프백 동시 50 요청 P95 홈 34ms, 목록 16ms, 상세 17ms, 관리자 184ms. 각 실패 0. 웹 주 JS 255KiB, 로컬 222KiB, Pages 221KiB. 운영 SLO·장기 부하·모바일 무선망은 미검증이다.
+- 검수 중 422, 작은 조작부, 신규 탭 초기 요청 취소와 429는 [12.5 보고서](PHASE_12_5_REPORT.md)에 기록했다. test:hosted에 DB가 지정되지 않은 실행은 즉시 실패했다. 55432 격리 DB를 명시한 최종 실행이 통과했다. 환불 경합 DB 도우미의 게이트웨이 누락과 복구 컨테이너 이름도 수정했다.
+- 별도 BLOCKED 범위는 최신 토스·소셜·Resend 공식 문서 원문 접근과 Firefox·WebKit 실행 환경이다. NOT RUN은 실제 PG TEST·운영 거래, 계약 정산, 관리형 Auth·Storage·복구, DNS·메일 실수신, 실제 단말과 전체 스크린리더 검증, 광고·실제 색인, 클라우드 실행·배포다.
+
+### 11.5 독립 검수 기록
 
 2026-12-14 KST. 이전 보고서의 106건을 다시 실행했다. 격리된 PostgreSQL·GoTrue·Mock PG와 Chromium을 사용했다. 수치 합계는 같은 명령 재시도·하위 명령을 더하지 않는다. 실제 PG, 외부 서비스, 운영 개인정보와 실제 휴대폰은 사용하지 않았다.
 

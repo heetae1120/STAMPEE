@@ -1,5 +1,9 @@
 # STAMPY 외부 서비스 등록과 검증 안내서
 
+## Phase 13 업데이트
+
+[등록 관리표](EXTERNAL_SERVICES_FINAL_REGISTER.md)의 담당자가 각 서비스의 조직 소유권, 이중 인증, 비용 상한과 해지 방법을 확인한다. staging과 운영의 프로젝트·URL·키를 분리한다. 준비가 끝난 항목만 [승인 순서](PRODUCTION_ACTIVATION_GUIDE.md)에 따라 코드 검토를 요청한다. 이전 문서의 키 등록만으로 외부 발송·PG가 켜지지 않는다. 신규 작업자 설정은 [환경 변수](ENVIRONMENT_VARIABLES.md)를 따른다. 아래 11.5 설명 중 기존 거래메일 보류와 PDF 잠금 상태는 [알림](TRANSACTION_NOTIFICATION_GUIDE.md) 및 [PDF](PDF_WORKER_VALIDATION.md) 내용으로 갱신했다.
+
 ## 11.5 적용 순서
 
 [서비스 19종 등록표와 18단계 순서](EXTERNAL_SERVICES_FINAL_REGISTER.md)에서 최소 구성을 선택한다. 호스트 후보는 한 조합만 선택한다. 초기비·월비·무료 플랜 상업 이용 조건은 계약 확인 필요다. 가입과 결제 전에 [운영 전환 코드](PRODUCTION_ACTIVATION_GAPS.md)와 [관리자 매뉴얼](OWNER_INITIAL_SETUP_GUIDE.md)을 확인한다.

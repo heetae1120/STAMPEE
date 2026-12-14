@@ -1,4 +1,28 @@
-# 11.5-C 운영 전환 차이
+# 운영 전환에 남은 작업
+
+## Phase 13 기능별 상태 · 2026-12-14
+
+검증 상태와 남은 조건을 분리했다. 실제 외부 서비스에서 검증을 끝낸 영역은 없다. 적용 순서는 [활성화 안내](PRODUCTION_ACTIVATION_GUIDE.md)를 따른다.
+
+|영역·소스|확인 상태|남은 조건|
+|---|---|---|
+|PostgreSQL · db, postgres, migrations|LOCAL_VERIFIED · 빈 DB, 024→029, 복구, 경쟁 제어|CONFIGURATION_REQUIRED · 최종 리전, TLS, 풀, PITR|
+|Auth · auth/index, provider, intents|LOCAL_VERIFIED · 직접 가입 차단, 회원·권한·MFA·분리 복원|EXTERNAL_VALIDATION_REQUIRED · 관리형 발급자, 직접 가입 설정과 프로비저닝 실패 대조|
+|공개 가입 · auth/accounts, policies, Gate|IMPLEMENTED · 약관과 서버 승인, 미승인 UI|APPROVAL_REQUIRED · 가입·발송 허가와 실제 게시 정책, 초기 관리자|
+|소셜 · auth/social|MOCK_VERIFIED · 상태·코드·연결 계정 분리|DEFERRED · 공식 PKCE 지원 여부, 앱 심사와 실제 회수·해제 확인|
+|사업자 수동 검수 · compliance|LOCAL_VERIFIED · 증빙 열람 이력, 정규화, 조직 권한|EXTERNAL_VALIDATION_REQUIRED · 비공개 버킷 통제·키·복원. 국세청 조회는 DEFERRED|
+|공개 이미지 · public-images|MOCK_VERIFIED · 공개 버킷의 래스터 재구성|ADDITIONAL_CODE_REQUIRED · 자원 소유권과 게시·철회 API 연결|
+|인증·거래 메일 · delivery, transaction-mail, worker|LOCAL_VERIFIED 및 MOCK_VERIFIED · 업무 이벤트와 별도 큐, 접수 결과, 미상 격리|ADDITIONAL_CODE_REQUIRED · 실제 수신 이벤트 서명·반송 조회, 운영 처리 도구. DNS·계약 시험 필요|
+|PG · gateway, webhook, activation|MOCK_VERIFIED · 송신 구조·환경 고정·결과 대역|BLOCKED · 참조 접근 제한. CONTRACT_REQUIRED · 실제 상품별 계약과 서명, staging 전송 검토|
+|구매·공개 · orders, payments, publication, tick|LOCAL_VERIFIED · 결제 증거와 권리 1건, 조직·기간·버전|APPROVAL_REQUIRED · 테스트 상점, 계약 상품·가격과 13개 승인 증거|
+|환불·정산 · refunds, finance|MOCK_VERIFIED · 잔액 예약과 복구, 누적 자료 대사|CONTRACT_REQUIRED · 실상점 취소, 지급 명세 및 원본 변환, 실제 입금과 세무 처리|
+|PDF · reports/lease, paged|LOCAL_VERIFIED · 비특권 렌더, DB 잠금 해제·재시도|EXTERNAL_VALIDATION_REQUIRED · 실제 호스트 속도·자원 격리|
+|디지털 쿠폰·예산 · vouchers, rewards|LOCAL_VERIFIED · 수동 지급, 암호화·중복·기한·사용·재고|APPROVAL_REQUIRED · 공급 계약과 형식, 실원가·협찬·만료 구제|
+|태그·광고 · tags, measurement, conversion-delivery|MOCK_VERIFIED · 로더 대역, 동의 철회와 Mock 주문 배제|DEFERRED · CSP, 실제 동의 문구, SDK 수명, CAPI 필수 식별 필드·환불 계약과 이벤트 수신 확인|
+|공개 HTML·검색 · search|LOCAL_VERIFIED · canonical, 공개 인벤토리, 구조화 데이터, 소유권 메타 제한|APPROVAL_REQUIRED · 검색 도메인과 노출 결정|
+|웹·작업자 · Dockerfile, hosted, diagnose|LOCAL_VERIFIED · 두 이미지, 정적 빌드·heartbeat·진단|CONFIGURATION_REQUIRED · 외부 호스팅, 비밀 저장, 리전·경보와 배포 승인|
+
+### 보존한 11.5 비교표
 
 분류 1은 설정 작업, 2는 구현 후 외부 시험, 3은 계약·승인 후 코드 변경, 4는 사용자 승인 전 차단, 5는 선택 미구현을 뜻한다. 번호를 함께 적은 행은 각 조건을 모두 충족해야 한다. **외부 시험 완료 행은 없다.** 계약과 요금은 [등록 관리표](EXTERNAL_SERVICES_FINAL_REGISTER.md)에 연결한다.
 

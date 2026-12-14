@@ -1,5 +1,19 @@
 # 환경 변수와 등록 위치
 
+## Phase 13 추가 설정과 차단 경계
+
+|이름|위치와 의미|
+|---|---|
+|PUBLIC_SIGNUP_ENABLED, AUTH_SEND_ENABLED|서버. identity, email, signup 코드 승인 및 게시 약관을 추가 확인한다|
+|TRANSACTION_SEND_ENABLED|메일 작업자. 기본 비활성. EMAIL_PROVIDER, EMAIL_FROM, RESEND_API_KEY와 email·transactions 승인이 모두 필요하다|
+|EVIDENCE_STORAGE_APPROVED|증빙 전용. STAMPY 비공개 버킷·서버 Secret과 evidence 승인이 필요하다. 공개 이미지는 publicImages 별도 검토|
+|PAYMENT_MODE, PAYMENT_ENABLED|기본 OFF. 실습 MOCK, 승인 전 staging TEST 전송 대역만 사용한다. TOSS_MID, 종류가 일치하는 키 쌍, 서버 SESSION_SECRET 및 릴리스 심사 조건을 검사한다|
+|GOOGLE_SITE_VERIFICATION, NAVER_SITE_VERIFICATION|실제 인덱싱이 승인된 홈페이지에만 제한된 문자로 소유권 값을 넣는다. SEARCH_INDEXING 설정만으로 허용하지 않는다|
+|MEASUREMENT_POLICY, META_GRAPH_VERSION|승인된 개인정보 동의 버전과 확인된 API 버전. 추적은 기본 OFF. CAPI 토큰은 서버 전용이다|
+|STAMPY_LAB_CONTAINER, STAMPY_PAGED_IMAGE|격리 실습의 identity-db 컨테이너 및 빌드한 worker-paged 이미지 이름. 기본값은 이전 실습 이름이다|
+
+활성화 여부는 server/activation.mjs에서 기능마다 제어한다. 진단은 형식과 누락 키 이름을 표시한다. 실제 키, DSN, 계정, 파일을 보고서에 첨부하지 않는다.
+
 ## 11.5 사전 검사
 
 `.env.staging.example`과 `.env.production.example`에는 이름과 비활성 기본값만 둔다. 값은 웹 또는 필요한 워커의 비밀 설정에 주입한다. 아래 기준이 이전 단계의 설정 조건에 우선한다.

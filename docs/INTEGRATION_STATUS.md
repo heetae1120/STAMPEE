@@ -1,6 +1,10 @@
 # 연결 체크리스트
 
-## 11.5 현행 기준
+## Phase 13 현재 기준
+
+[검증 분류표](PRODUCTION_ACTIVATION_GAPS.md)와 [실행표](FINAL_INDEPENDENT_QA_REPORT.md)를 우선한다. DB·GoTrue·작업자·복원은 격리 로컬, PG·웹훅·외부 메일·태그는 합성 전송 범위다. 운영 연결 성공으로 판정한 공급자는 없다. 11.5 이하 표는 해당 시점의 이력이다.
+
+## 11.5 당시 기준
 
 [전환 코드 분류](PRODUCTION_ACTIVATION_GAPS.md)와 [외부 등록표](EXTERNAL_SERVICES_FINAL_REGISTER.md)를 현행 기준으로 사용한다. 아래 이전 단계 기록은 당시 증거다.
 

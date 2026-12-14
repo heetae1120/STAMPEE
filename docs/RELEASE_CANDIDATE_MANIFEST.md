@@ -1,4 +1,14 @@
-# STAMPY 11.5 · 비활성 출시 후보 명세
+# STAMPY · 비활성 출시 후보 명세
+
+## Phase 13 검수 기준
+
+- 시작 `6860d0b9ab4aa8fb8c2d7eac266e7f7aa277b46f`, 코드·테스트 동결 `b767622822bb41c450d2fed01a8093364dd8144e`, 브랜치 `feature/phase-13-production-readiness`. 문서 전용 커밋은 이후 기록이다.
+- Node 24.22.3, Chromium 156.0.8078.79 Linux headless, PostgreSQL 17, GoTrue v2.177.0. 마이그레이션 025–029 신규 적용. Docker web 및 worker-paged 로컬 이미지. 버전·빌드는 [검수표](FINAL_INDEPENDENT_QA_REPORT.md)를 참조한다.
+- 로컬 실행은 별도 실습 DB 두 개를 사용한다. `npm run auth:prepare`로 실습 설정을 준비한 뒤 compose.auth.yaml로 별도 프로젝트를 시작한다. identity-db는 55433, GoTrue는 59999, 일반 실습 PostgreSQL은 55432다. APP_ENV=test, STAMPY_CHROME과 선택한 실습 컨테이너 STAMPY_LAB_CONTAINER를 지정한다. 로컬 데이터와 키를 커밋하지 않는다.
+- `docker build --target web -t stampy:13-web .`, `docker build --target worker-paged -t stampy:13-paged .`로 재현한다. 이번 빌드에서 CA는 BuildKit secret proxy_ca로 공급했다. `STAMPY_PAGED_IMAGE=stampy:13-paged npm run test:rc-pdf`에는 pdftotext, pdfinfo, pdffonts와 pdfimages가 필요하다.
+- 배포 아티팩트, main 병합, GitHub Release, 태그, 원격 작업자 실행 및 외부 서비스 프로젝트 생성은 이 후보의 범위 밖이다. 이전 11.5 기준은 아래에 보존한다.
+
+## 11.5 이력
 
 - 인수 기준은 feature/phase-11-commercial-readiness의 `306caf0ffa46feddc21e5872ee49b520e92b7f98`다.
 - 후보 브랜치는 `feature/phase-11-5-release-candidate`다. **소스·시험 동결 SHA는 `d11196ba90b40d324e77d752070831d66474981b`**다. 이후 커밋은 결과 문서용이다. 최종 문서 포함 SHA는 Git의 브랜치 끝과 전달 보고에서 확인한다.

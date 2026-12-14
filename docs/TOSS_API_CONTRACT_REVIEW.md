@@ -1,4 +1,14 @@
-# 토스페이먼츠 계약 대조 · 11.5-B
+# 토스페이먼츠 계약 대조 · Phase 13
+
+## Phase 13 재조사 · 2026-12-14
+
+- [공식 샘플 고정본](https://github.com/tosspayments/tosspayments-sample/tree/d3011d48e736ec2be3d80f36dedbcc79a72c21b8)을 직접 내려받아 express-javascript 소스를 읽었다. 문서 사이트의 [참조](https://docs.tosspayments.com/reference), [웹훅 이벤트](https://docs.tosspayments.com/reference/using-api/webhook-events), [홈](https://docs.tosspayments.com/)은 이 환경에서 HTTP 403으로 확인되지 않았다. 공식 샘플 커밋이 계약 중인 상품의 최신 명세라는 보장은 없다.
+- [결제창 코드](https://github.com/tosspayments/tosspayments-sample/blob/d3011d48e736ec2be3d80f36dedbcc79a72c21b8/express-javascript/public/payment/checkout.html#L80-L115)의 v2 표준 결제창 CARD, payment(customerKey), KRW amount, orderId·orderName, successUrl·failUrl을 대조했다. 기존 문자열 ANONYMOUS 대신 서버에서 회원별·환경별 HMAC 키를 만든다. 이 키의 유지 기간과 키 교체 정책은 확정해야 한다. 콜백은 결과 표시와 서버 승인 요청만 담당한다.
+- [서버 코드](https://github.com/tosspayments/tosspayments-sample/blob/d3011d48e736ec2be3d80f36dedbcc79a72c21b8/express-javascript/server.js#L17-L60)의 비밀키 뒤 구분 문자를 포함한 Basic 인증과 /v1/payments/confirm의 세 필드를 대조했다. STAMPY는 원주문 가격·구매자·조직·캠페인·만료를 다시 검사한다.
+- 주문/결제키 조회, 취소, 멱등키 범위·보존 시간, 승인 가능 시간, 부분 취소별 거래번호, 오류·영수증, 웹훅 서명·재전송, 정산 파일과 수수료·지급일은 아래 내부 가정과 실제 계약을 추가 비교한다. 원본 상점 정산 API 수집은 미구현이다. 현재 누적 JSON 입력, 승인·취소·예정·실입금·차이 대조만 검증했다.
+- `npm run test:payment-contract` 7건 통과. 합성 live 형식과 .invalid 도메인을 쓰는 검증용 함수는 요청 구조만 전달받으며 실거래 권한 집합에 들어가지 않는다. 실제 배포 경로는 승인 증거가 없으면 OFF다. PG 통신 0건. P1-02-A, P1-02-B 모두 열려 있다.
+
+### 이전 11.5 기술 기준
 
 2026-12-14 KST. P1-02-A는 부분 검증이다. 테스트 상점 통신과 운영 전송을 차단했다. P1-02-B는 미실행이다.
 

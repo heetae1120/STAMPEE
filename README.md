@@ -1,6 +1,16 @@
 # STAMPY 스탬피
 
-## 현재 개발 단계
+## Phase 13 · 상용 전환 검수 · 2026-12-14
+
+현재 작업은 `feature/phase-13-production-readiness`다. Phase 12 D안과 기존 업무 기능을 유지하고 홈데코 연결, 초기 로드 복구, 인증·증빙 복구, 거래 알림, PDF 작업자, 리워드 및 거래 환경 검증을 보강했다. **공개 가입·실결제·메일·광고·검색 활성화와 운영 배포는 보류**한다. 공개 Pages는 정적 데모다.
+
+- [12.5 화면 회귀](docs/PHASE_12_5_REPORT.md) · [13 결과](docs/PHASE_13_REPORT.md) · [실행과 테스트 수](docs/FINAL_INDEPENDENT_QA_REPORT.md)
+- [서비스 가입·비용·키](docs/EXTERNAL_SERVICES_FINAL_REGISTER.md) · [기술 전환 절차](docs/PRODUCTION_ACTIVATION_GUIDE.md) · [남은 문제](docs/FINAL_BLOCKER_REGISTER.md)
+- 로컬은 Node 24, `npm ci` 후 `npm run dev:phase02`. 회원 실습은 Docker와 로컬 전용 환경에서 `npm run auth:up`, `npm run auth:start`를 사용한다. 현재 배포된 사이트에 회원 서버가 연결되지는 않는다.
+- `npm run typecheck`, `npm run build:phase02`, `npm run build:production`, `npm run build:app`, `npm run check:public`. 마지막 공개 빌드는 추적된 Pages 자산을 갱신한다. Chromium 경로와 격리 DB를 준비한 뒤 `npm run test:phase12-5`, `npm run test:production-readiness` 및 [회귀 명령](docs/RELEASE_CANDIDATE_MANIFEST.md)을 사용한다.
+- 도메인, 웹·작업자 호스팅 한 곳, 관리형 PostgreSQL·Auth·Storage, 이메일, PG 심사와 실상점 TEST 검증이 필요하다. 지도·소셜·광고는 초기 필수 조건에서 제외한다.
+
+## 이전 개발 단계
 
 **Phase 12.0 · D안 적용** · `feature/phase-12-brand-redesign`
 
