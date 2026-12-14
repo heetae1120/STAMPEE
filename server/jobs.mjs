@@ -1,7 +1,7 @@
 import {notify} from './records.mjs';
 import {runReviewerReminders} from './reviewer.mjs';
 import {runAutomation} from './automation.mjs';
-import {renderStored} from './reports/cache.mjs';
+import {renderSnapshot} from './reports/lease.mjs';
 import {loadAdminAccess} from './admin-permissions.mjs';
 import {publishEntry} from './admin-content.mjs';
 import {enqueue} from './queue.mjs';
@@ -49,7 +49,7 @@ export function handlers(adapters){
       const actor={id:actorId,role:'admin',...await loadAdminAccess(tx,actorId)};
       await publishEntry(tx,actor,id,action,{version,reason:'예약 콘텐츠'});
     },
-    pdf:(tx,{id})=>renderStored(tx,id),
+    splitPdf:true,pdf:renderSnapshot,
     email:(tx,p,id)=>adapters.email.send(tx,p,id),
     reconcile:(_tx,p)=>adapters.payment.reconcilePayment(p)
   };
