@@ -26,7 +26,7 @@ const result = await build({
   define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local || hosted), __HOSTED__: String(hosted) },
   legalComments: 'linked',
   chunkNames: 'chunks/[name]-[hash]',
-  loader: { '.woff2': 'file' },
+  loader: { '.woff2': 'file', '.webp': 'file' },
   metafile: true,
 });
 
@@ -55,11 +55,9 @@ const shell = (title, description) => `<!doctype html>
 <base href="${BASE}">
 <title>${title.includes('STAMPY') ? title : title + ' | STAMPY 스탬피'}</title>
 <meta name="description" content="${description}">
-<meta name="theme-color" content="#FFF8EB">
+<meta name="theme-color" content="#F9F8EE">
 <link rel="icon" href="assets/app/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/fonts/pretendard.css">
-<link rel="stylesheet" href="assets/fonts/jua/jua.css">
-<link rel="stylesheet" href="assets/fonts/fredoka/fredoka.css">
 <link rel="stylesheet" href="${OUT}/app.css">
 <script type="module" src="${OUT}/main.js"></script>
 </head>
@@ -75,13 +73,16 @@ for (const [path, title] of hosted ? pages.slice(0,1) : pages) {
   writeFileSync(file, shell(title, description));
 }
 writeFileSync(join(target, '404.html'), shell('페이지를 찾을 수 없어요', description));
+for (const font of ['archivoblack', 'gasoekone']) {
+  writeFileSync(join(outputDir, 'LICENSE-' + font + '.txt'), readFileSync('app/art/fonts/' + font + '.txt'));
+}
 writeFileSync(join(outputDir, 'favicon.svg'), readFileSync('app/art/favicon.svg'));
 if(hosted){
   const mascot=readFileSync('app/art/favicon.svg','utf8').replace('<svg ','<svg x="360" y="75" width="480" height="480" ');
   for(const variant of ['share','stamp']){
-    const svg=`<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg"><rect width="1200" height="630" fill="#FFF8EB"/>
-      <circle cx="600" cy="315" r="284" fill="#ece5fe" stroke="#7652BA" stroke-width="8" stroke-dasharray="14 12"/>
-      ${variant==='stamp'?mascot.replaceAll('#D94F4B','#7652BA').replaceAll('#B73E3A','#5a3d93'):mascot}</svg>`;
+    const svg=`<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg"><rect width="1200" height="630" fill="#F9F8EE"/>
+      <circle cx="600" cy="315" r="284" fill="#C1EA47" stroke="#1e41d6" stroke-width="8" stroke-dasharray="14 12"/>
+      ${variant==='stamp'?mascot.replaceAll('#D94F4B','#1e41d6').replaceAll('#B73E3A','#162b94'):mascot}</svg>`;
     await sharp(Buffer.from(svg)).png().toFile(join(outputDir,variant+'.png'));
   }
 }

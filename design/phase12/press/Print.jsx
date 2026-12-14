@@ -1,4 +1,4 @@
-import proof from './proof.webp';
+import proof from '../../../app/art/atlas-ink.webp';
 import {Mascot} from '../../../app/art/Mascot';
 
 export function Defs(){

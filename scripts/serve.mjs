@@ -8,7 +8,7 @@ const BASE = process.env.BASE ?? '/STAMPY/';
 const PORT = Number(process.env.PORT ?? 8080);
 const ROOT = process.cwd();
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
-const PAGES = /^\/(?:|index\.html|404\.html|classic\.html|campaigns\.html|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|login|my(?:\/[a-z-]+)?|admin|styleguide)(?:\/index\.html|\/)?$/;
+const PAGES = /^\/(?:|index\.html|404\.html|classic\.html|campaigns\.html|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|policies|login|my(?:\/[a-z-]+)?|admin|styleguide)(?:\/index\.html|\/)?$/;
 
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');

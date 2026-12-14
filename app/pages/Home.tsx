@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CategoryId } from '../api/types';
-import { CATEGORIES, REWARDS, STICKERS, campaignStatus, stickerById } from '../data/catalog';
+import { categoryById, REWARDS, STICKERS, campaignStatus, stickerById } from '../data/catalog';
 import { useDemo, useSession } from '../api/hooks';
 import { balanceOf, campaignsOf } from '../api/demo';
 import { Link } from '../router';
@@ -12,8 +12,8 @@ import { Modal, Reveal, StampIcon, StickerIcon, useReveal, useTitle } from '../c
 import { Mascot } from '../art/Mascot';
 import { Island } from '../art/Island';
 import { Sticker } from '../art/Sticker';
-import { Chest, Sparkle, StampImprint, Star } from '../art/Deco';
-import { TreasureMap } from '../art/TreasureMap';
+import { Chest, Sparkle, StampImprint } from '../art/Deco';
+import { atlasOrder } from '../art/TreasureMap';
 import { markerHtml } from '../components/map/NaverExperienceMap';
 import { localCampaignMode, type Campaign as ServerCampaign } from '../phase02/model';
 import { islandCounts, islandHref } from '../phase02/islands';
@@ -87,15 +87,15 @@ function AdventureTrail() {
     <section className="section trail-sec" aria-labelledby="trail-title">
       <div className="wrap">
         <Reveal className="section-head">
-          <h2 id="trail-title" className="h2">모든 보물찾기는<br />작은 발견에서 시작돼요</h2>
-          <p className="lead">다섯 걸음이면 첫 번째 보물에 닿아요.</p>
+          <h2 id="trail-title" className="h2">체험을 기록하는<br />다섯 단계</h2>
+          <p className="lead">신청부터 리뷰 승인, 스탬프 교환까지 살펴보세요.</p>
         </Reveal>
         <div className="trail">
           {tops.length > 0 && (
             <svg className="trail-line" style={{ top: tops[0], height: span }} viewBox="0 0 40 1000" preserveAspectRatio="none" aria-hidden="true">
               <defs><mask id="trail-line-mask" maskUnits="userSpaceOnUse"><path d="M20 0C40 120 0 260 20 380S40 620 20 760 0 900 20 1000" stroke="#fff" strokeWidth="12" fill="none" pathLength={1} strokeDasharray="1 1" style={{ strokeDashoffset: 1 - progress, transition: 'stroke-dashoffset .9s cubic-bezier(.22,1,.36,1)' }} /></mask></defs>
-              <path d="M20 0C40 120 0 260 20 380S40 620 20 760 0 900 20 1000" stroke="#e6d4b8" strokeWidth="3" strokeDasharray="2 10" strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" />
-              <path d="M20 0C40 120 0 260 20 380S40 620 20 760 0 900 20 1000" stroke="#7652BA" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" mask="url(#trail-line-mask)" />
+              <path d="M20 0C40 120 0 260 20 380S40 620 20 760 0 900 20 1000" stroke="var(--line)" strokeWidth="3" strokeDasharray="2 10" strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" />
+              <path d="M20 0C40 120 0 260 20 380S40 620 20 760 0 900 20 1000" stroke="var(--grape)" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" mask="url(#trail-line-mask)" />
             </svg>
           )}
           {tops.length > 0 && <div className="trail-walker" style={{ top: tops[reached] }} aria-hidden="true"><Mascot pose={walking ? 'walk' : reached === STEPS.length - 1 ? 'joy' : 'idle'} size={64} /></div>}
@@ -148,7 +148,7 @@ function BookShowcase() {
   return (
     <section className="section book-sec" aria-labelledby="book-title">
       <div className="wrap">
-        <SectionHead title={<span id="book-title">하나씩 모으다 보면,<br />나만의 이야기가 완성돼요</span>}
+        <SectionHead title={<span id="book-title">나의 스티커북</span>}
           lead="리뷰 미션이 승인되면 그 브랜드의 스티커가 붙어요. 스티커를 누르면 그때의 리뷰 기록을 다시 볼 수 있어요." />
         <div ref={ref} className="book-stage">
           <span className="book-badge"><StickerIcon size={24} /> 스티커는 교환해도 사라지지 않는 수집 기록이에요 <span className="badge badge-demo">예시</span></span>
@@ -188,7 +188,7 @@ function ShopSection({ balance }: { balance: number | null }) {
   return (
     <section className="section shop-sec" aria-labelledby="shop-title">
       <div className="wrap">
-        <SectionHead title={<span id="shop-title">모은 스탬프로<br />상품을 직접 골라요</span>}
+        <SectionHead title={<span id="shop-title">리워드샵</span>}
           lead="스탬프로 교환할 상품은 직접 골라요. 상자에서 무작위로 나오는 뽑기가 아니에요." />
         <div ref={ref} className={'shop-stage' + (open ? ' is-open' : '')}>
           <button type="button" className="shop-chest" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls="shop-rewards" aria-label={open ? '보물상자 닫기' : '보물상자 열기'}>
@@ -230,47 +230,6 @@ export default function Home() {
       <HomeHero counts={counts} />
       {LocalBanners && <Suspense fallback={null}><div className="wrap home-banners"><LocalBanners audience="all" /></div></Suspense>}
 
-      <section className="section nearby-sec" aria-labelledby="nearby-title">
-        <div className="wrap">
-          <Reveal className="nearby-cta">
-            <div>
-              <h2 id="nearby-title" className="h2">지금 있는 곳 근처의<br />방문형 체험단을 지도에서 찾아요</h2>
-              <p className="lead">카페, 식당, 미용실, 공방처럼 직접 방문하는 체험단을 네이버 지도에서 위치로 찾아요. 주소와 위치를 확인한 매장만 표시돼요.</p>
-              <div className="row-btns">
-                <Link className="btn" to="/experiences?view=map">내 주변 체험단 찾기 <span className="arrow" aria-hidden="true">→</span></Link>
-                <Link className="btn btn-ghost" to="/explore">일러스트 보물지도 보기</Link>
-              </div>
-            </div>
-            <div className="nearby-art" aria-hidden="true">
-              <svg className="grid" viewBox="0 0 400 200" preserveAspectRatio="none"><rect width="400" height="200" fill="#edf2ea" /><path d="M0 130C90 110 150 150 240 120S350 90 400 100" fill="none" stroke="#fff" strokeWidth="14" /><path d="M110 0C120 70 90 140 130 200M300 0C280 80 310 140 290 200" fill="none" stroke="#fff" strokeWidth="9" /><path d="M0 180C70 170 140 190 190 200" fill="none" stroke="#cfe3f3" strokeWidth="20" /></svg>
-              {([[18, 30, 'cafe'], [46, 48, 'restaurant'], [70, 28, 'beauty'], [60, 74, 'workshop']] as const).map(([x, y, c], i) =>
-                <span key={i} className="mock-pin" style={{ left: x + '%', top: y + '%' }} dangerouslySetInnerHTML={{ __html: markerHtml({ category: c, demo: false, selected: i === 1, label: '', decorative: true }) }} />)}
-              <span className="tag">실제 지도 화면의 모습</span>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-      <AdventureTrail />
-
-      <section className="section islands-sec" aria-labelledby="islands-title">
-        <div className="wrap">
-          <SectionHead title={<span id="islands-title">오늘은 어떤 브랜드를<br />만나볼까요?</span>} lead="섬을 누르면 그 카테고리에서 모집 중인 체험단을 볼 수 있어요." />
-          <ul className="island-grid">
-            {CATEGORIES.filter(c => c.id !== 'etc').map((c, i) => (
-              <Reveal as="li" key={c.id} delay={i * 70}>
-                <Link to={islandHref(c.id)} className="island-card" style={{ ['--c' as string]: c.color }}>
-                  <Island cat={c.id} top={c.color} side={c.deep} size={210} />
-                  <span className="en">{c.en}</span>
-                  <b className="h3">{c.island}</b>
-                  <span className="muted small">{c.blurb}</span>
-                  {counts[c.id] !== undefined && <span className="island-count">모집 중 <b className="num">{counts[c.id]}</b></span>}
-                </Link>
-              </Reveal>
-            ))}
-          </ul>
-        </div>
-      </section>
-
       <section className="section featured-sec" aria-labelledby="featured-title">
         <div className="wrap">
           <div className="featured-head">
@@ -286,12 +245,53 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="section nearby-sec" aria-labelledby="nearby-title">
+        <div className="wrap">
+          <Reveal className="nearby-cta">
+            <div>
+              <h2 id="nearby-title" className="h2">가까운 매장부터<br />둘러볼까요?</h2>
+              <p className="lead">카페, 식당, 미용실, 공방처럼 직접 방문하는 체험단을 네이버 지도에서 위치로 찾아요. 주소와 위치를 확인한 매장만 표시돼요.</p>
+              <div className="row-btns">
+                <Link className="btn" to="/experiences?view=map">내 주변 체험단 찾기 <span className="arrow" aria-hidden="true">→</span></Link>
+                <Link className="btn btn-ghost" to="/explore">일러스트 보물지도 보기</Link>
+              </div>
+            </div>
+            <div className="nearby-art" aria-hidden="true">
+              <svg className="grid" viewBox="0 0 400 200" preserveAspectRatio="none"><rect width="400" height="200" fill="#edf2ea" /><path d="M0 130C90 110 150 150 240 120S350 90 400 100" fill="none" stroke="#fff" strokeWidth="14" /><path d="M110 0C120 70 90 140 130 200M300 0C280 80 310 140 290 200" fill="none" stroke="#fff" strokeWidth="9" /><path d="M0 180C70 170 140 190 190 200" fill="none" stroke="#cfe3f3" strokeWidth="20" /></svg>
+              {([[18, 30, 'cafe'], [46, 48, 'restaurant'], [70, 28, 'beauty'], [60, 74, 'workshop']] as const).map(([x, y, c], i) =>
+                <span key={i} className="mock-pin" style={{ left: x + '%', top: y + '%' }} dangerouslySetInnerHTML={{ __html: markerHtml({ category: c, demo: false, selected: i === 1, label: '', decorative: true }) }} />)}
+              <span className="tag">지도 이용 예시</span>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+      <AdventureTrail />
+
+      <section className="section islands-sec" aria-labelledby="islands-title">
+        <div className="wrap">
+          <SectionHead title={<span id="islands-title">분야별 체험단</span>} lead="섬을 누르면 그 카테고리에서 모집 중인 체험단을 볼 수 있어요." />
+          <ul className="island-grid">
+            {atlasOrder.map(categoryById).map((c, i) => (
+              <Reveal as="li" key={c.id} delay={i * 70}>
+                <Link to={islandHref(c.id)} className="island-card" style={{ ['--c' as string]: c.color }}>
+                  <Island cat={c.id} top={c.color} side={c.deep} size={210} />
+                  <span className="en">{String(i + 1).padStart(2, '0')}</span>
+                  <b className="h3">{c.island}</b>
+                  <span className="muted small">{c.blurb}</span>
+                  {counts[c.id] !== undefined && <span className="island-count">모집 중 <b className="num">{counts[c.id]}</b></span>}
+                </Link>
+              </Reveal>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <BookShowcase />
 
       <section className="section stamps-sec" aria-labelledby="stamps-title">
         <div className="wrap stamps-grid">
           <Reveal>
-            <h2 id="stamps-title" className="h2">좋은 경험을 기록할수록,<br />스탬프가 차곡차곡</h2>
+            <h2 id="stamps-title" className="h2">교환용 스탬프</h2>
             <p className="lead">스탬프는 리워드샵에서 상품으로 바꿀 수 있는 재화예요. 리뷰를 제출하면 바로 쌓이지 않고, 운영팀이 미션 수행을 확인한 뒤 지급돼요.</p>
             <ol className="flow-chips" aria-label="스탬프가 지급되는 과정">
               <li>리뷰 제출</li><li>운영팀 검수</li><li>승인</li><li className="is-final"><StampIcon size={20} /> 스탬프 지급</li>
@@ -317,14 +317,12 @@ export default function Home() {
       <section className="section final-sec" aria-labelledby="final-title">
         <div className="wrap">
           <Reveal className="final-card paper">
-            <span className="tape" style={{ left: '50%', top: -12, marginLeft: -43 }} />
-            <div className="final-art" aria-hidden="true">
-              <div className="final-map"><TreasureMap interactive={false} showMascot={false} /></div>
-              <Mascot pose="joy" size={120} className="final-mascot" />
-              <div className="final-stickers"><Sticker art="star" size={70} tilt={-10} /><Sticker art="strawberry" size={58} tilt={12} /><Sticker art="camera" size={56} tilt={-4} /></div>
-              <Star size={30} className="final-star" />
+            <div className="atlas-emblems" aria-hidden="true">
+              <Sticker art="star" size={128} tilt={-10}/>
+              <Sticker art="compass" size={134} tilt={8}/>
+              <Sticker art="medal" size={130} tilt={-8}/>
             </div>
-            <h2 id="final-title" className="h1">당신의 첫 번째 보물은<br />무엇일까요?</h2>
+            <h2 id="final-title" className="h1">다음에는 어디로 갈까요?</h2>
             <p className="lead">지도를 펼치고, 마음이 가는 섬부터 들러보세요.</p>
             <Link className="btn btn-primary" to={user ? '/explore' : '/login?next=/explore'}>보물지도에서 체험단 고르기 <span className="arrow" aria-hidden="true">→</span></Link>
             <p className="tiny muted" style={{ marginTop: 12 }}>스티커 {STICKERS.length}종 · {__HOSTED__ ? '스티커북에서 모은 스티커를 확인할 수 있어요' : localCampaignMode ? '개발 서버의 가상 체험단으로 전체 과정을 확인할 수 있어요' : '데모 체험단과 상품으로 전체 과정을 체험해 볼 수 있어요'}</p>

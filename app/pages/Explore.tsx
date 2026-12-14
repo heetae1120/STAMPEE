@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CategoryId } from '../api/types';
-import { CATEGORIES, REWARDS, campaignStatus, categoryById, brandById } from '../data/catalog';
+import { REWARDS, campaignStatus, categoryById, brandById } from '../data/catalog';
 import { campaignsOf } from '../api/demo';
 import { useDemo } from '../api/hooks';
 import { Link } from '../router';
-import { TreasureMap } from '../art/TreasureMap';
-import { Island } from '../art/Island';
-import { Mascot } from '../art/Mascot';
+import { TreasureMap, atlasOrder } from '../art/TreasureMap';
 import { Modal, ProductPhoto, StampIcon, dday, useTitle } from '../components/ui';
 import { StampCount } from '../components/Cards';
 import { localCampaignMode, label, type Campaign as ServerCampaign } from '../phase02/model';
@@ -59,7 +57,7 @@ export default function Explore() {
     setSelected(cat);
     requestAnimationFrame(() => {
       panel.current?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
-      if (matchMedia('(max-width: 1000px)').matches) panel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (matchMedia('(max-width: 1000px)').matches) panel.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
     });
   };
   useEffect(() => {
@@ -73,60 +71,49 @@ export default function Explore() {
 
   return (
     <>
-      <header className="page-head">
-        <div className="wrap">
-          <div>
-            <p className="eyebrow">Treasure Map</p>
-            <h1 className="h1">보물지도 탐험</h1>
-            <p className="lead">섬을 눌러 그 카테고리에서 모집 중인 체험단을 살펴보세요. 가운데 보물상자에는 교환할 수 있는 상품이 들어 있어요.</p>
-          </div>
-        </div>
-      </header>
-      <div className="wrap explore-grid">
-        <div className="explore-map paper">
-          <span className="tape" style={{ left: 30, top: -10 }} /><span className="tape tape-pink" style={{ right: 40, top: -8, rotate: '6deg' }} />
-          <div className="explore-scroll" tabIndex={-1}>
-            <TreasureMap counts={counts} selected={selected} onSelect={pick} onChest={() => setChest(true)} title="STAMPY 보물지도: 섬을 고르면 오른쪽에 체험단이 보여요" />
-          </div>
-          <p className="explore-swipe tiny muted" aria-hidden="true">← 지도를 옆으로 밀어 보세요 →</p>
-        </div>
-        <div ref={panel} className="explore-panel card" aria-live="polite">
-          {meta && selected ? (
-            <>
-              <button className="modal-close" onClick={() => setSelected(null)} aria-label="섬 선택 해제">×</button>
-              <div className="ep-head" style={{ background: meta.color }}>
-                <Island cat={selected} top={meta.color} side={meta.deep} size={170} />
+      <div className="atlas-spread">
+        <TreasureMap counts={counts} selected={selected} onSelect={pick} title="보물지도에서 체험단 카테고리 선택" />
+        <div className="atlas-directory">
+          <h1>보물지도</h1>
+          <ol aria-label="섬별 모집 중인 체험단 수">
+            {atlasOrder.map((cat,i)=><li key={cat}>
+              <button onClick={()=>pick(cat)} aria-pressed={selected===cat}>
+                <span>0{i+1}</span>{categoryById(cat).island}
+                {counts[cat] !== undefined && <b aria-label={`모집 중 ${counts[cat]}건`}>{counts[cat]}</b>}
+              </button>
+            </li>)}
+          </ol>
+          <div ref={panel} className="atlas-details" aria-live="polite">
+            {meta && selected ? (
+              <>
+                <button className="modal-close" onClick={() => setSelected(null)} aria-label="섬 선택 해제">×</button>
+                <h2 className="h2" tabIndex={-1} style={{ outline: 'none' }}>{meta.island}</h2>
+                <p className="muted small">{meta.blurb}</p>
+                {localCampaignMode ? <LocalIslandList cat={selected} state={server} retry={() => setRev(r => r + 1)} /> : <ul className="ep-list">
+                  {camps.map(c => {
+                    const st = campaignStatus(c);
+                    return (
+                      <li key={c.id}><Link to={'/experiences/' + c.slug} className={'ep-item is-' + st}>
+                        <span className="ep-photo"><ProductPhoto campaign={c} /></span>
+                        <span className="ep-txt"><small>{brandById(c.brandId).name} · {st === 'open' ? dday(c.recruitEnd) : st === 'upcoming' ? '모집 예정' : '모집 마감'}</small><b>{c.title}</b></span>
+                        <StampCount n={c.stamps} label={false} />
+                      </Link></li>
+                    );
+                  })}
+                </ul>}
+                <Link to={islandHref(selected)} className="btn btn-primary btn-block">{meta.island} 체험단 모두 보기</Link>
+              </>
+            ) : (
+              <div>
+                <h2 className="h3">어느 섬으로 갈까요?</h2>
+                <p className="muted">지도나 목록에서 섬을 선택해 보세요. 숫자는 지금 모집 중인 체험단 수예요.</p>
               </div>
-              <p className="en tiny muted" style={{ margin: '12px 0 0' }}>{meta.en}</p>
-              <h2 className="h2" tabIndex={-1} style={{ outline: 'none' }}>{meta.island}</h2>
-              <p className="muted small">{meta.blurb}</p>
-              {localCampaignMode ? <LocalIslandList cat={selected} state={server} retry={() => setRev(r => r + 1)} /> : <ul className="ep-list">
-                {camps.map(c => {
-                  const st = campaignStatus(c);
-                  return (
-                    <li key={c.id}><Link to={'/experiences/' + c.slug} className={'ep-item is-' + st}>
-                      <span className="ep-photo"><ProductPhoto campaign={c} /></span>
-                      <span className="ep-txt"><small>{brandById(c.brandId).name} · {st === 'open' ? dday(c.recruitEnd) : st === 'upcoming' ? '모집 예정' : '모집 마감'}</small><b>{c.title}</b></span>
-                      <StampCount n={c.stamps} label={false} />
-                    </Link></li>
-                  );
-                })}
-              </ul>}
-              <Link to={islandHref(selected)} className="btn btn-primary btn-block">{meta.island} 체험단 모두 보기</Link>
-            </>
-          ) : (
-            <div className="ep-empty">
-              <Mascot pose="discover" size={110} />
-              <h2 className="h3">어느 섬으로 갈까요?</h2>
-              <p className="muted small">지도에서 섬을 누르거나 아래에서 골라 보세요.</p>
-              <ul className="ep-cats">
-                {CATEGORIES.filter(c => c.id !== 'etc').map(c => (
-                  <li key={c.id}><button className="chip" onClick={() => pick(c.id as Cat)} style={{ background: c.color }}>{c.island}{counts[c.id] !== undefined && <b className="num">{counts[c.id]}</b>}</button></li>
-                ))}
-              </ul>
-              <Link to={islandHref('etc')} className="link small link-solo">기타 체험단 (서비스·정보 글) 보기</Link>
-            </div>
-          )}
+            )}
+          </div>
+          <div className="atlas-extras">
+            <Link to={islandHref('etc')} className="link small">기타 체험단 보기</Link>
+            <button onClick={()=>setChest(true)} className="btn btn-sm btn-yellow">보물상자 열기</button>
+          </div>
         </div>
       </div>
       {chest && (

@@ -216,24 +216,13 @@ export const STICKER_ART: Record<string, ReactNode> = {
     <path d="M24 62c0-6 2-10 6-14" {...shine} />
   </g>,
   medal: <g>
-    <path d="M32 8h14l10 32H42z" fill={C.sky} {...k} />
-    <path d="M68 8H54L44 40h14z" fill={C.pink} {...k} />
-    <circle cx="50" cy="62" r="26" fill={C.butter} {...k} />
-    <circle cx="50" cy="62" r="17" fill={C.butterD} {...k2} />
-    <text x="50" y="71" textAnchor="middle" fontFamily="Fredoka, Jua, sans-serif" fontWeight="700" fontSize="24" fill={C.ink}>1</text>
+    <ellipse cx="50" cy="50" rx="47" ry="37" fill={C.pink}/>{[0,1,2].map(t=><ellipse key={t} cx="50" cy="50" rx={41-t*5} ry={30-t*5} fill="none" stroke={C.ink} strokeWidth="2"/>)}<text x="50" y="59" fontFamily="var(--f-en)" textAnchor="middle" fontSize="25">S.P.</text>
   </g>,
   compass: <g>
-    <circle cx="50" cy="52" r="36" fill={C.ivory} {...k} />
-    <circle cx="50" cy="52" r="27" fill="none" {...ink(2)} strokeDasharray="2 6" />
-    <path d="M50 22l9 30H41z" fill={C.coral} {...k2} />
-    <path d="M50 82l-9-30h18z" fill={C.sky} {...k2} />
-    <circle cx="50" cy="52" r="5" fill={C.butter} {...k2} />
-    <circle cx="50" cy="12" r="6" fill={C.butter} {...k2} />
+    <path fill={C.lime} d="M8 9H92V90H8Z"/><path d="M90 22H43C4 22 4 73 41 73H81M66 55L84 73L66 91" fill="none" stroke={C.grape} strokeWidth="12"/><text x="57" y="53" fontFamily="var(--f-en)" fontSize="14" textAnchor="middle">WALK</text>
   </g>,
   star: <g>
-    <path d="M50 10c3 0 5 2 6 5l7 15 17 3c6 1 8 8 3 12L71 57l3 17c1 6-6 10-11 7L50 73l-14 8c-5 3-12-1-11-7l3-17-12-12c-5-4-3-11 3-12l17-3 7-15c1-3 3-5 6-5z" fill={C.butter} {...k} />
-    {face(50, 50, 1.1)}
-    {sparkle(84, 16, .7, C.pink)}
+    <path fill={C.coral} d="M50 4L60 26L88 12L76 40L96 50L73 62L88 88L60 75L50 96L38 74L13 87L26 61L4 50L26 38L11 12L40 26Z"/><path transform="rotate(37 50 50)" fill={C.ink} d="M44 25H56V75H44ZM25 44H75V56H25Z"/><circle cx="50" cy="50" r="10" fill={C.butter}/>
   </g>,
 };
 

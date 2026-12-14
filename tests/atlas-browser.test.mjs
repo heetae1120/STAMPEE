@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium, until } from './helpers/chromium.mjs';
+import { start } from './helpers/server.mjs';
+
+// Uses the service routes and their data. The design comparison has separate fixtures.
+test('Atlas cover, category map, filters and collection dialogs on the service', async t => {
+  const { origin } = await start(t);
+  const { open, cdp, evaluate, click, waitFor, widthFits, exceptions, errors } = await chromium(t, null, { origin });
+  const sizes = [[320, 720], [390, 844], [430, 920], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]];
+  const categories = ['food', 'living', 'beauty', 'home', 'fashion', 'tech'];
+  const size = async (width, height) => {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width <= 760 });
+    await evaluate('document.fonts.ready.then(()=>true)');
+    await evaluate('new Promise(r => requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+  };
+  const checkMap = async (page) => {
+    for (const [width, height] of sizes) {
+      await size(width, height);
+      assert(await widthFits(), page + ' @ ' + width);
+      const map = await evaluate(`(()=>{
+        const rect = document.querySelector('.atlas-map').getBoundingClientRect();
+        const labels = Array.from(document.querySelectorAll('.atlas-label'), el=>el.getBoundingClientRect());
+        const heading = document.querySelector('#hero-title');
+        return {
+          count:labels.length,
+          outside:labels.some(b => b.x<rect.x || b.right>rect.right || b.y<rect.y || b.bottom>rect.bottom),
+          overlap:labels.some((a,i)=>labels.slice(i+1).some(b=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)),
+          wraps:!!heading && heading.offsetHeight > parseFloat(getComputedStyle(heading).lineHeight)*2.1
+        };
+      })()`);
+      assert.deepEqual(map, {count:6, outside:false, overlap:false, wraps:false}, page+' @ '+width);
+    }
+  };
+  await cdp('Emulation.setEmulatedMedia', { features:[{name:'prefers-reduced-motion', value:'reduce'}] });
+  await open('/');
+  await waitFor('.atlas-cover .atlas-stop');
+  await checkMap('cover');
+  assert.equal(await evaluate('document.querySelectorAll(".atlas-cover .island").length'), 2);
+  assert(await evaluate('document.fonts.check(\'40px "Gasoek One"\', "취향을 따라")'));
+  assert.match(await evaluate('document.querySelector(".atlas-food").href'), /category=restaurant,cafe,food$/);
+  await click('.atlas-guide');
+  await waitFor('.hero-pop a[href$="/my/stickerbook"]');
+  await click('.hero-pop .modal-close');
+  await click('.atlas-tools button:last-child');
+  await waitFor('.hero-pop a[href$="/rewards"]');
+  await click('.hero-pop .modal-close');
+  await click('.atlas-link');
+  await waitFor('.atlas-open');
+  await checkMap('full map');
+  assert.equal(await evaluate('document.querySelectorAll(".atlas-open .island").length'), 6);
+  await size(390, 844);
+  for (const [i, key] of categories.entries()) {
+    await click('.atlas-'+key);
+    await waitFor('.atlas-directory li:nth-child('+(i+1)+') [aria-pressed=true]');
+    await waitFor('.atlas-details h2');
+    assert.equal(await evaluate('document.querySelector(".atlas-details h2").textContent'),
+      await evaluate('document.querySelector(".atlas-stop[aria-pressed=true]").ariaLabel.split(" · ")[0]'));
+  }
+  await click('.atlas-directory li:first-child button');
+  await waitFor('.atlas-food[aria-pressed=true]');
+  await click('.atlas-details a.btn-block');
+  await waitFor('.p2-chips');
+  assert.match(await evaluate('location.search'), /category=restaurant,cafe,food/);
+  assert.match(await evaluate('document.querySelector(".p2-chips").innerText'), /맛있는 마을/);
+  await until(widthFits, 'filtered list fits');
+  assert.deepEqual(exceptions, []);
+  assert.deepEqual(errors, []);
+});

@@ -1,4 +1,3 @@
-
 import AdminBusiness from '../business/AdminBusiness';
 import AdminConsole,{sectionFor} from '../admin/Console';
 import {consolePages} from '../admin/pages';
@@ -78,7 +77,7 @@ export default function Operations(){
     </details>}
     {actor&&<ActionForm button="개발 계정 종료" run={()=>change('/dev/logout',{})}>{null}</ActionForm>}
    </section>}
-   {browse&&<section><h1 className="h1">체험단 모집</h1>{!__HOSTED__&&query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
+   {browse&&<section className="atlas-browse"><h1 className="h1">체험단 모집</h1>{!__HOSTED__&&query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
     {/* Banners appear with the results, not above the filters, so a late banner does not push the page down. */}
     {recommended?<><BannerList rows={banners.data}/><Recommendations query={filters} saved={bookmarks} refresh={refresh} revision={rev}/></>:
      campaigns.data&&(banners.data||banners.error)?<><BannerList rows={banners.data}/><CampaignResults rows={campaigns.data} map={query.get('view')==='map'} query={query} bookmarks={bookmarks} refresh={refresh}/></>:!error&&<p role="status">체험단을 불러오는 중…</p>}

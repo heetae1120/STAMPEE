@@ -13,12 +13,12 @@ export interface Category {
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'beauty', name: '뷰티', island: '뷰티의 섬', en: 'Beauty Island', color: '#d9ccfb', deep: '#9b84e6', blurb: '스킨케어, 메이크업, 향기 제품을 써보는 섬' },
-  { id: 'food', name: '푸드', island: '맛있는 마을', en: 'Food Village', color: '#ffc9b8', deep: '#f08f74', blurb: '카페와 식당, 맛있는 간식을 만나는 마을' },
-  { id: 'living', name: '리빙', island: '라이프스타일 숲', en: 'Lifestyle Forest', color: '#c4e6cf', deep: '#7dbd94', blurb: '매일 쓰는 생활용품과 취미 도구의 숲' },
-  { id: 'home', name: '홈데코', island: '홈데코 정원', en: 'Home Garden', color: '#ffe8a8', deep: '#e9c25b', blurb: '집을 꾸미는 소품과 가구가 자라는 정원' },
-  { id: 'fashion', name: '패션', island: '패션 거리', en: 'Fashion Street', color: '#fcc7d8', deep: '#e98fae', blurb: '가방, 신발, 액세서리가 모인 거리' },
-  { id: 'tech', name: '테크', island: '테크 항구', en: 'Tech Harbor', color: '#c3e2f6', deep: '#79b5df', blurb: '작은 기기와 액세서리가 도착하는 항구' },
+  { id: 'beauty', name: '뷰티', island: '뷰티의 섬', en: 'Beauty Island', color: '#ffdc39', deep: '#9b84e6', blurb: '스킨케어, 메이크업, 향기 제품을 써보는 섬' },
+  { id: 'food', name: '푸드', island: '맛있는 마을', en: 'Food Village', color: '#ff99c8', deep: '#f08f74', blurb: '카페와 식당, 맛있는 간식을 만나는 마을' },
+  { id: 'living', name: '리빙', island: '라이프스타일 숲', en: 'Lifestyle Forest', color: '#c1ea47', deep: '#7dbd94', blurb: '매일 쓰는 생활용품과 취미 도구의 숲' },
+  { id: 'home', name: '홈데코', island: '홈데코 정원', en: 'Home Garden', color: '#49b989', deep: '#e9c25b', blurb: '집을 꾸미는 소품과 가구가 자라는 정원' },
+  { id: 'fashion', name: '패션', island: '패션 거리', en: 'Fashion Street', color: '#ffad81', deep: '#e98fae', blurb: '가방, 신발, 액세서리가 모인 거리' },
+  { id: 'tech', name: '테크', island: '테크 항구', en: 'Tech Harbor', color: '#88d4fa', deep: '#79b5df', blurb: '작은 기기와 액세서리가 도착하는 항구' },
   { id: 'etc', name: '기타', island: '작은 정류장', en: 'Little Stop', color: '#efe3d0', deep: '#c7ad88', blurb: '서비스, 정보 글 등 다양한 체험' },
 ];
 

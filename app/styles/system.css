@@ -3,16 +3,16 @@
 
 /* Tabs: one line that scrolls sideways on small screens instead of wrapping into three rows. */
 .ui-tabs { display: flex; gap: var(--s-1); padding: var(--s-1); margin: 0; list-style: none; overflow-x: auto; scrollbar-width: none;
-  background: var(--ivory); border: 1px solid var(--line); border-radius: 999px; max-width: 100%; scroll-padding-inline: var(--s-4); }
+  background: var(--ivory); border: 1px solid var(--line); border-radius: var(--r-sm); max-width: 100%; scroll-padding-inline: var(--s-4); }
 .ui-tabs::-webkit-scrollbar { display: none; }
 .ui-tabs a, .ui-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-4);
-  border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font: inherit; font-size: var(--fs-14); font-weight: 650;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font: inherit; font-size: var(--fs-14); font-weight: 650;
   text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-1), color var(--dur-1); }
 .ui-tabs a:hover, .ui-tabs button:hover { color: var(--ink); background: var(--cream); }
 .ui-tabs [aria-current=page], .ui-tabs [aria-current=true], .ui-tabs [aria-selected=true] { background: var(--grape); color: #fff; }
 .ui-tabs .ui-count { font-family: var(--f-en); font-weight: 700; font-size: var(--fs-12); }
 
-/* Stat tiles: label above a Fredoka number. Only real counts from the server go here. */
+/* Stat tiles: label above a Archivo Black number. Only real counts from the server go here. */
 .ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: var(--s-3); margin: 0; }
 .ui-stat { display: grid; gap: var(--s-1); align-content: start; min-width: 0; padding: var(--s-3) var(--s-4); background: var(--ivory);
   border: 1px solid var(--line); border-radius: var(--r); text-decoration: none; color: var(--ink); }
@@ -33,8 +33,8 @@ a.ui-stat:hover { border-color: var(--line-strong); transform: translateY(-2px);
 .ui-progress { display: grid; gap: 6px; }
 .ui-progress-top { display: flex; justify-content: space-between; gap: var(--s-2); font-size: var(--fs-13); color: var(--ink-2); }
 .ui-progress-top b { font-family: var(--f-en); font-weight: 700; color: var(--ink); }
-.ui-bar { height: 10px; border-radius: 999px; background: var(--neutral-l); overflow: hidden; }
-.ui-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--grape); transform-origin: left; animation: ui-grow var(--dur-3) var(--ease-out); }
+.ui-bar { height: 10px; border-radius: var(--r-sm); background: var(--neutral-l); overflow: hidden; }
+.ui-bar > i { display: block; height: 100%; border-radius: var(--r-sm); background: var(--grape); transform-origin: left; animation: ui-grow var(--dur-3) var(--ease-out); }
 .ui-progress[data-kind=sticker] .ui-bar > i { background: var(--peach); }
 .ui-progress[data-kind=ok] .ui-bar > i { background: var(--ok); }
 @keyframes ui-grow { from { transform: scaleX(0); } }
@@ -79,7 +79,7 @@ a.ui-stat:hover { border-color: var(--line-strong); transform: translateY(-2px);
 .ui-state.is-compact > svg { grid-row: span 3; }
 
 /* Status pill: a dot plus a word, so state is never colour alone. */
-.ui-status { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--neutral-bd);
+.ui-status { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--neutral-bd);
   background: var(--neutral-l); color: var(--neutral-ink); font-size: var(--fs-12); font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .ui-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
 .ui-status[data-tone=ok] { background: var(--ok-l); border-color: var(--ok-bd); color: var(--ok-ink); }

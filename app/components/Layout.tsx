@@ -84,8 +84,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="site-header">
         <div className="wrap">
           <Link to="/" className="brand" aria-label="STAMPY 스탬피 홈">
-            <Mascot pose="idle" size={40} />
-            <span className="brand-word" aria-hidden="true"><b>STAMPY</b><small>스탬피</small></span>
+            <span className="brand-word" aria-hidden="true"><b>STAMPY</b><sup>™</sup></span>
           </Link>
           <nav className="nav" aria-label="주 메뉴">
             {NAV.map(n => <Link key={n.to} to={n.to} aria-current={current(path, search, n.to) ? 'page' : undefined}>{n.label}</Link>)}
@@ -116,7 +115,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <Link to="/my">마이페이지</Link>
               <span className="menu-sep" aria-hidden="true" />
               {MORE.map(n => <Link key={n.to} to={n.to} aria-current={isActive(path, n.to) ? 'page' : undefined}>{n.label}</Link>)}
-              {__HOSTED__ ? <Link to="/my">마이페이지</Link> : localCampaignMode ? <Link to="/campaign-ops">개발 계정</Link> : <>{user?.role === 'admin' && <Link to="/admin">운영 대시보드</Link>}
+              {__HOSTED__ ? null : localCampaignMode ? <Link to="/campaign-ops">개발 계정</Link> : <>{user?.role === 'admin' && <Link to="/admin">운영 대시보드</Link>}
               {!user && <Link to="/login">로그인 · 탐험 시작</Link>}</>}
             </nav>
           </div>

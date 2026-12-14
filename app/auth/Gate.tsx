@@ -2,6 +2,7 @@ import {Privacy} from '../compliance/Privacy';
 import {policyUrl,type Doc} from '../compliance/Common';
 import {useState,useEffect,type ReactNode} from 'react';
 import {api,type Actor} from '../phase02/model';
+import {Island} from '../art/Island';
 import {Mascot} from '../art/Mascot';
 import {Layout} from '../components/Layout';
 import {useLocation} from '../router';
@@ -291,9 +292,17 @@ export default function Gate({children}:{children:ReactNode}){
   const u=st.user;
   if(!special&&u?.ready&&!u.requiredPolicies.length&&(((path.startsWith('/business')||path.startsWith('/checkout/'))&&u.role==='business')||(path.startsWith('/admin')&&u.role==='admin'&&u.mfa)||
       (/^\/(my|rewards)/.test(path)&&u.role==='reviewer')))return children;
-  return <Layout><section className="auth-box card">
-    {!path.startsWith('/admin')&&u?.role!=='admin'&&<Mascot pose="joy" size={80}/>}
-    <Screen path={path} st={st}/>
-    {!u&&path!=='/login'&&<a href="/login">회원 로그인</a>}
-  </section></Layout>;
+  const cover=!u && (path==='/signup'||path==='/login');
+  return <Layout><div className={cover?'atlas-account':undefined}>
+    {cover&&<aside className="atlas-jacket" aria-hidden="true">
+      <b>취향을 따라<br/>동네 한 바퀴.</b>
+      <Island cat={path==='/signup'?'living':'food'} size={360}/>
+      <Mascot pose="flag" size={80}/>
+    </aside>}
+    <section className="auth-box card">
+      {!cover&&!path.startsWith('/admin')&&u?.role!=='admin'&&<Mascot pose="joy" size={80}/>}
+      <Screen path={path} st={st}/>
+      {!u&&path!=='/login'&&<a href="/login">회원 로그인</a>}
+    </section>
+  </div></Layout>;
 }

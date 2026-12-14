@@ -31,7 +31,7 @@ nav button[aria-current],nav button:hover {text-decoration:underline;text-underl
 .link:hover svg,.index button:hover svg,.stop:hover svg {transform:translate(3px,-3px)}
 .guide,.landmark,.sticker,.proof,.proof svg,.guide svg {display:block;width:100%;height:auto}
 .proof {position:relative;color:var(--press);isolation:isolate;transform:rotate(-13deg)}
-.map::after,.table::after,.book::before,.view::after {content:"";position:absolute;inset:0;pointer-events:none;background:url(./press/proof.webp) center/cover;mix-blend-mode:screen}
+.map::after,.table::after,.book::before,.view::after {content:"";position:absolute;inset:0;pointer-events:none;background:url(../../app/art/atlas-ink.webp) center/cover;mix-blend-mode:screen}
 
 .proof text {fill:currentColor;stroke:none;font-family:Archivo;text-anchor:middle}
 .e .proof text {font-family:Georgia,serif;font-weight:bold}

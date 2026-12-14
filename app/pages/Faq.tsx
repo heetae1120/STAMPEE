@@ -14,7 +14,6 @@ export default function Faq() {
       <header className="page-head">
         <div className="wrap">
           <div>
-            <p className="eyebrow">FAQ</p>
             <h1 className="h1">자주 묻는 질문</h1>
             <p className="lead">스티커와 스탬프, 리뷰 검수, 상품 교환에 대해 모았어요.</p>
           </div>

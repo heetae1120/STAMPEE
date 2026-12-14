@@ -23,7 +23,6 @@ export default function HowItWorks() {
       <header className="page-head">
         <div className="wrap">
           <div>
-            <p className="eyebrow">How It Works</p>
             <h1 className="h1">STAMPY 이용 방법</h1>
             <p className="lead">체험단 신청부터 상품 교환까지, 탐험은 이렇게 이어져요.</p>
           </div>
@@ -42,7 +41,7 @@ export default function HowItWorks() {
         </ol>
 
         <section className="section" aria-labelledby="diff-title">
-          <Reveal className="section-head"><p className="eyebrow">Sticker vs Stamp</p><h2 id="diff-title" className="h2">스티커와 스탬프는 달라요</h2></Reveal>
+          <Reveal className="section-head"><h2 id="diff-title" className="h2">스티커와 스탬프는 달라요</h2></Reveal>
           <div className="diff-grid">
             <Reveal className="diff-card card diff-sticker">
               <div className="diff-art"><Sticker art="cake" size={90} tilt={-8} /><Sticker art="camera" size={76} tilt={8} /></div>
@@ -70,7 +69,6 @@ export default function HowItWorks() {
         <section className="section how-fair" aria-labelledby="fair-title">
           <div className="fair-grid">
             <Reveal>
-              <p className="eyebrow">Fair Review Policy</p>
               <h2 id="fair-title" className="h2">솔직한 리뷰가 기본이에요</h2>
               <p className="lead" style={{ marginTop: 12 }}>스탬프는 경험과 성실한 미션 수행에 대한 보상이에요.</p>
               <ul className="check-two">

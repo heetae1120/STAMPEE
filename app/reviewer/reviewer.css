@@ -5,12 +5,12 @@
 .rv-workspace h2,.rv-section h2 {font-size:var(--fs-18)}
 .rv-nav,.rv-tags,.rv-actions,.rv-filters,.rv-checks {display:flex;gap:var(--s-2);flex-wrap:wrap;align-items:center}
 /* Workspace tabs: one scrolling line instead of three wrapped rows on phones. */
-.rv-nav {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:var(--s-1);padding:var(--s-1);margin:var(--s-4) 0 var(--s-2);background:var(--ivory);border:1px solid var(--line);border-radius:999px;scroll-padding-inline:var(--s-4)}
+.rv-nav {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:var(--s-1);padding:var(--s-1);margin:var(--s-4) 0 var(--s-2);background:var(--ivory);border:1px solid var(--line);border-radius:var(--r-sm);scroll-padding-inline:var(--s-4)}
 .rv-nav::-webkit-scrollbar {display:none}
-.rv-nav a {flex:none;display:inline-flex;align-items:center;min-height:var(--tap);padding:0 var(--s-4);border-radius:999px;color:var(--ink-2);font-size:var(--fs-14);font-weight:650;text-decoration:none;white-space:nowrap;transition:background-color var(--dur-1),color var(--dur-1)}
+.rv-nav a {flex:none;display:inline-flex;align-items:center;min-height:var(--tap);padding:0 var(--s-4);border-radius:var(--r-sm);color:var(--ink-2);font-size:var(--fs-14);font-weight:650;text-decoration:none;white-space:nowrap;transition:background-color var(--dur-1),color var(--dur-1)}
 .rv-nav a:hover {background:var(--cream);color:var(--ink)}
 .rv-nav a[aria-current] {background:var(--grape);color:#fff}
-.rv-tags a,.rv-tags span,.rv-pill {display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 var(--s-4);border:1.5px solid var(--line);border-radius:999px;background:var(--ivory);color:var(--ink);font-size:var(--fs-14);font-weight:650;text-decoration:none;white-space:nowrap}
+.rv-tags a,.rv-tags span,.rv-pill {display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 var(--s-4);border:1.5px solid var(--line);border-radius:var(--r-sm);background:var(--ivory);color:var(--ink);font-size:var(--fs-14);font-weight:650;text-decoration:none;white-space:nowrap}
 .rv-tags a:hover {border-color:var(--ink-3)}
 .rv-tags [aria-current] {background:var(--ink);border-color:var(--ink);color:#fff}
 .rv-tags span {min-height:28px;padding:0 var(--s-3);background:var(--neutral-l);border-color:var(--neutral-bd);color:var(--ink-2);font-size:var(--fs-13)}
