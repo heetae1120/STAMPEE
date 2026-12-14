@@ -1,3 +1,4 @@
+import {authorized} from './activation.mjs';
 import {answers} from '../app/data/answers.ts';
 import {catalog} from './compliance/policies.mjs';
 import {approvedMap,publicStates} from './campaigns.mjs';
@@ -21,7 +22,7 @@ const link=(path,label)=>({path,label});
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const json=v=>JSON.stringify(v).replaceAll('<','\\u003c');
 export const searchable=p=>Object.hasOwn(sections,p)||/^\/(?:experiences|guides|partners|places|categories|regions)\/[^/]+$/.test(p);
-export const canIndex=runtime=>runtime.mode==='production'&&runtime.origin.startsWith('https://')&&process.env.SEARCH_INDEXING==='approved';
+export const canIndex=runtime=>runtime.mode==='production'&&authorized(runtime,'indexing')&&runtime.origin.startsWith('https://')&&!new URL(runtime.origin).hostname.endsWith('.github.io')&&process.env.SEARCH_INDEXING==='approved';
 export const robots=(origin,on)=>on?['User-agent: *','Allow: /',...['api/','my','account','business','admin','login','signup','confirm','forgot','onboarding','checkout','rewards'].map(p=>'Disallow: /'+p),'Sitemap: '+origin+'/sitemap.xml'].join('\n'):'User-agent: *\nDisallow: /\n';
 export function sitemap(pages,origin,on){
  const urls=on?[...pages.values()].filter(p=>p.index&&p.path===p.canonical).map(p=>'<url><loc>'+escape(origin+p.path)+'</loc>'+(p.modified?'<lastmod>'+p.modified+'</lastmod>':'')+'</url>'):[];
@@ -101,9 +102,15 @@ export function presentation(p,origin,index){
  if(p.questions)graph.push({'@type':'FAQPage',mainEntity:p.questions.map(({q,a})=>({'@type':'Question',name:q,acceptedAnswer:{'@type':'Answer',text:a}}))});
  return {...p,url,head:title,descriptionTag:description,card:image,robots:index&&p.index&&p.canonical===p.path?'index,follow':'noindex,nofollow',schema:{'@context':'https://schema.org','@graph':graph}};
 }
+export function verificationTags(p,e=process.env){
+ if(p.path!=='/'||p.robots!=='index,follow')return '';
+ return [['google-site-verification',e.GOOGLE_SITE_VERIFICATION],['naver-site-verification',e.NAVER_SITE_VERIFICATION]]
+   .filter(([,token])=>typeof token==='string'&&/^[a-zA-Z0-9_-]{8,160}$/.test(token))
+   .map(([name,token])=>'<meta name="'+name+'" content="'+token+'">').join('');
+}
 export function renderPublic(shell,p){
  const meta={'og:title':p.head,'og:description':p.descriptionTag,'og:image':p.card,'og:url':p.url,'og:type':'website'};
- const head='<title>'+escape(p.head)+'</title><link rel="canonical" href="'+escape(p.url)+'">'+
+ const head=verificationTags(p)+'<title>'+escape(p.head)+'</title><link rel="canonical" href="'+escape(p.url)+'">'+
    Object.entries(meta).map(([k,v])=>'<meta property="'+k+'" content="'+escape(v)+'">').join('')+
    '<meta name="twitter:card" content="summary_large_image"><meta name="description" content="'+escape(p.descriptionTag)+'">'+
    '<script type="application/ld+json">'+json(p.schema)+'</script><script id="discovery" type="application/json">'+json(p)+'</script>';

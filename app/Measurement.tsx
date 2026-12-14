@@ -1,9 +1,10 @@
+import {browserTags} from './data/tags';
 import {useState,useEffect,useRef} from 'react';
 import {api} from './phase02/model';
 import {useLocation} from './router';
 import {attribution} from './data/attribution';
 
-type Consent={enabled:boolean;analytics:boolean;ads:boolean;version:string;maintenance?:boolean};
+type Consent={tags?:{ga?:string;gtm?:string;pixel?:string};enabled:boolean;analytics:boolean;ads:boolean;version:string;maintenance?:boolean};
 function touch(){
  const section=location.pathname.split('/')[1];
  const landing=location.pathname.startsWith('/experiences/')?'campaign':section==='regions'?'region':section==='categories'?'category':section||'home';
@@ -17,6 +18,11 @@ export default function Measurement(){
  const {path,full}=useLocation();
  const [state,set]=useState<Consent>(),[busy,wait]=useState(false),[note,status]=useState('');
  const previous=useRef('');
+ useEffect(()=>{
+   if(!state?.tags||!state.enabled||!state.analytics||location.search||location.hash||
+     !['/','/explore','/experiences','/brands','/products'].includes(path))return;
+   return browserTags({...state.tags,analytics:true,ads:state.ads});
+ },[state,path,full]);
  useEffect(()=>{
    const controller=new AbortController();
    api<Consent>('/tracking',undefined,'GET',controller.signal).then(set,()=>{});

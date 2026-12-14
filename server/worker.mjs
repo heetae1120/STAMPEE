@@ -1,3 +1,4 @@
+import {conversionDelivery} from './conversion-delivery.mjs';
 import {drainMail} from './transaction-mail.mjs';
 import {recoverObject,recoverIdentities} from './intents.mjs';
 import {identityProvider} from './auth/provider.mjs';
@@ -40,6 +41,7 @@ async function main(){
       try{
         for(let i=0;i<10&&!stop;i++)if(!await drainMail(db,c))break;
       }catch{log('mail_worker_error',c.mode)}
+      try{await conversionDelivery(db,c,process.env)}catch{log('conversion_worker_error',c.mode)}
       let job;
       while(!stop && (job=await runOne(db,tasks))){
         if(job.status!=='done')log(job.kind+'_error',c.mode,job.id);

@@ -1,3 +1,4 @@
+import {authorized} from './activation.mjs';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {attribution} from '../app/data/attribution.ts';
 import {requireThat,choice,yes,uuid} from './validation.mjs';
@@ -5,7 +6,7 @@ import {requireThat,choice,yes,uuid} from './validation.mjs';
 const one=async(tx,sql,args=[])=>(await tx.query(sql,args)).rows[0];
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const token=req=>digest(/(?:^|;\s*)stampy_metrics=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie??'')?.[1]||'');
-const policy=async tx=>'local-v1/'+(await one(tx,`SELECT version FROM policy_versions WHERE policy='marketing' AND status='published'
+const policy=async tx=>(process.env.APP_ENV==='production'?'production-v1/':'local-v1/')+(await one(tx,`SELECT version FROM policy_versions WHERE policy='marketing' AND status='published'
  AND (effective_on<=(now() AT TIME ZONE 'Asia/Seoul')::date OR created_by IS NULL) ORDER BY published_at DESC LIMIT 1`))?.version;
 export async function paused(tx,key){
  return (await one(tx,"SELECT value FROM platform_settings WHERE key=$1",['pause.'+key]))?.value===true;
@@ -14,7 +15,8 @@ export async function guard(tx,key){
  requireThat(!await paused(tx,key),'점검 중이에요. 기존 내역은 계속 확인할 수 있어요.',503,'PAUSED');
 }
 const member=tx=>tx.member?.account_id??null;
-const allowed=async tx=>tx.mode==='test'&&tx.native&&tx.member?.role!=='admin'&&!await paused(tx,'tracking');
+const live=()=>authorized({hosted:true,mode:'production'},'tracking')&&process.env.APP_ENV==='production'&&!!process.env.MEASUREMENT_POLICY;
+const allowed=async tx=>(tx.mode==='test'||tx.mode==='production'&&live()&&await policy(tx)===process.env.MEASUREMENT_POLICY)&&tx.native&&tx.member?.role!=='admin'&&!await paused(tx,'tracking');
 async function session(tx,req){
  return one(tx,`SELECT * FROM measurement_sessions WHERE digest=$1 AND expires_at>now()
    AND member_id IS NOT DISTINCT FROM $2::text AND policy=$3 FOR UPDATE`,[token(req),member(tx),await policy(tx)]);
@@ -35,7 +37,10 @@ export async function bindTracking(tx,req,id){
 }
 export async function state({tx,req}){
  const enabled=await allowed(tx),s=enabled?await session(tx,req):null;
- return {enabled,analytics:!!s?.analytics,ads:!!s?.ads,version:await policy(tx),maintenance:await paused(tx,'maintenance')};
+ const tags=enabled&&tx.mode==='production'&&s?.analytics?{
+  ga:process.env.GA4_MEASUREMENT_ID,gtm:process.env.GTM_CONTAINER_ID,pixel:s.ads?process.env.META_PIXEL_ID:undefined
+ }:undefined;
+ return {enabled,tags,analytics:!!s?.analytics,ads:!!s?.ads,version:await policy(tx),maintenance:await paused(tx,'maintenance')};
 }
 export async function consent({tx,req,res,b,now}){
  const analytics=yes(b.analytics,'analytics'),ads=yes(b.ads,'ads'),id=member(tx);
@@ -50,11 +55,13 @@ export async function consent({tx,req,res,b,now}){
  return {analytics,ads,version,enabled:await allowed(tx)};
 }
 
-async function write(tx,s,name,actor,source,{campaign,product,order,amount,mode='LOCAL',key=randomUUID(),when}={}){
+async function write(tx,s,name,actor,source,{campaign,product,order,amount,mode=live()?'PRODUCTION':'LOCAL',key=randomUUID(),when}={}){
  const row=await one(tx,`INSERT INTO measurement_events(session_id,name,actor_type,origin,attribution,consent,campaign_id,product,order_id,amount,mode,dedupe,occurred_at)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,coalesce($13::timestamptz,now())) ON CONFLICT DO NOTHING RETURNING id`,
  [s.id,name,actor,source,{first:s.first_touch,last:s.last_touch},{analytics:true,ads:s.ads,policy:s.policy},
  campaign??null,product??null,order??null,amount??null,mode,key,when??null]);
+ if(row&&name==='purchase'&&mode==='PRODUCTION'&&source==='server'&&s.ads&&live())
+   await tx.query('INSERT INTO conversion_delivery(event_id) VALUES($1) ON CONFLICT DO NOTHING',[row.id]);
  return {recorded:!!row};
 }
 const client=['page_view','view_campaign_list','view_campaign','view_map','search_campaign','application_start',
@@ -74,7 +81,7 @@ export async function receive({tx,b,req}){
 }
 // Optional measurement may neither commit a rolled-back conversion nor abort a sale.
 export async function conversion(tx,id,name,data={}){
- if(!tx.native||!id||!name||process.env.APP_ENV!=='test')return;
+ if(!tx.native||!id||!name||process.env.APP_ENV!=='test'&&!live())return;
  await tx.exec('SAVEPOINT optional_conversion');
  try{
    const s=await one(tx,`SELECT s.*,m.role FROM measurement_sessions s JOIN members m ON m.account_id=s.member_id
@@ -91,7 +98,7 @@ export async function conversion(tx,id,name,data={}){
 }
 export async function saleConversion(tx,o,kind,when,amount,ref){
  const name={approved:'purchase',promotion:'free_promotion',refunded:'refund',created:'begin_checkout',consumed:'campaign_published'}[kind];
- if(!name||!['MOCK','TEST'].includes(o.mode))return;
+ if(!name||!(process.env.APP_ENV==='test'?['MOCK','TEST'].includes(o.mode):live()&&o.mode==='PRODUCTION'))return;
  const data={order:o.id,campaign:o.campaign_id,amount,mode:o.mode,key:kind==='refunded'?ref:o.id,when};
  await conversion(tx,o.buyer,name,data);
  if(kind==='approved'&&await one(tx,`SELECT 1 FROM sale_orders o JOIN sale_payments p ON p.order_id=o.id

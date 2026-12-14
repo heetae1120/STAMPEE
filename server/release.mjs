@@ -1,3 +1,4 @@
+import {authorized} from './activation.mjs';
 import {readDecisions,recordDecision} from './decisions.mjs';
 import {can,requirePermission} from './admin-permissions.mjs';
 import {finance} from './commerce/finance.mjs';
@@ -13,7 +14,7 @@ async function marketing({tx,actor,query,now}){
  const period=resolvePeriod(query,now);
  const events=await rows(tx,`SELECT e.session_id,e.name,e.mode,e.attribution FROM measurement_events e
  JOIN measurement_sessions s ON s.id=e.session_id WHERE s.expires_at>now() AND ($1::timestamptz IS NULL OR e.occurred_at>=$1)
- AND e.occurred_at<$2 AND e.mode=ANY($3)`,[period.start,period.end,tx.mode==='test'?['LOCAL',tx.gateway?.mode??'OFF']:[]]);
+ AND e.occurred_at<$2 AND e.mode=ANY($3)`,[period.start,period.end,tx.mode==='test'?['LOCAL',tx.gateway?.mode??'OFF']:authorized(tx.runtime,'tracking')?['PRODUCTION']:[]]);
  const visits=new Set(),sessions=new Map(),counts={},channels={};
  for(const e of events){
    const first=query.get('model')==='first';

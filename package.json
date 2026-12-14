@@ -47,6 +47,11 @@
     "test:rc": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/rc-activation.test.mjs tests/rc-browser.test.mjs tests/rc-faults.test.mjs tests/rc-inventory.test.mjs tests/rc-operations.test.mjs tests/rc-webhook.test.mjs",
     "test:rc-pdf": "node --env-file=.stampy-local/auth.env --test tests/rc-pdf.test.mjs",
     "test:release-readiness": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/seo.test.mjs tests/marketing.test.mjs tests/release*.test.mjs",
+    "test:phase12-5": "node --test --test-concurrency=1 tests/phase12-5.test.mjs tests/atlas-browser.test.mjs && node --env-file=.stampy-local/auth.env --test tests/release-browser.test.mjs",
+    "test:notification-worker": "node --env-file=.stampy-local/auth.env --test tests/notification-worker.test.mjs",
+    "test:payment-contract": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/payment-contract.test.mjs tests/payment-gateway.test.mjs tests/rc-webhook.test.mjs",
+    "test:activation-security": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/activation-security.test.mjs tests/rc-activation.test.mjs",
+    "test:production-readiness": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/activation-security.test.mjs tests/notification-worker.test.mjs tests/payment-contract.test.mjs tests/render-lease.test.mjs tests/marketing-activation.test.mjs",
     "test:auth": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/auth*.test.mjs"
   },
   "dependencies": {

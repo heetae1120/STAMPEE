@@ -1,5 +1,5 @@
 import {configured} from '../server/marketing-providers.mjs';
-import {approvals} from '../server/activation.mjs';
+import {approvals,paymentReview} from '../server/activation.mjs';
 import {webhookConfig} from '../server/commerce/webhook.mjs';
 import {migrate} from '../server/db.mjs';
 import {decisions} from '../server/decisions.mjs';
@@ -48,6 +48,20 @@ async function diagnose(){
     result.push({...row(service,provider,missing,status),phase09bTestEvidence:evidence});
   }
   result.push({...row('PG readiness',c.selected.PAYMENT,[],'BLOCKED'),...diagnostic()});
+  result.push({...row('Payment approvals','release',[],'BLOCKED'),pending:Object.keys(paymentReview).filter(k=>!paymentReview[k])});
+  for(const [service,keys,evidence] of [
+    ['Domain',['APP_BASE_URL','PUBLIC_SITE_URL'],'CONFIGURATION_REQUIRED'],
+    ['Hosting',['BUILD_VERSION'],'EXTERNAL_VALIDATION_REQUIRED'],
+    ['Transaction mail',['EMAIL_FROM','RESEND_API_KEY','TRANSACTION_SEND_ENABLED'],'MOCK_VERIFIED'],
+    ['Private evidence',['SUPABASE_URL','SUPABASE_SERVER_SECRET_KEY','EVIDENCE_STORAGE_APPROVED'],'LOCAL_VERIFIED'],
+    ['Business registry',['NTS_SERVICE_KEY','NTS_LOOKUP_ENABLED'],'MOCK_VERIFIED'],
+    ['GA4',['GA4_MEASUREMENT_ID'],'MOCK_VERIFIED'],['GTM',['GTM_CONTAINER_ID'],'MOCK_VERIFIED'],
+    ['Meta Pixel',['META_PIXEL_ID'],'MOCK_VERIFIED'],['Meta CAPI',['META_PIXEL_ID','META_CAPI_ACCESS_TOKEN','META_GRAPH_VERSION','MEASUREMENT_POLICY'],'EXTERNAL_VALIDATION_REQUIRED'],
+    ['Search ownership',['GOOGLE_SITE_VERIFICATION','NAVER_SITE_VERIFICATION'],'APPROVAL_REQUIRED']
+  ]){
+    const missing=keys.filter(k=>!e[k]);
+    result.push({...row(service,'static',missing,missing.length?'NOT_CONFIGURED':'APPROVAL_REQUIRED'),evidence,externalVerified:false});
+  }
   const invalid=[];
   const check=(key,rule)=>{if(e[key]&&!rule.test(e[key]))invalid.push(key)};
   for(const key of ['SESSION_SECRET','ENCRYPTION_KEY'])check(key,/^[0-9a-f]{64}$/i);
