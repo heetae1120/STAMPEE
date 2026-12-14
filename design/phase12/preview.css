@@ -1,0 +1,383 @@
+@font-face{font-family:Body;src:url(../../assets/fonts/PretendardVariable.woff2);font-weight:100 900;font-display:swap}
+@font-face{font-family:Poster;src:url(./fonts/gasoekone.woff);font-display:swap}
+@font-face{font-family:Club;src:url(./fonts/gowunbatang.woff);font-weight:700;font-display:swap}
+@font-face{font-family:Archivo;src:url(./fonts/archivoblack.woff);font-display:swap}
+@font-face{font-family:DM;src:url(./fonts/dmserifdisplay.woff);font-display:swap}
+* {box-sizing:border-box}
+body,h1,h2,p,ol {margin:0;padding:0}
+body {font:16px/1.55 Body,sans-serif;letter-spacing:-.025em;word-break:keep-all}
+button {font:inherit;letter-spacing:inherit;border:none;background:none;color:inherit;cursor:pointer;padding:0;min-width:40px;min-height:40px}
+button:focus-visible {outline:3px solid currentColor;outline-offset:3px}
+button:focus-visible:active {outline-offset:0}
+img,svg {display:block}
+.sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.issue {--base:#f9f8ee;--ink:#111510;--accent:#1e41d6;--line:#131613;--press:#573397;--header:84px;--pad:4.2vw;
+  --tall:clamp(660px,calc(100svh - var(--header)),1000px);color:var(--ink);background:var(--base);min-height:100svh}
+.e {--base:#f5f0e0;--ink:#213c31;--accent:#993c22;--line:#797b64;--press:#9c3227;--pad:5vw}
+.f {--base:#fff9e9;--ink:#181821;--accent:#253dac;--line:var(--ink);--press:#3b308b}
+header,nav,.chooser,.index button,.link,.compass,.compass span,.number,.stop span,.result {display:flex;align-items:center}
+header {height:var(--header);border-bottom:1.6px solid var(--line);padding-inline:var(--pad);gap:5vw;position:relative;z-index:4}
+.word {font:clamp(30px,3vw,52px)/1 Archivo;letter-spacing:-.085em;display:flex;align-items:flex-start}
+.word sup {font:bold 14px Body;margin:3px 0 0 5px}
+nav {gap:clamp(28px,3.5vw,68px);font-size:17px;font-weight:670}
+nav button[aria-current],nav button:hover {text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px}
+.chooser {margin-left:auto;font-weight:680;gap:2px}
+.chooser span {margin-right:14px;font-size:14px}
+.chooser button {font:17px Archivo}
+.chooser button[aria-pressed=true] {color:var(--base);background:var(--ink)}
+.chooser button:not([aria-pressed=true]):hover {outline:1px solid}
+.link {display:inline-flex;font-size:20px;gap:24px;font-weight:720;border-bottom:2px solid;padding:8px 0;color:var(--accent)}
+.link svg,.index svg,.stop svg {transition:transform .2s}
+.link:hover svg,.index button:hover svg,.stop:hover svg {transform:translate(3px,-3px)}
+.guide,.landmark,.sticker,.proof,.proof svg,.guide svg {display:block;width:100%;height:auto}
+.proof {position:relative;color:var(--press);isolation:isolate;transform:rotate(-13deg)}
+.map::after,.table::after,.book::before,.view::after {content:"";position:absolute;inset:0;pointer-events:none;background:url(./press/proof.webp) center/cover;mix-blend-mode:screen}
+
+.proof text {fill:currentColor;stroke:none;font-family:Archivo;text-anchor:middle}
+.e .proof text {font-family:Georgia,serif;font-weight:bold}
+.sticker {filter:drop-shadow(1px 2px 0 #14110a24)}
+.sticker text {font-family:Archivo;text-anchor:middle}
+.e .sticker text {font-family:Georgia,serif;font-weight:bold}
+.intro {position:relative;z-index:1}
+.intro h1,.directory h1 {font:clamp(58px,5.7vw,120px)/1.12 Poster,Body;letter-spacing:.006em}
+.intro h1 span {color:var(--accent)}
+.intro p {font-size:clamp(17px,1.35vw,23px);margin:28px 0 25px;font-weight:490;line-height:1.6}
+.index {display:grid;font-weight:590}
+.index button {gap:16px;border-top:1px solid var(--line);padding-block:14px;min-height:54px}
+.index button:last-child {border-bottom:1px solid var(--line)}
+.index button span:first-child {font:bold 14px monospace;color:var(--accent)}
+.index button span:nth-child(3) {font-size:14px;font-weight:450}
+.index button b {font-size:17px;font-weight:690}
+.index svg {width:19px;height:19px;margin-left:auto}
+.atlas {display:grid;grid-template-columns:43% 57%;min-height:var(--tall)}
+.contents,.binding {padding:clamp(36px,5vh,76px) var(--pad);display:flex;flex-direction:column;justify-content:space-between;gap:36px}
+.compass {color:var(--accent);justify-content:space-between}
+.compass svg {width:clamp(45px,4.3vw,84px)}
+.compass span {gap:14px;font:18px Archivo;letter-spacing:-.04em}
+.compass i {display:block;width:55px;height:2px;background:currentColor}
+.d .contents {border-right:2px solid var(--ink)}
+/* The atlas shares one coordinate grid between the cover and the expanded index. */
+.map {background:var(--accent);position:relative;isolation:isolate;color:var(--base);width:100%;overflow:hidden}
+.zone2 .caption,.zone3 .caption,.zone4 .caption,.zone5 .caption {padding:3px 4px;background:var(--accent)}
+.e .site:nth-child(n+5) .caption {background:#e9dfbf}
+.f .site:nth-child(n+5):not([aria-pressed=true]) .caption {background:#b8dda4}
+.map::after {background-size:480px;opacity:.16;z-index:2}
+.compactTrail {display:none}
+.sea {position:absolute;inset:0;width:100%;height:100%}
+.sea text,.corner {font:600 13px monospace;letter-spacing:.08em}
+.corner {position:absolute;right:4%;top:4%}
+.map .guide {position:absolute;left:48%;top:50%;width:10%;transform:translate(-50%,-50%) rotate(8deg);pointer-events:none}
+.site {position:absolute;translate:-50% -50%;display:flex;align-items:center;justify-content:center}
+.zone0,.zone1 {display:block;width:46%}
+.zone0 {left:27%;top:32%}
+.zone1 {left:73%;top:70%}
+.site .landmark {height:min(29vw,37vh);min-height:190px;max-height:400px;transition:transform .25s ease-out}
+.site:hover .landmark,.site:focus-visible .landmark {transform:translateY(-4px)}
+.zone2 {left:86%;top:21%}
+.zone3 {left:11%;top:85%}
+.zone4 {left:36%;top:79%}
+.zone5 {left:65%;top:26%}
+.caption {display:inline-flex;align-items:center;gap:7px;font-size:15px;font-weight:700;white-space:nowrap}
+.caption b {font:13px Archivo}
+.zone0 .caption,.zone1 .caption {background:var(--base);color:var(--ink);padding:6px 14px;font-size:18px;margin-top:6px;transform:rotate(-3deg)}
+.zone1 .caption {transform:rotate(3deg)}
+.d .site[aria-pressed=true] .caption {background:#ffde33;color:var(--ink);padding:6px 12px}
+.site:hover .caption {text-decoration:underline;text-underline-offset:4px}
+.d .site:nth-child(n+5) b {border:1px solid;border-radius:50%;line-height:28px;width:30px}
+.openMap {display:grid;grid-template-columns:64% 36%;min-height:var(--tall)}
+.directory {padding:clamp(30px,5vw,90px) 3.5vw;display:flex;flex-direction:column;justify-content:center;gap:36px}
+.directory h1 {font-size:clamp(46px,4.2vw,78px)}
+.directory ol {list-style:none;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid;column-gap:12px}
+.directory li {border-bottom:1px solid var(--line)}
+.directory ol button {font-size:clamp(15px,1.25vw,22px);font-weight:620;display:flex;align-items:center;gap:10px;width:100%;min-height:54px;white-space:nowrap}
+.directory ol button span {font:bold 14px monospace}
+.directory ol [aria-pressed=true] {font-weight:850;color:var(--accent)}
+.directory ol [aria-pressed=true] span {padding:3px;background:var(--accent);color:var(--base)}
+.story {min-height:240px}
+.placeTitle {font-weight:700;color:var(--accent)}
+.story h2 {margin:8px 0 10px;font-size:clamp(25px,2.1vw,43px);letter-spacing:-.045em}
+.story p {max-width:25em}
+.story .link {margin-top:20px;font-size:17px}
+/* Club. Offset paper, guillotine cuts and a photographic contact print. */
+.e header {border-block:4px double var(--line);margin:0 var(--pad);padding:0;gap:0;justify-content:space-between;border-top:0}
+.e .word {font:clamp(38px,3.6vw,68px)/1 DM;color:var(--accent);letter-spacing:-.065em}
+.e .word sup,.f .word sup {display:none}
+.e nav {font:700 18px Club}
+.e .chooser {margin:0}
+.e .chooser button {font:bold 18px Georgia}
+.e .chooser button[aria-pressed=true] {background:var(--accent)}
+.club {display:grid;grid-template-columns:42% 58%;padding:2vw var(--pad);min-height:var(--tall)}
+.binding {padding:1vw 4vw 1vw 0;gap:24px}
+.number {color:var(--accent);font:700 clamp(15px,1.3vw,22px) Club;gap:14px}
+.number i {flex:1;border-top:1px solid}
+.number .guide {width:46px}
+.e .intro h1,.e .directory h1,.e .story h2,.e .leaf h2 {font-family:Club;font-weight:700;line-height:1.26;letter-spacing:-.085em}
+.e .intro h1 {font-size:clamp(57px,5.5vw,120px)}
+.e .intro p {font-weight:450}
+.e .link,.e .index b {font-family:Club;font-weight:700}
+.table {background:#bcc3a0;position:relative;display:grid;place-items:center;overflow:hidden;isolation:isolate}
+.table::after {opacity:.33;background-size:28%}
+.stationery {width:min(100%,calc(100svh - var(--header) - 4vw));position:relative;aspect-ratio:1}
+.slip,.ticket,.photo {position:absolute;box-shadow:1px 4px 6px #28290c26;transition:rotate .24s ease-out}
+.slip:hover,.photo:hover {rotate:0deg}
+.slip {width:42%;top:9%;right:9%;rotate:11deg;background:#f1e4c2;padding:3% 2% 23%;font:700 clamp(14px,1.35vw,25px) Club;color:#344a3a;outline:1px solid;outline-offset:-10px}
+.slip span {display:block;padding:5% 0;border-block:1px solid}
+.slip .landmark {margin:5% 0}
+.photo {background:#fffcf2;padding:2%;width:52%;rotate:-9deg;left:7%;top:15%;font:700 clamp(14px,1.45vw,26px) Club;text-align:left;letter-spacing:-.05em}
+.photo img {width:100%;aspect-ratio:.91;object-fit:cover;filter:saturate(.67) contrast(1.02)}
+.slip span:last-child {margin-left:36%}
+.stationery .sticker {position:absolute;width:20%;left:2%;bottom:7%;rotate:-19deg;pointer-events:none}
+.stationery .proof {position:absolute;top:2%;width:26%;left:31%;mix-blend-mode:multiply;rotate:-6deg;pointer-events:none}
+.ticket {pointer-events:none;width:68%;height:20%;display:flex;align-items:center;background:#f0ae82;right:5%;bottom:6%;rotate:7deg;color:#653124;outline:1px solid;outline-offset:-6px;padding:1% 4%;justify-content:space-between}
+.ticket b {font:clamp(20px,3vw,60px) DM;letter-spacing:-.07em}
+.ticket span {font:700 clamp(11px,1.22vw,24px)/1.4 Club}
+.ticket strong {font:clamp(22px,3.7vw,68px) DM;border-left:1.8px dashed;padding:2% 1% 2% 6%}
+.ticket:before,.ticket:after {content:'';height:22%;aspect-ratio:1;background:#bcc3a0;border-radius:50%;position:absolute;left:-3%}
+.ticket:after {left:97%}
+.e .openMap {padding:3vw var(--pad);grid-template-columns:35% 65%}
+.e .directory {grid-column:1;grid-row:1;padding:0 3vw 0 0}
+.e .map {color:#254333;background:#e9dfbf;outline:4px double;outline-offset:-14px}
+.e .map::after {opacity:.38;background-size:320px}
+.e .caption {font:700 16px Club}
+.e .site[aria-pressed=true] .caption {color:#96351b;box-shadow:0 2px 0}
+.e .caption b {font:bold 14px Georgia}
+/* Illustrated panorama */
+.f {--base:#ffe25c;--header:90px}
+.f header {border-bottom:0}
+.f .word {font:clamp(32px,3.9vw,76px)/.87 Archivo;letter-spacing:-.12em;transform:rotate(-5deg)}
+.f .word span:nth-child(2n+1){transform:rotate(8deg) translateY(-2px)}
+.f .word span:nth-child(4){transform:rotate(-8deg)}
+.f .chooser button[aria-pressed=true] {border-radius:50%;color:var(--base)}
+.promenade {display:flex;flex-direction:column;min-height:var(--tall)}
+.promenade .intro {display:grid;grid-template-columns:63% auto;align-items:end;padding:clamp(16px,3vh,48px) 7% 0}
+.promenade h1 {font-family:Body;font-weight:900;letter-spacing:-.083em;font-size:clamp(64px,6.6vw,130px);line-height:.98;grid-row:1/3;transform:rotate(-3deg)}
+.promenade h1 span {color:#fa5836}
+.promenade h1 br+span {display:none}
+.promenade .intro p {margin:0;align-self:end;font-weight:640}
+.promenade .intro .link {color:var(--ink);justify-self:start;align-self:start;margin-top:16px}
+.view {position:relative;background:var(--base);flex:auto;min-height:34vw;margin-top:0;isolation:isolate;overflow:hidden}
+.view::after {opacity:.14;background-size:390px}
+.ground {position:absolute;width:100%;height:100%;bottom:0;left:0}
+.bird {position:absolute;width:4%;pointer-events:none}
+.bird0 {top:12%;left:31%}
+.bird1 {top:5%;left:65%;rotate:8deg}
+.bird2 {top:20%;left:57%;width:2.7%;rotate:-15deg}
+.stop {position:absolute;bottom:10%;width:33%}
+.stop .landmark {width:100%;transition:transform .2s ease-out}
+.stop:hover .landmark {transform:translateY(-3px)}
+.stop0 {left:6%}
+.stop1 {right:7%;bottom:14%;width:31%}
+.stop span {width:max-content;margin:-5% auto 0;position:relative;gap:14px;font-weight:770;padding:5px 14px;background:#fff9e9;border:2px solid;transform:rotate(-3deg)}
+.stop1 span {transform:rotate(2deg)}
+.stop svg:not(.landmark) {width:18px}
+.view .guide {position:absolute;width:12%;bottom:18%;left:43%;transform:rotate(-12deg)}
+.f .openMap {display:flex;flex-direction:column}
+.f .directory {display:grid;grid-template-columns:22% 33% 36%;gap:4.5%;padding:30px var(--pad);align-items:center;order:-1}
+.f .story {min-height:0}
+.f .story h2 {font-size:23px;margin:0 0 4px}
+.f .story p {font-size:15px}
+.f .story .link {margin:4px 0 0;padding:0}
+.f .map {background:#b8dda4;color:var(--ink);flex:1;min-height:clamp(515px,calc(100svh - 370px),850px)}
+.f .site[aria-pressed=true] .caption {background:var(--ink);color:var(--base)}
+.f .zone0,.f .zone1 {width:36%}
+.f .map .guide {max-width:105px}
+.f .site .landmark {height:min(15vw,23vh);min-height:170px}
+
+/* The stamp and the three die cuts never affect a real account. */
+.album {padding:4vw var(--pad);min-height:var(--tall)}
+.book {width:min(1150px,100%);margin:auto;display:grid;grid-template-columns:42% 58%;position:relative;isolation:isolate}
+.leaf {min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding:clamp(32px,4.2vw,76px);min-height:min(600px,70svh);background:var(--base)}
+.leaf h2 {font:clamp(34px,4vw,66px)/1.18 Poster;margin:30px 0 12px;letter-spacing:.005em}
+.folio,.result {font-weight:690;font-size:15px;letter-spacing:.05em}
+.result,.leaf .link {min-height:52px}
+.album small {display:block;text-align:center;margin-top:24px;font-size:14px}
+.printPad {align-self:center;margin:auto;width:60%;padding-block:20px}
+.printPad:not(.printed) {opacity:.18;filter:grayscale(1)}
+.printed .proof {animation:press .4s cubic-bezier(.38,.02,.45,1.4)}
+.decalRow {display:grid;width:100%;grid-template-columns:repeat(3,1fr);gap:6px;margin:auto 0;padding-block:24px}
+.decal {font-weight:640;font-size:14px}
+.decal .sticker {width:100%;margin:0 auto 12px;rotate:-9deg}
+.decal:nth-child(2) .sticker {rotate:9deg}
+.decal:hover .sticker {translate:0 -3px}
+.decal[aria-pressed=true] .sticker {animation:stick .24s ease-out;filter:drop-shadow(2px 0 0 #fffef4) drop-shadow(-2px 0 0 #fffef4) drop-shadow(0 -2px 0 #fffef4) drop-shadow(0 2px 0 #fffef4) drop-shadow(1px 1px 0 #2d312464)}
+.decal[aria-pressed=true] span {border-bottom:2px solid}
+.decal[aria-pressed=false] .sticker {opacity:.8}
+.book:before {opacity:.22;z-index:2;background-size:430px}
+.d .album {background:var(--accent);color:var(--base)}
+.d .book {color:var(--ink);border:2px solid}
+.d .collection {background:#c1ea47;border-left:2px solid}
+.e .album {background:#c6c8a9}
+.e .book {box-shadow:0 3px 0 #d6c9ae,0 5px 0 var(--ink);border:8px solid var(--ink);grid-template-columns:1fr 1fr}
+.e .leaf {background:#fff9e9;outline:1px solid var(--line);outline-offset:-20px}
+.e .leaf+.leaf {border-left:1px dashed var(--line)}
+.e .decalRow {grid-template-columns:1fr 1fr;margin-block:12px}
+.e .decal .sticker {max-width:144px}
+.e .decal:nth-child(3) {grid-column:1/3;margin-top:-42px;justify-self:center}
+.e .result {margin-top:auto}
+.f .collection {background:#ffadac}
+.f .leaf {border:3px solid}
+.f .leaf+.leaf {border-left:0}
+.f .leaf h2 {font:910 clamp(36px,4vw,80px)/1.1 Body;letter-spacing:-.08em}
+.f .impression {background:#fff9e9}
+.f .decal:nth-child(2) {translate:0 32px}
+.f .decalRow {padding-bottom:50px}
+@keyframes stick {from {transform:scale(1.18) translateY(-10px)}}
+@keyframes press {from {transform:scale(1.35) rotate(-8deg);opacity:.05} 68% {transform:scale(.95) rotate(-14deg)}}
+@media(min-width:921px) {
+  .e .album {padding-block:3vw}
+  .e .leaf {padding-block:clamp(36px,3vw,56px)}
+  .e .decalRow {padding-block:8px}
+}
+@media(min-width:1750px) {
+  .view {min-height:630px}
+  .stop,.stop1 {max-width:560px}
+  .view .guide {width:184px}
+  .f .map {min-height:850px}
+  .intro h1 {font-size:100px}
+}
+@media(max-width:1150px) {
+  .issue {--pad:3.4vw}
+  .contents {padding-right:2.7vw}
+  .directory ol {column-gap:6px}
+  .directory ol button {font-size:14px;gap:5px}
+  .index button {gap:10px}
+  .index button b {font-size:16px}
+  .index button span:nth-child(3) {font-size:13px}
+  .map .caption {font-size:14px}
+  .e .caption {font-size:14px}
+  .intro h1 {font-size:5.95vw}
+  .d .site:nth-child(n+5) b {border:none;width:auto}
+  .e .openMap {grid-template-columns:37% 63%}
+  .e .intro h1 {font-size:5.8vw}
+}
+@media(max-width:920px){
+  .issue {--header:70px;--tall:clamp(580px,calc(88svh - var(--header)),820px)}
+  .chooser span,.index button span:nth-child(3) {display:none}
+  .intro p {font-size:15px}
+  .site .landmark {min-height:0}
+  .caption,.e .caption {gap:3px;font-size:13px}
+  .intro .link {font-size:17px;gap:12px}
+  .number {gap:6px;font-size:14px}
+  .map .guide {width:13%}
+  .zone2 {left:82%}
+  .zone3 {left:14%}
+  .zone4 {left:39%}
+  .zone5 {left:60%}
+  .openMap,.e .openMap,.f .openMap {display:flex;flex-direction:column;gap:0}
+  .openMap .map,.f .map {min-height:0;aspect-ratio:1.4;flex:auto}
+  .openMap .landmark,.f .site .landmark {height:22vw}
+  .directory,.e .directory,.f .directory {display:grid;grid-template-columns:1fr 1fr;gap:16px 36px;padding:30px var(--pad);order:0}
+  .e .directory {padding-inline:0}
+  .directory h1 {display:none}
+  .story {min-height:0}
+  .story h2 {font-size:23px}
+  .story .link {margin-top:4px}
+  .promenade .intro {grid-template-columns:55% auto;padding-top:52px}
+  .promenade h1 {font-size:7.4vw}
+  .view {margin-top:24px;min-height:40vw}
+  .stop,.stop1 {width:35%}
+  .leaf p {font-size:15px}
+  .leaf {min-height:500px}
+  .ticket span {font-size:12px}
+}
+@media(max-width:740px){
+  .trail {display:none}
+  .compactTrail {display:block}
+  .issue {--pad:5.1vw;--header:102px;--tall:auto}
+  header,.e header {display:grid;grid-template-columns:1fr auto;grid-template-rows:60px 42px;gap:0}
+  .word {font-size:29px;justify-self:start;align-items:center}
+  .word sup {align-self:flex-start}
+  .e .word {font-size:36px}
+  .f .word {font-size:34px}
+  .chooser,.e .chooser {grid-area:1/2;justify-self:end}
+  .chooser button {font-size:16px}
+  nav {grid-column:1/3;justify-content:flex-start;gap:30px}
+  nav button,.e nav button {font-size:15px}
+  nav button[aria-current],nav button:hover {text-underline-offset:4px}
+  .atlas,.club {display:flex;flex-direction:column}
+  .contents,.binding {display:contents}
+  .compass {display:none}
+  .intro {padding:28px var(--pad) 24px}
+  .intro h1 {font-size:clamp(45px,11.8vw,74px)}
+  .intro p {font-size:15px;line-height:1.5;margin:15px 0 8px}
+  .link,.intro .link {font-size:16px;padding:4px 0;gap:15px}
+  .link svg {width:21px}
+  .index {order:3;margin:20px var(--pad)}
+  .index button span:nth-child(3) {display:inline}
+  .index button span:nth-child(3) {font-size:13px}
+  .index button b {font-size:15px}
+  .map,.openMap .map,.f .map {aspect-ratio:1.02}
+  .site .landmark,.openMap .landmark,.f .site .landmark {min-height:0;height:31vw;max-height:none}
+  .zone0,.zone1,.f .zone0,.f .zone1 {width:48%}
+  .zone0 {left:26%;top:29%}
+  .zone1 {left:74%;top:71%}
+  .zone0 .caption,.zone1 .caption {padding:3px 6px;margin:0}
+  .map .caption {font-size:12px;gap:4px}
+  .map .caption b,.e .caption b {font-size:12px}
+  .corner,.sea text {font-size:11px}
+  .sea text {font-size:22px}
+  .zone2 {top:22%;left:83%}
+  .zone3 {top:85%;left:17%}
+  .zone4 {top:69%;left:32%}
+  .zone5 {top:35%;left:64%}
+  .map .guide {left:50%;width:14%}
+  .d .site[aria-pressed=true] .caption {padding:3px 6px}
+  .directory,.e .directory,.f .directory {display:flex;flex-direction:column;align-items:stretch;padding-block:22px}
+  .directory ol {order:2}
+  .directory ol button {min-height:44px}
+  .story {font-size:15px}
+  .story h2 {margin:4px 0}
+  .story .link {font-size:15px}
+  .number {padding-top:18px}
+  .number .guide {width:32px}
+  .club {padding:0 var(--pad)}
+  .e .intro {padding:12px 0 22px}
+  .e .intro h1 {font-size:clamp(42px,10.6vw,72px);line-height:1.15}
+  .e .index {margin-inline:0}
+  .e .map {outline-offset:-6px}
+  .e .site .landmark {height:30vw}
+  .e .index button span:nth-child(3) {display:none}
+  .ticket b {font-size:6vw}
+  .ticket span {font-size:12px}
+  .ticket strong {font-size:7vw}
+  .slip {font-size:3vw}
+  .photo {font-size:3.6vw}
+  .stationery {width:100%}
+  .f header {border-bottom:2px solid}
+  .promenade {min-height:calc(100svh - var(--header))}
+  .promenade .intro {display:block;padding:24px var(--pad) 0}
+  .promenade .intro p {margin-top:20px}
+  .promenade .intro .link {margin-top:8px}
+  .promenade h1 {font-size:clamp(42px,12vw,78px)}
+  .view {margin-top:10px;min-height:83vw}
+  .bird {width:7%}
+  .bird1 {left:77%}
+  .bird2 {width:5%;left:60%}
+  .stop,.stop1 {width:46%;bottom:18%}
+  .stop0 {left:0;bottom:28%}
+  .stop1 {right:2%}
+  .stop span {font-size:13px;padding:3px 6px;gap:6px}
+  .stop svg:not(.landmark) {width:14px}
+  .view .guide {width:20%;left:37%;bottom:7%}
+  .album {padding:28px var(--pad)}
+  .book,.e .book {grid-template-columns:100%}
+  .leaf {min-height:0;padding:32px 24px}
+  .leaf h2 {margin:12px 0}
+  .d .collection,.f .leaf+.leaf {border:0;border-top:2px solid}
+  .e .leaf {outline-offset:-10px}
+  .e .leaf+.leaf {border-left:0;border-top:1px dashed}
+  .printPad {max-width:150px}
+  .decal {font-size:13px}
+  .decalRow {gap:0}
+  .leaf .link,.result {min-height:42px}
+  .f .collection {border:3px solid;border-top:0}
+}
+@media(max-width:370px) {
+  .index button span:nth-child(3) {display:none}
+  .ticket span {font-size:12px}
+  .slip span {font-size:11px}
+  .map .caption {gap:2px;letter-spacing:-.045em}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
