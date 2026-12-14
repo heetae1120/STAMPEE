@@ -10,7 +10,7 @@ import { Stat, StateView } from '../components/system';
 // if the server fails, the error is shown and nothing falls back to the public demo store.
 export interface RewardItem {digital?:boolean;id:string;name:string;description:string;cost:number;stock:number;per_account_limit:number|null;redeemed:number}
 interface Catalog {items:RewardItem[];balance:number;enabled:boolean}
-export interface Redemption {digital?:boolean;used_at?:string|null;id:string;item_id:string;item_name:string;cost:number;status:'requested'|'fulfilled'|'cancelled'|'rejected';decision_note:string;created_at:string;updated_at:string}
+export interface Redemption {expires_on?:string;expired?:boolean;digital?:boolean;used_at?:string|null;id:string;item_id:string;item_name:string;cost:number;status:'requested'|'fulfilled'|'cancelled'|'rejected';decision_note:string;created_at:string;updated_at:string}
 
 const statuses={requested:'처리 대기',fulfilled:'지급 완료',cancelled:'취소·환급',rejected:'반려·환급'};
 const tones={requested:'info',fulfilled:'ok',cancelled:undefined,rejected:'warn'} as const;
@@ -81,7 +81,8 @@ export function Redemptions({revision,refresh}:{revision:number;refresh:()=>void
   <DataState state={data} retry={refresh}>{rows=>rows.length?<ul className="rv-list">{rows.map(r=><li key={r.id}>
    <h2 className="h3">{r.item_name} <Badge tone={tones[r.status]}>{statuses[r.status]}</Badge></h2>
    <p className="ac-note">스탬프 {r.cost}개 · 신청 {displayTime(r.created_at)}{r.status!=='requested'?' · 처리 '+displayTime(r.updated_at):''}</p>
-   {r.digital&&r.status==='fulfilled'&&(r.used_at?<p>사용 확인됨</p>:<Voucher id={r.id}/>)}
+   {r.expires_on&&<p>유효기간 {r.expires_on}까지 (한국 기준)</p>}
+   {r.digital&&r.status==='fulfilled'&&(r.used_at?<p>사용 확인됨</p>:r.expired?<p>기간 만료 · 도움이 필요하면 문의해 주세요.</p>:<Voucher id={r.id}/>)}
    {r.decision_note&&r.status!=='requested'&&<p>{r.decision_note}</p>}
    {r.status==='requested'&&<ConsoleForm button="교환 취소" confirm="교환을 취소하고 스탬프를 돌려받을까요?" onDone={refresh}
     run={()=>api('/reviewer/redemptions/'+r.id+'/cancel',{})}/>}

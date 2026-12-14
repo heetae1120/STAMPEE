@@ -96,7 +96,7 @@ function Section({d,session,refresh}:{d:Data;session:ConsoleSession;refresh:()=>
  if(d.costs){const c=d.costs;const editable=can(session,'cost.manage');return <>
    <Table caption="최근 6개월 예산과 비용(원)" head={['월','예산','리워드 교환 원가','STAMPY 운영 비용','미배분','추정 포함','합계','예산 사용률']}
      rows={c.monthly.map(m=>[m.month+(m.partial?' (진행 중)':''),m.budget==null?'미설정':won(m.budget),won(m.redemptionCost)+(m.redemptionsWithoutCost?` · 단가 없음 ${m.redemptionsWithoutCost}건`:''),
-       won(m.operational.stampy),won(m.unattributed),won(m.estimated),won(m.actual),m.budget==null?'-':rate(m.usage)])}/>
+       won(m.operational.stampy),won(m.unattributed),won(m.estimated),won(m.actual),m.budget==null?'-':(m.actual>=m.budget?'소진 · ':'')+rate(m.usage)])}/>
    <p className="ac-note">{c.note} 브랜드·제휴사 부담 비용은 STAMPY 합계에 넣지 않아요.</p>
    {editable&&<div className="an-two">
      <ConsoleForm button="비용 기록 추가" idempotent onDone={refresh} run={f=>send('/admin/console/costs',{month:f.get('month'),category:f.get('category'),

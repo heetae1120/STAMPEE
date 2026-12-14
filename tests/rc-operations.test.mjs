@@ -37,9 +37,15 @@ test('digital reward: reserved stock, private grant, competing issue/use, code r
  await r('ops',desk+'rewards/digital/stock',{delta:2,reason:'입고',idempotencyKey:randomUUID()});
  const redeem=()=>r('reader','/reviewer/rewards/digital/redeem',{expectedCost:3,idempotencyKey:randomUUID()});
  const first=await redeem(),second=await redeem();
+ const month=new Date(Date.now()+9*3600000).toISOString().slice(0,7);
+ await r('ops',desk+'budgets/'+month,{amount:900,reason:'재고 경고 검증'},200,'PATCH');
+ assert.equal((await r('ops',desk+'rewards')).budget.remaining,-100);
  const key=randomUUID().toUpperCase(),grant={voucher:key,reason:key};
  const issue=desk+'redemptions/'+first.id+'/fulfilled',cancel='/reviewer/redemptions/'+second.id+'/cancel';
  const reveal='/reviewer/redemptions/'+first.id+'/reveal';
+ await r('ops',issue,{...grant,expires:'2000-01-01'},422);
+ await r('ops',issue,{...grant,expires:'2050-02-30'},422);
+ grant.expires='2099-01-01';
  const two=await Promise.all([r('ops',issue,grant),r('ops',issue,grant)]);
  assert(!JSON.stringify(two).includes(key));
  assert.equal((await db.query('SELECT * FROM reward_vouchers')).rowCount,1);

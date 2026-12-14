@@ -74,18 +74,20 @@ export async function redeem(tx, actor, itemId, b) {
 export async function myRedemptions(tx, actor) {
   reviewer(actor);
   return (await tx.query(`SELECT id,item_id,item_name,cost,status,decision_note,created_at,updated_at,digital,
+    (SELECT expires_on::text FROM reward_vouchers WHERE redemption_id=r.id) AS expires_on,
+    (SELECT expires_on<(now() AT TIME ZONE 'Asia/Seoul')::date FROM reward_vouchers WHERE redemption_id=r.id) AS expired,
     (SELECT used_at FROM reward_vouchers WHERE redemption_id=r.id) AS used_at FROM reward_redemptions r
     WHERE account_id=$1 ORDER BY created_at DESC, id LIMIT 100`, [actor.id])).rows;
 }
 
-async function closeRedemption(tx, actor, id, status, note, voucher) {
+async function closeRedemption(tx, actor, id, status, note, voucher, expires) {
   const r = (await tx.query('SELECT * FROM reward_redemptions WHERE id=$1 FOR UPDATE', [uuid(id)])).rows[0];
   requireThat(r, '교환 내역을 찾을 수 없어요.', 404, 'NOT_FOUND');
   const strip = (x) => { const { unit_cost, supplier, payer, ...rest } = x; return rest; };
   if (r.status === status) return strip(r);
   requireThat(r.status === 'requested', '이미 처리된 교환이에요.', 409, 'INVALID_STATE');
   if(r.digital && status==='fulfilled'){
-    await issueVoucher(tx,id,voucher);
+    await issueVoucher(tx,id,voucher,expires);
     note='디지털 쿠폰 지급';
   }else requireThat(!voucher,'쿠폰 지급 대상을 확인해 주세요.',422,'VOUCHER');
   let refund = null;
@@ -110,7 +112,7 @@ export async function decideRedemption(tx, actor, id, action, b) {
   requirePermission(actor, 'reward.fulfill');
   const status = choice(action, 'action', ['fulfilled', 'rejected']);
   const note = text(b.reason, 'reason', 500, status === 'rejected');
-  const row = await closeRedemption(tx, actor, id, status, note,b.voucher);
+  const row = await closeRedemption(tx, actor, id, status, note,b.voucher,b.expires);
   await notify(tx, row.account_id, 'reward_' + status, id,
     status === 'fulfilled' ? row.item_name + ' 교환이 완료됐어요.' : row.item_name + ' 교환이 반려되어 스탬프를 돌려드렸어요.', 'reward:' + id + ':' + status);
   return row;
@@ -124,9 +126,17 @@ export async function adminRewards(tx, actor, query) {
     FROM reward_items i ORDER BY i.active DESC, i.cost, i.id`)).rows;
   // Unit cost is internal operating data: only people with cost.read see it.
   if (!can(actor, 'cost.read')) for (const item of items) delete item.unit_cost;
-  const redemptions = (await tx.query(`SELECT r.id,r.digital,r.supplier,r.payer,(SELECT used_at FROM reward_vouchers WHERE redemption_id=r.id) AS used_at,r.account_id,u.nickname,r.item_id,r.item_name,r.cost,r.status,r.decision_note,r.created_at,r.updated_at
+  const redemptions = (await tx.query(`SELECT r.id,r.digital,r.supplier,r.payer,(SELECT expires_on::text FROM reward_vouchers WHERE redemption_id=r.id) AS expires_on,
+    (SELECT expires_on<(now() AT TIME ZONE 'Asia/Seoul')::date FROM reward_vouchers WHERE redemption_id=r.id) AS expired,
+    (SELECT used_at FROM reward_vouchers WHERE redemption_id=r.id) AS used_at,r.account_id,u.nickname,r.item_id,r.item_name,r.cost,r.status,r.decision_note,r.created_at,r.updated_at
     FROM reward_redemptions r JOIN accounts u ON u.id=r.account_id WHERE $1='all' OR r.status=$1 ORDER BY r.created_at, r.id LIMIT 200`, [status])).rows;
-  return { items, redemptions, status };
+  const budget=can(actor,'cost.read')?(await tx.query(`WITH k AS (
+    SELECT date_trunc('month',now() AT TIME ZONE 'Asia/Seoul')::date AS month)
+    SELECT (amount-coalesce((SELECT sum(r.unit_cost) FROM reward_redemptions r
+      WHERE r.status IN ('requested','fulfilled') AND date_trunc('month',r.created_at AT TIME ZONE 'Asia/Seoul')::date=k.month),0)
+      -coalesce((SELECT sum(o.amount) FROM operational_cost_records o WHERE o.month=k.month AND o.payer='stampy'),0))::float8 AS remaining
+    FROM k JOIN reward_budgets USING(month)`)).rows[0]:undefined;
+  return { items, redemptions, status, budget };
 }
 export async function stockHistory(tx, actor, item) {
   requirePermission(actor, 'reward.read');
