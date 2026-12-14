@@ -1,3 +1,4 @@
+import {drainMail} from '../server/transaction-mail.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {lab} from './helpers/identity.mjs';
@@ -26,7 +27,12 @@ test('A–H: opt-in → verified organization, selection, rewards, reports, part
  ctx.purchase=async c=>{order=await pay(ctx,c)};
  const request=async(who,path,body,...rest)=>{
    if(path.endsWith('/selection'))await r('brand',path.replace('/manage/','/business/').replace('/selection','/candidates'),{ids:body.ids});
-   return r(who,path,body,...rest);
+   const result=await r(who,path,body,...rest);
+   if(path.endsWith('/experience')&&body.action==='completed'){
+     await r('rookie','/me/notifications');
+     await r('rookie','/me/notifications');
+   }
+   return result;
  };
  const {campaign:c,applications:a}=await standardCampaign({...ctx,request},{organization_id:brand.organization_id});
  await r('active','/reviewer/applications/'+a.rookie.id,undefined,404);
@@ -72,5 +78,28 @@ test('A–H: opt-in → verified organization, selection, rewards, reports, part
  assert.equal((await r('brand',shop+'orders/'+second.id)).refunded,second.total);
  const fileId=(await db.query('SELECT id FROM private_evidence LIMIT 1')).rows[0].id;
  await r('ops','/evidence/'+fileId+'/ticket',{});
+ // Assert source events, including the same deadline read twice, before dispatch.
+ const mail=await db.query('SELECT template,count(*)::int AS n FROM transaction_mail GROUP BY template');
+ const counts=Object.fromEntries(mail.rows.map(x=>[x.template,x.n]));
+ for(const key of ['application_received','selected','visit_status','review_due','review_changes','review_approved',
+   'stamps_awarded','reward_requested','approved','requested','refunded','report','verification'])assert(counts[key],key);
+ assert.equal(counts.review_due,1);
+ assert.equal(await drainMail(db,ctx.runtime,async()=>new Response(null,{status:429})),'queued');
+ await db.exec("UPDATE transaction_mail SET due_at=now() WHERE attempts=1");
+ let claimed=0;
+ for(let i=0;i<200;i++){
+   const result=await drainMail(db,ctx.runtime);
+   if(!result){
+     const more=await db.query("SELECT 1 FROM transaction_mail WHERE state='queued'");
+     if(!more.rowCount)break;
+     // Simulate the next minute, keeping the actual worker's rate limit.
+     assert.equal((await db.query("SELECT * FROM transaction_mail WHERE claimed_at>now()-interval '1 minute'")).rowCount,30);
+     await db.exec("UPDATE transaction_mail SET claimed_at=now()-interval '2 minutes' WHERE claimed_at IS NOT NULL");
+   }else{assert.equal(result,'accepted');claimed++}
+ }
+ assert.equal(claimed,mail.rows.reduce((sum,r)=>sum+r.n,0));
+ assert.equal((await db.query("SELECT 1 FROM transaction_mail WHERE state='accepted' AND attempts=2")).rowCount,1);
+ assert.equal((await db.query("SELECT 1 FROM delivery_attempts WHERE template='payment' AND state<>'held'")).rowCount,0);
+ console.log('LOCAL_SERVICE_EVENTS',claimed);
  await rehearseRestore(db,t,reader);
 });
