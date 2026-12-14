@@ -2,6 +2,12 @@
 
 ## 현재 개발 단계
 
+**Phase 12.0 · D안 적용** · `feature/phase-12-brand-redesign`
+
+선택된 Contemporary Graphic Atlas 디자인을 공개 페이지, 회원·리뷰어, 사업자, 운영자 화면에 적용했다. [변경 범위와 검수 화면](docs/PHASE_12_D_ROLLOUT.md)에서 데스크톱과 모바일을 비교할 수 있다. `npm run build:app`과 `npm run serve`로 정적 데모를 확인한다. 계정과 역할별 화면은 아래 회원 서버 실행 절차를 따른다. 운영 배포와 결제 활성화는 보류 상태다.
+
+### 기반 버전
+
 **Phase 11.5 · 출시 후보 검증** · 작업 브랜치 `feature/phase-11-5-release-candidate`. [최종 보고서](docs/PHASE_11_5_REPORT.md) · [독립 QA](docs/FINAL_INDEPENDENT_QA_REPORT.md) · [재현 목록](docs/RELEASE_CANDIDATE_MANIFEST.md) · [대표자 매뉴얼](docs/OWNER_INITIAL_SETUP_GUIDE.md)
 
 운영 공개와 결제 활성화는 보류한다. 공개 Pages 데모와 회원 서버는 분리한다. 11.5에서는 비특권 PDF 대체 워커, 원문 서명 검증 대역, 발송 상태, 디지털 쿠폰, 정책 이력, DB 단절 복구와 공개 조회 경합을 보완했다.
