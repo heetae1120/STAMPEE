@@ -1,3 +1,4 @@
+import {drainMail} from './transaction-mail.mjs';
 import {recoverObject,recoverIdentities} from './intents.mjs';
 import {identityProvider} from './auth/provider.mjs';
 import {evidenceStorage} from './storage.mjs';
@@ -36,6 +37,9 @@ async function main(){
           }
         }catch{log('recovery_pending',c.mode)}
       }
+      try{
+        for(let i=0;i<10&&!stop;i++)if(!await drainMail(db,c))break;
+      }catch{log('mail_worker_error',c.mode)}
       let job;
       while(!stop && (job=await runOne(db,tasks))){
         if(job.status!=='done')log(job.kind+'_error',c.mode,job.id);

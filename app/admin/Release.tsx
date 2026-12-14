@@ -29,7 +29,7 @@ export function Marketing(){
  </>}</View></>;
 }
 type Ops={origin:string;mode:string;indexing:boolean;publicPages:number;sitemap:number;tracking:boolean;auth:string;payment:string;configured:Record<string,boolean>;
- db:Record<string,string>;jobs:{kind:string;status:string;count:number}[];recent:{kind:string;attempts:number}[]};
+ mail:{state:string;count:number}[];db:Record<string,string>;jobs:{kind:string;status:string;count:number}[];recent:{kind:string;attempts:number}[]};
 export function Operations(){
  return <View<Ops> path="/admin/console/operations">{(d,refresh)=><>
    <h1 className="h1">시스템 및 외부 연동</h1>
@@ -38,6 +38,8 @@ export function Operations(){
    <p>업무 경고 {d.db.alerts} · 대사 확인 {d.db.reconciliation} · 음수 잔액 {d.db.negative} · 재고 차이 {d.db.stock}</p>
    <h2>작업 처리</h2>
    <p>인증 {d.auth} · 모의 메일 누적 {d.db.email} · 발송 점검 {d.db.mail_attention}건 · 결제 {d.payment} · 운영 결제 차단</p>
+   <p>가입·파일 복구 대기 {d.db.recovery}건 · 거래 메일은 외부 발송 중지</p>
+   {d.mail.map(r=><p key={r.state}>거래 메일 {r.state} · {r.count}건</p>)}
    <p>배포 대상 PDF 작업자 검증 대기</p>
    {d.jobs.map(j=><p key={j.kind+j.status}>{j.kind} · {j.status} {j.count}건</p>)}
    <h2>최근 작업 오류</h2>

@@ -38,7 +38,7 @@ export async function lab(t,mock){
     timer.unref();
     server.once('close',()=>clearTimeout(timer));
   }):undefined);
-  const db=await isolated(t),runtime=config();
+  const db=await isolated(t,{mode:"test"}),runtime=config();
   const base=Date.now();
   const at=h=>new Date(base+h*3600000).toISOString(),clock={now:new Date(base)};
   const errors=[];

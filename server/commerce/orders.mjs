@@ -20,7 +20,8 @@ export async function event(tx,o,kind,actor,now,amount=0,ref='once'){
  await audit(tx,actor,null,'commerce.'+kind,o.id,'서비스 주문 처리',{amount,ref});
  if(messages[kind]){
   const key='sale:'+inserted.id;
-  await notify(tx,o.buyer,'payment',o.id,'시험 주문 '+o.number+' · '+messages[kind],key);
+  await notify(tx,o.buyer,'payment',o.id,(o.mode==='PRODUCTION'?'주문 ':'시험 주문 ')+o.number+' · '+messages[kind],key,
+    ['approved','unknown','requested','refunded'].includes(kind)?kind:'payment');
   await tx.query("INSERT INTO delivery_attempts(template,sale_event,state) VALUES('payment',$1,'held') ON CONFLICT DO NOTHING",[inserted.id]);
   if(o.mode==='MOCK')await tx.query("INSERT INTO email_outbox VALUES($1,'payment',$2,'mock_queued',now()) ON CONFLICT DO NOTHING",[key,o.buyer]);
  }

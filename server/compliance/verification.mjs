@@ -1,5 +1,5 @@
 import {conversion} from '../measurement.mjs';
-import {one,audit} from '../records.mjs';
+import {one,audit,notify} from '../records.mjs';
 import {choice,text,list,uuid,requireThat,invalid} from '../validation.mjs';
 import {address} from '../auth/accounts.mjs';
 import {oneRow,forbidden} from '../auth/security.mjs';
@@ -38,6 +38,10 @@ async function record(tx,actor,c,action,reason){
   if(action==='submit'||action==='approve'){
     const {owner_id}=await one(tx,'SELECT owner_id FROM organization_checks WHERE organization_id=$1',[org]);
     await conversion(tx,owner_id,action==='submit'?'business_verification_submitted':'business_verification_complete',{key:org+':'+c.revision});
+  }
+  if(actor.role==='admin'&&['approve','reject','revise','suspend','revoke','revision','request'].includes(action)){
+    const {owner_id}=await one(tx,'SELECT owner_id FROM organization_checks WHERE organization_id=$1',[org]);
+    await notify(tx,owner_id,'verification',org,'사업자 인증 상태가 변경됐어요. 검수 결과를 확인하세요.','check:'+org+':'+c.version);
   }
   await audit(tx,actor.id,null,'verification.'+action,org,'인증 단계 처리',{state:c.state,revision:c.revision,requestId:tx.requestId});
 }

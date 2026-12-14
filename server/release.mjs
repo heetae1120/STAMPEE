@@ -49,15 +49,17 @@ async function operations({tx,actor,now}){
  const [db]=await rows(tx,`SELECT (SELECT max(name) FROM schema_migrations) AS migration,
  (SELECT seen_at FROM worker_pulse WHERE worker='main') AS worker,
  (SELECT count(*) FROM worker_alerts) AS alerts,(SELECT count(*) FROM sale_alerts WHERE resolved_at IS NULL) AS reconciliation,
+ (SELECT count(*) FROM external_intents WHERE created_at<now()-interval '1 hour') AS recovery,
  (SELECT count(*) FROM email_outbox) AS email,
  (SELECT count(*) FROM delivery_attempts WHERE state IN ('failed','unknown') OR state='sending' AND updated_at<now()-interval '5 minutes') AS mail_attention,
  (SELECT count(*) FROM (SELECT account_id FROM stamp_ledger GROUP BY account_id HAVING sum(amount)<0) l) AS negative,
  (SELECT count(*) FROM reward_items r WHERE stock<>coalesce((SELECT sum(delta) FROM reward_stock_movements WHERE item_id=r.id),0)) AS stock,
  (SELECT count(*) FROM measurement_events) AS events`);
+ const mail=await rows(tx,'SELECT state,count(*)::int AS count FROM transaction_mail GROUP BY state ORDER BY state');
  const jobs=await rows(tx,'SELECT kind,status,count(*)::int AS count FROM background_jobs GROUP BY kind,status ORDER BY kind,status');
  const recent=await rows(tx,"SELECT kind,last_error,attempts FROM background_jobs WHERE last_error IS NOT NULL ORDER BY run_at DESC LIMIT 8");
  const indexing=canIndex(runtime);
- return {db,jobs,recent,origin:runtime.origin,mode:runtime.mode,indexing,publicPages:pages.length,
+ return {db,mail,jobs,recent,origin:runtime.origin,mode:runtime.mode,indexing,publicPages:pages.length,
    sitemap:indexing?pages.filter(p=>p.index&&p.path===p.canonical).length:0,
    auth:runtime.selected.AUTH,payment:tx.gateway?.mode??'OFF',tracking:runtime.mode==='test'&&!await paused(tx,'tracking'),
    configured:configured(),external:false};

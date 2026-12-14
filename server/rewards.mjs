@@ -67,6 +67,7 @@ export async function redeem(tx, actor, itemId, b) {
     [id, actor.id, item.id, item.name, item.cost, key, debit, item.unit_cost ?? null,item.digital,item.supplier,item.payer]);
   await moveStock(tx, item.id, -1, 'redemption', '리워드 교환', actor.id, id);
   await conversion(tx,actor.id,'reward_redemption_complete',{key:id,product:item.id});
+  await notify(tx,actor.id,'reward_requested',id,'리워드 교환 신청이 접수됐어요.','reward:'+id+':requested');
   await audit(tx, actor.id, null, 'reward.redeem', id, '리워드 교환 신청', { item: item.id, cost: item.cost });
   return row;
 }
