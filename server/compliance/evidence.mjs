@@ -1,3 +1,4 @@
+import {consume} from '../intents.mjs';
 import sharp from 'sharp';
 import {randomUUID} from 'node:crypto';
 import {one} from '../records.mjs';
@@ -34,8 +35,9 @@ export async function upload({tx,actor,b}){
   requireThat(count.n<40,'저장 한도를 확인해 주세요.',429);
   const data=await sanitize(b),id=randomUUID();
   const encrypted=Buffer.from(tx.vault.encrypt('file:'+id,data),'base64');
-  const key=await tx.vault.objects.put(encrypted);
-  tx.onRollback.push(()=>tx.vault.objects.remove(key));
+  await consume(tx,tx.intent,'evidence');
+  const key=await tx.vault.objects.put(encrypted,tx.intent);
+  // Cleanup is driven by the durable reservation, never by a possibly lost COMMIT reply.
   await tx.query('INSERT INTO private_evidence(id,organization_id,created_by,object_key,purpose,size_bytes) VALUES($1,$2,$3,$4,$5,$6)',
     [id,org,actor.id,key,purpose,data.length]);
   await access(tx,actor.id,id,'evidence.upload');

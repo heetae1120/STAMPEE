@@ -28,8 +28,27 @@ export function identityProvider(c,e,transport=fetch){
   const fail=()=>requireThat(false,'인증 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',503,'IDENTITY');
   const {email}=adapters(c);
   return {
-    async create(address,password,confirmed=false){
-      const {data,error}=await admin.createUser({email:address,password,email_confirm:confirmed});
+    async matchReservations(ids){
+      const matches=new Map();
+      for(let page=1;;page++){
+        const {data,error}=await admin.listUsers({page,perPage:100});
+        if(error||!data?.users)fail();
+        for(const user of data.users){
+          const id=user.app_metadata?.stampy_intent;
+          if(!ids.has(id))continue;
+          if(matches.has(id))fail();
+          matches.set(id,user.id);
+        }
+        if(!data.users.length||data.users.length<100)return matches;
+      }
+    },
+    removeTestReservation:local?async(subject,id)=>{
+      const {data,error}=await admin.getUserById(subject);
+      if(error||data.user?.app_metadata?.stampy_intent!==id)fail();
+      if((await admin.deleteUser(subject)).error)fail();
+    }:null,
+    async create(address,password,confirmed=false,intent){
+      const {data,error}=await admin.createUser({email:address,password,email_confirm:confirmed,...(intent?{app_metadata:{stampy_intent:intent}}:{})});
       if(error||!data.user?.id)fail();
       return data.user.id;
     },

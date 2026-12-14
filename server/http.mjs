@@ -1,3 +1,4 @@
+import {reserve} from './intents.mjs';
 import {state,consent,receive} from './measurement.mjs';
 import {publicReader,searchable,inventory,canIndex,robots,sitemap,presentation,renderPublic} from './search.mjs';
 import {webhook} from './commerce/payments.mjs';
@@ -213,7 +214,9 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       const body=req.method==='GET'?{}:await readBody(req,auth&&path==='/business/verification/files'?3*1024*1024:64*1024);
       if(auth&&['/privacy/export','/privacy/requests'].includes(path))await auth.limitPrivacy(db,req);
       const now=clock().toISOString();
+      const intent=auth&&req.method==='POST'&&path==='/business/verification/files'?await reserve(db,'evidence'):null;
       const data=await db.transaction(async tx=>{
+        tx.intent=intent;
         Object.assign(tx,{requestId,mode,runtime,onRollback:rollback,gateway:runtime?.gateway});
         const token=site?null:sessionToken(req);
         tx.identify=id=>{subject=id};

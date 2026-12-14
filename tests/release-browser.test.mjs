@@ -88,7 +88,10 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
    brand:['/business','/business/brands','/business/venues','/business/campaigns','/business/campaigns/new','/business/analytics','/business/notifications','/business/settings','/business/verification','/business/shop','/business/orders'],
    ops:['/admin','/admin/inbox','/admin/campaigns','/admin/reviewers','/admin/business','/admin/rewards','/admin/support','/admin/permissions','/admin/audit','/admin/automation','/admin/analytics','/admin/settings','/admin/policies','/admin/privacy','/admin/verification','/admin/orders','/admin/commerce','/admin/retention','/admin/content','/admin/marketing','/admin/operations','/admin/finance']
  };
+ // Keep the audited IP's 300 API calls/minute limit intact, even on fast hosts.
+ const traversal=Date.now();
  for(const [who,paths] of Object.entries(routes)){
+   if(who==="ops")await wait(Math.max(0,traversal+61000-Date.now()));
    if(cookies[who])await cdp('Network.setCookie',{url:origin,name:'stampy_sid',value:cookies[who].stampy_sid,httpOnly:true});
    for(const path of paths){
      const start=performance.now();

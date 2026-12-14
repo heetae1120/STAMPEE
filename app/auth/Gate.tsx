@@ -8,7 +8,7 @@ import {Layout} from '../components/Layout';
 import {useLocation} from '../router';
 
 type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boolean;manage:boolean;verification:string;owner:boolean};
-type Status={docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string};
+type Status={signupEnabled:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string};
 type Fields=Record<string,string>;
 type Result={url?:string;role?:string;ready?:boolean;seed?:string;status?:string};
 type AccountData={email:string;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
@@ -102,6 +102,7 @@ function Social({st,account}:{st:Status;account?:AccountData}){
 }
 function Signup({st}:{st:Status}){
   const [sent,set]=useState(''),[business,choose]=useState(false);
+  if(!st.signupEnabled)return <><h1>가입 준비 중</h1><p>공개 가입 절차를 검토하고 있어요. 기존 회원은 로그인할 수 있어요.</p><a href="/login">로그인</a></>;
   if(sent)return <><h1>이메일을 확인해 주세요</h1><p>30분 안에 인증 링크를 열고 가입 비밀번호를 입력하면 가입이 완료돼요.</p>
     <Form action="resend" label="인증 메일 다시 받기" extra={{email:sent}} done={()=>go('/login?sent=1')}/></>;
   return <>
@@ -114,9 +115,9 @@ function Signup({st}:{st:Status}){
       </fieldset>
       {st.pending&&<><label><input name="social" type="checkbox" required/>{st.pending} 계정 연결 동의</label><p>별도 이메일 인증이 필요해요. 기존 회원은 로그인 후 계정 설정에서 연결하세요.</p></>}
       <Email/><Password create/>
-      <p>개발용 정책 초안 · 가상 정보만 입력하세요.</p>
+      {st.sandbox&&<p>개발용 정책 초안 · 가상 정보만 입력하세요.</p>}
       {st.docs.map(p=><details key={p.policy}><summary>{p.title} · {p.version}</summary><p>{p.body}</p><a href={policyUrl(p.policy,p.version)} target="_blank" rel="noopener">전문 보기</a></details>)}
-      <label><input type="checkbox" name="service" required/>[필수] 테스트 서비스 이용약관</label>
+      <label><input type="checkbox" name="service" required/>[필수] {st.sandbox?'테스트 ':''}서비스 이용약관</label>
       <label><input type="checkbox" name="privacy" required/>[필수] 개인정보 수집·이용 동의</label>
       <label><input type="checkbox" name="marketing"/>[선택] 마케팅 소식 받기</label>
     </Form>

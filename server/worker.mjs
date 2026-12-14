@@ -1,3 +1,7 @@
+import {recoverObject,recoverIdentities} from './intents.mjs';
+import {identityProvider} from './auth/provider.mjs';
+import {evidenceStorage} from './storage.mjs';
+import {authorized} from './activation.mjs';
 import {commerceTick} from './commerce/tick.mjs';
 import {paymentGateway} from './commerce/gateway.mjs';
 import {setTimeout as wait} from 'node:timers/promises';
@@ -14,12 +18,24 @@ async function main(){
   const db=await connect(c);
   const gateway=paymentGateway(db,c);
   const tasks=handlers(adapters(c));
+  let recoveryDue=0;
   let stop=false;
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{stop=true});
   try{
     do{
       await commerceTick(db,gateway,c.mode);
       await schedule(db);
+      if(Date.now()>=recoveryDue){
+        recoveryDue=Date.now()+60000;
+        try{
+          const local=c.mode==='test'&&c.selected.AUTH==='supabase'&&!c.hosted;
+          if(local||authorized(c,'evidence'))await recoverObject(db,evidenceStorage(c,process.env));
+          if(local||authorized(c,'identity')){
+            const summary=await recoverIdentities(db,identityProvider(c,process.env));
+            if(summary.review)log('identity_review',c.mode);
+          }
+        }catch{log('recovery_pending',c.mode)}
+      }
       let job;
       while(!stop && (job=await runOne(db,tasks))){
         if(job.status!=='done')log(job.kind+'_error',c.mode,job.id);

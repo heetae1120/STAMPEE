@@ -50,7 +50,7 @@ export async function register(tx,b,identity,provider,admin){
   const existing=await findMember(tx,email);
   requireThat(!existing,'가입할 수 없는 주소예요. 로그인 또는 비밀번호 찾기를 이용해 주세요.',409,'DUPLICATE');
   const nickname=admin?text(b.nickname,'nickname',40):'새 회원';
-  const subject=await provider.create(email,b.password,!!admin);
+  const subject=await provider.create(email,b.password,!!admin,tx.intent);
   await tx.query('INSERT INTO accounts(id,nickname,auth_subject) VALUES($1,$2,$3)',[id,nickname,subject]);
   await tx.query('INSERT INTO account_roles VALUES($1,$2)',[id,role]);
   await tx.query('INSERT INTO members(account_id,role,email) VALUES($1,$2,$3)',[id,role,email]);

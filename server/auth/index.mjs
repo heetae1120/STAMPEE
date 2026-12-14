@@ -1,3 +1,4 @@
+import {reserve,consume} from '../intents.mjs';
 import {authorized} from '../activation.mjs';
 import {STICKERS} from '../../app/data/catalog.ts';
 import {audit} from '../records.mjs';
@@ -22,6 +23,22 @@ function full(s,rights=false){
   requireThat(rights||!s.pending?.length,'개정 정책 동의가 필요해요.',403,'CONSENT_REQUIRED');
   forbidden(s.onboarded_at);
   if(s.role==='admin')forbidden(s.mfa_at);
+}
+export async function signupReady(tx,c,e){
+  if(!c.hosted)return c.mode==='test';
+  if(!authorized(c,'signup')||!authorized(c,'email')||!authorized(c,'identity')||e.PUBLIC_SIGNUP_ENABLED!=='true')return false;
+  return approvedPolicies(tx);
+}
+export async function approvedPolicies(tx){
+  // Prevent an intervening publication between the readiness check and consent.
+  await tx.exec('LOCK TABLE policy_versions IN SHARE MODE');
+  const {docs}=await signupPolicies(tx);
+  for(const {policy,version,audience} of docs){
+    if(audience!=='all'||/^(test|dev|draft)/i.test(version)||!await oneRow(tx,`SELECT 1 FROM policy_versions
+      WHERE policy=$1 AND version=$2 AND status='published' AND approved_by IS NOT NULL AND created_by IS NOT NULL
+        AND effective_on<=(now() AT TIME ZONE 'Asia/Seoul')::date`,[policy,version]))return false;
+  }
+  return true;
 }
 export async function authentication(db,c,{env=process.env,mock}={}){
   if(!db.native)throw Error('Native PostgreSQL required');
@@ -133,19 +150,24 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         ['verify','reset','admin-accept'].includes(action)?text(b.token,'token',64):sec.read(req,'sid');
       await sec.limit(db,req,action,subject);
     }
+    const intent=['signup','admin-accept'].includes(action)?await reserve(db,'identity'):null;
     const result=await db.transaction(async tx=>{
+      if(intent){
+        await consume(tx,intent,'identity');
+        tx.intent=intent;
+      }
       tx.requestId=requestId;
       const s=await sec.load(tx,req);
       if(action==='status'){
         const {docs,version}=await signupPolicies(tx);
-        return {user:status(s),providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,policy:version,docs};
+        return {user:status(s),signupEnabled:await signupReady(tx,c,env),sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,policy:version,docs};
       }
       if(s&&['account','onboard','email','change','password','preferences','withdraw','unlink'].includes(action))
         await access(tx,s.account_id,s.account_id,'account.'+action);
       if(action==='logout'){if(s)await stopTracking(tx,s.account_id);await sec.logout(tx,req,res);return ok}
       if(action==='signup'){
         await guard(tx,'signup');
-        requireThat(!c.hosted||authorized(c,'signup')&&env.PUBLIC_SIGNUP_ENABLED==='true','필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
+        requireThat(await signupReady(tx,c,env),'필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
         forbidden(!s);
         const identity=b.social===true&&await oauth.pending(tx,req,true);
         if(b.social===true)forbidden(identity);
