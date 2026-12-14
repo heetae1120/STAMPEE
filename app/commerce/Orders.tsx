@@ -18,21 +18,21 @@ export const buy:Buy=(q,c)=>!c.eligible||c.mode==='OFF'||q.snapshot.total===null
  }}>
  <Check name="accept" required text="상품 내용, 금액, 서비스 약관 및 취소·환불 조건을 확인하고 동의합니다."/></ActionForm>;
 
-type Checkout={orderId:string;mode:string;amount:number;clientKey:string;successUrl:string;failUrl:string};
+type Checkout={customerKey:string|null;orderId:string;mode:string;amount:number;clientKey:string;successUrl:string;failUrl:string};
 type SDK=(key:string)=>{payment:(opts:{customerKey:string})=>{requestPayment:(args:object)=>Promise<void>}};
 declare global{interface Window{TossPayments?:SDK}}
 async function start(path:string){
  const p=await api<Checkout>(path+'/checkout',{});
  if(p.mode==='MOCK')return api(shop+'confirm',p);
- if(p.mode!=='TEST')throw new LocalError(403,'결제가 비활성 상태입니다.',{});
+ if(!['TEST','PRODUCTION'].includes(p.mode)||!p.customerKey||!p.clientKey.startsWith(p.mode==='TEST'?'test_ck_':'live_ck_'))throw new LocalError(403,'결제가 비활성 상태입니다.',{});
  try{
   if(!window.TossPayments)await new Promise<void>((resolve,reject)=>{
    const script=document.createElement('script');
    script.src='https://js.tosspayments.com/v2/standard';
    script.onload=()=>resolve();script.onerror=reject;document.head.append(script);
   });
-  await window.TossPayments!(p.clientKey).payment({customerKey:'ANONYMOUS'}).requestPayment({
-    method:'CARD',amount:{currency:'KRW',value:p.amount},orderName:'STAMPY 모집 서비스 시험',orderId:p.orderId,
+  await window.TossPayments!(p.clientKey).payment({customerKey:p.customerKey}).requestPayment({
+    method:'CARD',amount:{currency:'KRW',value:p.amount},orderName:p.mode==='TEST'?'STAMPY 모집 서비스 시험':'STAMPY 모집 서비스',orderId:p.orderId,
     successUrl:p.successUrl,failUrl:p.failUrl});
  }catch{throw new LocalError(409,'결제창이 닫혔거나 연결에 실패했습니다. 주문 상태를 확인하세요.',{})}
 }
@@ -40,7 +40,7 @@ export default function Callback(){
  const [params]=useState(()=>new URLSearchParams(location.search));
  useEffect(()=>{history.replaceState(null,'',location.pathname)},[]);
  const ok=location.pathname==='/checkout/success'&&params.has('paymentKey');
- return <section className="policy-flow"><h1>{ok?'시험 결제 승인 대기':'결제창 종료 또는 인증 실패'}</h1>
+ return <section className="policy-flow"><h1>{ok?'결제 승인 대기':'결제창 종료 또는 인증 실패'}</h1>
  {ok&&<ActionForm button="서버에서 결제 확인" run={async()=>{
    const r=await api<{id:string}>(shop+'confirm',{orderId:params.get('orderId'),paymentKey:params.get('paymentKey'),amount:Number(params.get('amount'))});
    navigate(url+'?id='+r.id);
@@ -96,7 +96,7 @@ function Detail({o,admin,refresh}:{o:Order;admin:boolean;refresh:()=>void}){
  <Breakdown s={o.snapshot}/>
  {!admin&&o.state==='pending'&&<>
   {!o.checkout_available?<button className="btn" disabled>결제 비활성</button>:
-  <ActionForm run={()=>start(path)} onDone={refresh} button={o.mode==='MOCK'?'모의 결제 진행':'테스트 결제창 열기'}>
+  <ActionForm run={()=>start(path)} onDone={refresh} button={o.mode==='MOCK'?'모의 결제 진행':o.mode==='PRODUCTION'?'결제창 열기':'테스트 결제창 열기'}>
     <p>{date(o.expires_at)}까지 · {money(o.total)}</p></ActionForm>}
   <ActionForm secondary run={()=>api(path+'/cancel',{})} onDone={refresh} button="미결제 주문 취소">{null}</ActionForm></>}
  {!admin&&o.entitlement==='assigned'&&o.campaign_state==='approved'&&<ActionForm button="모집 공개 또는 예약" run={async()=>{
@@ -105,7 +105,7 @@ function Detail({o,admin,refresh}:{o:Order;admin:boolean;refresh:()=>void}){
  }} onDone={refresh}><p>시작일이 미래이면 예약됩니다.</p></ActionForm>}
  {o.checkout_available&&(o.state==='processing'||admin&&!!o.approved_amount||!admin&&o.refund==='unknown')&&<ActionForm secondary button="PG 상태 재조회" run={()=>api(path+'/recover',{})} onDone={refresh}>
   <p>중복 결제 없이 거래를 다시 조회합니다.</p></ActionForm>}
- {o.receipt?<a href={o.receipt} rel="noreferrer" target="_blank">시험 영수증 보기</a>:<p>발급된 PG 영수증 없음</p>}
+ {o.receipt?<a href={o.receipt} rel="noreferrer" target="_blank">{o.mode==='PRODUCTION'?'영수증 보기':'시험 영수증 보기'}</a>:<p>발급된 PG 영수증 없음</p>}
  {admin&&o.hints&&o.hints.length>0&&<details><summary>PG 알림 처리 기록</summary>{o.hints.map((x,i)=><p key={i}>{date(x.created_at)} · {x.state} · {x.attempts}회</p>)}</details>}
  <Refunds o={o} admin={admin} refresh={refresh}/>
  <details><summary>거래 이력</summary>{o.events.map((e,i)=><p key={i}>{date(e.created_at)} · {label(e.kind)} {e.amount?money(e.amount):''}</p>)}</details></>;
@@ -114,7 +114,7 @@ export function Orders({admin=false}:{admin?:boolean}){
  const {query}=useLocation(),id=query.get('id'),base=admin?'/admin/orders':url;
  const path=(admin?desk:shop)+'orders';
  const [filter,set]=useState('');
- return <><h1>주문·결제</h1><p>시험 전용 · 실제 금전 거래와 세무 증빙 효력이 없습니다.</p>
+ return <><h1>주문·결제</h1><p>MOCK·TEST 주문은 실제 금전 거래와 세무 증빙 효력이 없습니다.</p>
  {id?<><Link to={base}>전체 주문</Link><View<Order> path={path+'/'+encodeURIComponent(id)}>{(o,refresh)=><Detail o={o} admin={admin} refresh={refresh}/>}</View></>:
  <><details><summary>주문 필터</summary><ActionForm secondary button="필터 적용" run={async f=>set(search(f))}>
  <div className="p2-grid"><Period value="all"/><Field name="campaign" label="캠페인명"/><Field name="product" label="상품 코드"/>

@@ -1,3 +1,4 @@
+import {trading} from './gateway.mjs';
 import {compare} from './finance.mjs';
 import {one,audit} from '../records.mjs';
 import {AfterCommit} from '../http-results.mjs';
@@ -8,7 +9,7 @@ import {requirePermission} from '../admin-permissions.mjs';
 import {organization,saveVersion} from './catalog.mjs';
 import {alert,event,lockOrder} from './orders.mjs';
 import {duration} from './pricing.mjs';
-import {entitlement,permittedChannels} from '../compliance/campaigns.mjs';
+import {publicationAllowed,entitlement,permittedChannels} from '../compliance/campaigns.mjs';
 
 const stages=['unpaid','before','open','closed','selected','experience','reviews','completed','shortfall','brand','reviewer','system'];
 export function policy(ctx){
@@ -40,7 +41,7 @@ export const openRefund=x=>!succeeded(x)&&x.state!=='rejected';
 export const sum=xs=>xs.reduce((n,x)=>n+x.amount,0);
 export async function requestRefund({tx,actor,b,m,now}){
  const {o,c,p}=await lockOrder(tx,m[1],organization(tx,actor));
- forbidden(actor.owner);
+ forbidden(actor.owner&&trading(tx.mode,tx.gateway)&&o.mode===tx.gateway.mode);
  const entries=await refunds(tx,o.id),key=uuid(b.key);
  const prior=entries.find(x=>x.request_key===key);
  if(prior){
@@ -78,7 +79,7 @@ export async function decide({tx,actor,m,b,now}){
  requireThat(b.protect===true&&b.amount===f.amount&&b.campaign===c.state&&f.amount<=p.approved_amount-sum(list.filter(succeeded)),
   '최신 캠페인, 금액과 기존 참여자 보호를 확인하세요.');
  const gateway=tx.gateway;
- forbidden(o.mode===gateway?.mode);
+ forbidden(trading(tx.mode,gateway)&&o.mode===gateway?.mode);
  await tx.query("UPDATE sale_refunds SET state='processing',decision=$2,operator_id=$3,started_at=coalesce(started_at,$4) WHERE id=$1",[f.id,note,actor.id,now]);
  if(retry)await event(tx,o,'retry_refund',actor.id,now,f.amount,tx.requestId);
  else await event(tx,o,'refunding',actor.id,now,f.amount,f.id);
@@ -144,7 +145,7 @@ export async function response({tx,actor,m,b,now}){
   const end=date(b.end,'end');
   const q=await one(tx,'SELECT snapshot FROM commerce_quotes WHERE id=$1',[o.quote_id]);
   requireThat(c.state===(action==='extend'?'open':'closed')&&Date.parse(end)>Math.max(Date.parse(now),+new Date(c.recruit_end))&&Date.parse(end)<+new Date(c.announce_at)
-   &&duration({...c,recruit_end:end})<=q.snapshot.input.days&&!info.selected&&(await entitlement(tx,c.organization_id)).canRunTest&&await permittedChannels(tx,c.channels)
+   &&duration({...c,recruit_end:end})<=q.snapshot.input.days&&!info.selected&&publicationAllowed(await entitlement(tx,c.organization_id))&&await permittedChannels(tx,c.channels)
    &&await oneRow(tx,"SELECT 1 FROM sale_rights WHERE order_id=$1 AND state='consumed'",[o.id]),'구매 기간과 발표 일정을 확인하세요.');
   await tx.query("UPDATE campaigns SET recruit_end=$2,state='open',version=version+1 WHERE id=$1",[c.id,end]);
  }

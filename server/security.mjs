@@ -1,3 +1,4 @@
+import {trading} from './commerce/gateway.mjs';
 import {requireThat} from './validation.mjs';
 
 export function log(event,mode,requestId){
@@ -7,7 +8,7 @@ export function log(event,mode,requestId){
 }
 export function perimeter(runtime){
   const {mapKey}=runtime;
-  const toss=runtime.gateway?.mode==='TEST'?' https://*.tosspayments.com':'';
+  const toss=trading(runtime.mode,runtime.gateway)&&runtime.gateway.mode!=='MOCK'?' https://*.tosspayments.com':'';
   const maps=mapKey?' https://*.map.naver.com https://*.pstatic.net':'';
   const buckets=new Map();
   return (req,res,url)=>{

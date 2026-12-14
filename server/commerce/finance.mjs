@@ -1,3 +1,4 @@
+import {trading} from './gateway.mjs';
 import {audit,one,notify} from '../records.mjs';
 import {can} from '../admin-permissions.mjs';
 import {choice,requireThat,uuid} from '../validation.mjs';
@@ -20,7 +21,7 @@ export function diagnostic(env=process.env){
 export async function cost({tx,actor,b,m,now}){
  secure(tx);
  const {o,p}=await lockOrder(tx,m[1]);
- forbidden(p?.approved_amount&&o.mode===tx.gateway?.mode);
+ forbidden(p?.approved_amount&&trading(tx.mode,tx.gateway)&&o.mode===tx.gateway?.mode);
  const category=choice(b.category,'category',categories),basis=choice(b.basis,'basis',['actual','estimated']);
  const result=await oneRow(tx,`INSERT INTO sale_costs VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,
  [uuid(b.key),o.id,category,money(b.amount),basis,actor.id,now]);
@@ -39,7 +40,7 @@ export async function statements({tx,actor,b,now}){
  for(const order of orders){
   const {o}=await lockOrder(tx,order.id);
   const x=list.find(x=>x.number===o.number);
-  forbidden(o.mode===tx.gateway?.mode&&o.total>0&&x.mode===o.mode);
+  forbidden(trading(tx.mode,tx.gateway)&&o.mode===tx.gateway?.mode&&o.total>0&&x.mode===o.mode);
   const receipt=x.actual===null;
   requireThat(receipt?x.received===null:day(x.received)<=kstDateText(Date.parse(now)),'실제 정산일을 확인하세요.',422);
   const s=await oneRow(tx,`INSERT INTO sale_statements(reference,order_id,approved,cancelled,fee,expected,actual,due_date,received_date,created_at,imported_by)
@@ -99,7 +100,7 @@ export async function compare(tx,o,now){
    JOIN members m ON m.account_id=a.account_id WHERE 'finance.reconcile'=ANY(r.permissions) AND m.status='ACTIVE'`);
  for(const {account_id:id} of staff){
   const key='statement:'+o.id+':'+row.reference+':'+id;
-  await notify(tx,id,'payment',o.id,'시험 정산 차이 확인 필요',key);
+  await notify(tx,id,'payment',o.id,o.mode==='PRODUCTION'?'정산 차이 확인 필요':'시험 정산 차이 확인 필요',key);
   await tx.query("INSERT INTO email_outbox VALUES($1,'payment',$2,'mock_queued',now()) ON CONFLICT DO NOTHING",[key,id]);
  }
 }

@@ -1,3 +1,4 @@
+import {trading} from '../commerce/gateway.mjs';
 import {choice,text,uuid,yes,requireThat} from '../validation.mjs';
 import {one} from '../records.mjs';
 import {forbidden,oneRow} from '../auth/security.mjs';
@@ -9,8 +10,10 @@ export async function entitlement(tx,org){
   const row=await one(tx,`SELECT o.state='verified' AND c.state='verified'
     AND EXISTS(SELECT FROM members m WHERE m.account_id=o.owner_id AND m.status='ACTIVE') AS verified
     FROM organization_checks o LEFT JOIN verification_cases c USING(organization_id) WHERE o.organization_id=$1 FOR SHARE OF o`,[org]);
-  return {verified:!!row.verified,canPurchase:false,paidPublication:false,canRunTest:!!row.verified&&(tx.mode==='test'||tx.mode==='staging'&&tx.gateway?.mode==='TEST')};
+  const live=!!row.verified&&tx.mode==='production'&&trading(tx.mode,tx.gateway);
+  return {verified:!!row.verified,canPurchase:live,paidPublication:live,canRunTest:!!row.verified&&(tx.mode==='test'||tx.mode==='staging'&&tx.gateway?.mode==='TEST')};
 }
+export const publicationAllowed=gate=>gate.canRunTest||gate.paidPublication;
 export async function permittedChannels(tx,channels){
   const rules=(await channelRules(tx)).filter(r=>channels.includes(r.channel));
   return rules.length===channels.length&&rules.every(r=>r.enabled&&r.mission_type==='experience')?rules:null;
@@ -19,7 +22,7 @@ export async function assertCampaign(tx,c,next,actor,b){
   if(!tx.vault)return;
   const gate=await entitlement(tx,c.organization_id);
   forbidden(gate.verified);
-  if(['scheduled','open'].includes(next))requireThat(gate.canRunTest,'유료 모집 권리가 없습니다.',403,'NO_ENTITLEMENT');
+  if(['scheduled','open'].includes(next))requireThat(publicationAllowed(gate),'유료 모집 권리가 없습니다.',403,'NO_ENTITLEMENT');
   const rules=await permittedChannels(tx,c.channels);
   requireThat(rules,
     '채널별 허용 미션을 확인하세요.',422,'CHANNEL');

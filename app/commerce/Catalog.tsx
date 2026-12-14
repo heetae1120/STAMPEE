@@ -122,7 +122,7 @@ function Pick({data,buy}:{data:Catalog;buy?:Buy}){
 }
 export function Store({buy}:{buy?:Buy}){
  return <View<Catalog> path={shop+'catalog'}>{data=><><h1>모집 서비스 구매</h1>
- <p>{data.mode==='OFF'?'결제 연동 전 · 결제 불가':'시험 전용 · 실제 금전 거래가 발생하지 않습니다.'}</p>
+ <p>{data.mode==='OFF'?'결제 연동 전 · 결제 불가':data.mode==='PRODUCTION'?'운영 결제':'시험 전용 · 실제 금전 거래가 발생하지 않습니다.'}</p>
  {!data.eligible&&<Link to="/business/verification">인증된 조직 소유자만 주문할 수 있습니다. 인증 확인하기</Link>}
  <Pick data={data} buy={buy}/></>}</View>;
 }

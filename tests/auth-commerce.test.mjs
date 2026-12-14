@@ -141,7 +141,7 @@ test('Distinct refund requests on separate PostgreSQL connections reserve the sa
   clients.add((await tx.query('SELECT pg_backend_pid() AS pid')).rows[0].pid);
   if(clients.size===2)ready.resolve();
   await ready.promise;
-  return requestRefund({tx:Object.assign(tx,{vault:{},mode:'test'}),actor:brand,
+  return requestRefund({tx:Object.assign(tx,{vault:{},mode:'test',gateway:ctx.runtime.gateway}),actor:brand,
     m:[null,order.id],b:requestBody(amount),now:clock.now.toISOString()});
  });
  const results=await Promise.allSettled([submit(),submit()]);

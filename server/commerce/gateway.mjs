@@ -1,3 +1,5 @@
+import {createHmac} from 'node:crypto';
+import {paymentApproved} from '../activation.mjs';
 import {verifier,webhookConfig} from './webhook.mjs';
 import {one} from '../records.mjs';
 import {oneRow} from '../auth/security.mjs';
@@ -39,14 +41,41 @@ export function mockGateway(db,env={}){
    });
   }};
 }
+const liveGateways=new WeakSet();
+export function trading(mode,gateway){
+ return mode==='test'&&gateway?.mode==='MOCK'||mode==='staging'&&gateway?.mode==='TEST'||
+   mode==='production'&&gateway?.mode==='PRODUCTION'&&liveGateways.has(gateway);
+}
+function liveKeys(c,e){
+ return c.mode==='production'&&c.hosted&&c.selected.PAYMENT==='toss'&&e.PAYMENT_MODE==='PRODUCTION'
+   &&e.PAYMENT_ENABLED==='true'&&/^live_ck_[A-Za-z0-9_-]+$/.test(e.TOSS_CLIENT_KEY)&&/^live_sk_[A-Za-z0-9_-]+$/.test(e.TOSS_SECRET_KEY)
+   &&typeof e.SESSION_SECRET==='string'&&e.SESSION_SECRET.length>=32&&e.SESSION_SECRET!==e.TOSS_SECRET_KEY
+   &&/^https:\/\//.test(c.origin)&&new URL(c.origin).origin===c.origin&&/^[A-Za-z0-9_-]{1,64}$/.test(e.TOSS_MID??'');
+}
+// The fixture accepts a response function, never a network endpoint. It is
+// deliberately absent from the live capability set, even within this process.
+export function rehearseProduction(c,e,reply){
+ if(!liveKeys(c,e)||!new URL(c.origin).hostname.endsWith('.invalid')||typeof reply!=='function'||reply===fetch)throw Error('Invalid rehearsal');
+ return toss(c,e,'PRODUCTION',(url,init)=>reply({path:new URL(url).pathname,...init}));
+}
 export function paymentGateway(db,c,e=process.env,transport=fetch){
  const off={mode:'OFF'};
  if(!c||!db.native||e.PAYMENT_ENABLED!=='true')return off;
  if(c.mode==='test'&&!c.hosted&&e.PAYMENT_MODE==='MOCK'&&c.selected.PAYMENT==='mock'&&!e.TOSS_SECRET_KEY&&!e.TOSS_CLIENT_KEY)return mockGateway(db,e);
+ if(c.mode==='production'){
+   if(!paymentApproved(c)||!liveKeys(c,e)||transport!==fetch)return off;
+   const gateway=Object.freeze(toss(c,{...e},'PRODUCTION',transport));
+   liveGateways.add(gateway);
+   return gateway;
+ }
  if(c.mode!=='staging'||!c.hosted||c.selected.PAYMENT!=='toss'||e.PAYMENT_MODE!=='TEST'||e.PAYMENT_TEST_APPROVED!=='true'
    ||!e.TOSS_CLIENT_KEY?.startsWith('test_ck_')||!e.TOSS_SECRET_KEY?.startsWith('test_sk_')||!c.origin.startsWith('https://'))return off;
  // Live traffic remains disabled. Staging transport requires complete merchant binding.
  if(!webhookConfig(e)||transport===fetch)return off; // External contract review pending. Offline transport only.
+ return toss(c,e,'TEST',transport);
+}
+function toss(c,e,mode,transport){
+ const customer=o=>o.buyer&&e.SESSION_SECRET?createHmac('sha256',e.SESSION_SECRET).update('toss/customer/'+mode+'/'+o.buyer).digest('hex').slice(0,48):null;
  const call=async(path,body,operation,order,key)=>{
   try{
    const response=await transport('https://api.tosspayments.com/v1/payments'+path,{
@@ -55,7 +84,9 @@ export function paymentGateway(db,c,e=process.env,transport=fetch){
      ...(operation?{'Idempotency-Key':operation}:{})},body:body?JSON.stringify(body):undefined});
    if(!response.ok)return {state:'unknown'};
    const data=await response.json();
-   if(data.currency!=='KRW'||(e.TOSS_MID&&data.mId!==e.TOSS_MID)||
+   if(!validKey(data.paymentKey)||!Number.isSafeInteger(data.totalAmount)||data.totalAmount<=0||
+      !Number.isSafeInteger(data.balanceAmount)||data.balanceAmount<0||data.balanceAmount>data.totalAmount||
+      data.currency!=='KRW'||(e.TOSS_MID&&data.mId!==e.TOSS_MID)||
       (order&&(data.orderId!==order.number||data.totalAmount!==order.total))||
       (key&&data.paymentKey!==key))return {state:'unknown'};
    return normalize(data);
@@ -63,8 +94,8 @@ export function paymentGateway(db,c,e=process.env,transport=fetch){
  };
  const lookupPayment=o=>call('/orders/'+encodeURIComponent(o.number),null,null,o);
  const lookupByPaymentKey=key=>validKey(key)?call('/'+encodeURIComponent(key),null,null,null,key):Promise.resolve({state:'unknown'});
- return {mode:'TEST',lookupPayment,reconcilePayment:lookupPayment,normalizePaymentStatus:normalize,verifyWebhook:verifier(e),lookupByPaymentKey,
-  prepareCheckout:o=>({mode:'TEST',clientKey:e.TOSS_CLIENT_KEY,orderId:o.number,amount:o.total,
+ return {mode,lookupPayment,reconcilePayment:lookupPayment,normalizePaymentStatus:normalize,verifyWebhook:mode==='TEST'?verifier(e):()=>null,lookupByPaymentKey,
+  prepareCheckout:o=>({mode,customerKey:customer(o),clientKey:e.TOSS_CLIENT_KEY,orderId:o.number,amount:o.total,
    successUrl:c.origin+'/checkout/success',failUrl:c.origin+'/checkout/fail'}),
   confirmPayment:(o,p)=>call('/confirm',{orderId:o.number,paymentKey:p.payment_key,amount:o.total},p.operation,o,p.payment_key),
   cancelPayment:(o,p,r)=>call('/'+encodeURIComponent(p.payment_key)+'/cancel',{cancelAmount:r.amount,cancelReason:'서비스 취소 승인'},r.id,o,p.payment_key)};

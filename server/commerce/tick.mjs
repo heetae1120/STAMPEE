@@ -1,8 +1,9 @@
+import {trading} from './gateway.mjs';
 import {expire} from './orders.mjs';
 import {processHint,reconcile} from './payments.mjs';
 import {refreshStates} from '../campaigns.mjs';
 export async function commerceTick(db,gateway,mode,now=new Date().toISOString()){
- if(!['MOCK','TEST'].includes(gateway?.mode))return;
+ if(!trading(mode,gateway))return;
  await db.transaction(async tx=>{
    Object.assign(tx,{mode,gateway});
    await refreshStates(tx,now);

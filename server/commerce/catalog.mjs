@@ -1,3 +1,4 @@
+import {trading} from './gateway.mjs';
 import {audit,one} from '../records.mjs';
 import {choice,integer,list,text,yes,requireThat,date,uuid,channels} from '../validation.mjs';
 import {rows,secure} from '../compliance/common.mjs';
@@ -74,7 +75,7 @@ export async function catalog({tx,actor,now}){
   const campaigns=actor.verification==='verified'?await rows(tx,`SELECT id,title,kind,quota,channels,recruit_start,recruit_end FROM campaigns
     WHERE organization_id=$1 AND state='approved' ORDER BY created_at DESC`,[org]):[];
   return {products:products.filter(p=>p.spec.visible&&available(p.spec,now)).sort((a,b)=>a.spec.sort-b.spec.sort),campaigns,
-    eligible:!!(actor.owner&&actor.verification==='verified'),mode:tx.gateway?.mode??'OFF'};
+    eligible:!!(actor.owner&&actor.verification==='verified'),mode:trading(tx.mode,tx.gateway)?tx.gateway.mode:'OFF'};
 }
 export async function history({tx}){
   secure(tx);

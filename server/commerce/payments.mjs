@@ -1,3 +1,4 @@
+import {trading} from './gateway.mjs';
 import {guard} from '../measurement.mjs';
 import {syncRefunds} from './refunds.mjs';
 import {AfterCommit} from '../http-results.mjs';
@@ -104,7 +105,7 @@ export async function recover({tx,actor,m,now}){
  const org=actor.role==='admin'?null:organization(tx,actor);
  forbidden(!org||actor.owner);
  const {o}=await lockOrder(tx,m[1],org);
- forbidden(o.mode===tx.gateway?.mode);
+ forbidden(trading(tx.mode,tx.gateway)&&o.mode===tx.gateway?.mode);
  await event(tx,o,'lookup',actor.id,now,0,tx.requestId);
  return new AfterCommit(async db=>{
   const result=await reconcile(db,tx.gateway,o.id,now,actor.id);

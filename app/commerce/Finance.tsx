@@ -52,7 +52,7 @@ export function Finance(){
  return <><h1>매출과 정산 대사</h1>
  <ActionForm button="실적 조회" run={async f=>set(search(f))}><div className="p2-grid"><Period value="30d"/></div></ActionForm>
  <View<Report> path={desk+'finance?'+query}>{(d,refresh)=><>
-  <p>{d.mode} · {d.period.text} · 시험 거래만 표시합니다. 순결제액과 공헌이익은 회계상 매출이나 순이익과 다릅니다.</p>
+  <p>{d.mode} · {d.period.text} · {d.mode==='PRODUCTION'?'운영 거래':'시험 거래'}만 표시합니다. 순결제액과 공헌이익은 회계상 매출이나 순이익과 다릅니다.</p>
   <section><h2>승인·환불 시점 기준</h2><ul className="ui-rows">{Object.entries(metrics).map(([k,v])=>{
    const n=d.summary[k];return <li key={k}>{v} <strong>{n==null?'산출 불가':v.endsWith('율')||v.endsWith('률')?n+'%':['orders','free','success','failed'].includes(k)?n+'건':money(n)}</strong></li>;
   })}</ul></section>

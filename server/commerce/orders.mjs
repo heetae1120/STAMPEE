@@ -1,3 +1,4 @@
+import {trading} from './gateway.mjs';
 import {saleConversion,guard} from '../measurement.mjs';
 import {stats,refunds} from './refunds.mjs';
 import {resolvePeriod} from '../analytics/period.mjs';
@@ -34,7 +35,7 @@ export async function alert(tx,o,kind,now){
 export async function buyer(tx,actor){
  const org=organization(tx,actor);
  forbidden(actor.owner&&(await entitlement(tx,org)).verified);
- requireThat(['MOCK','TEST'].includes(tx.gateway?.mode),'운영 결제는 비활성 상태입니다.',403,'DISABLED');
+ requireThat(trading(tx.mode,tx.gateway),'운영 결제는 비활성 상태입니다.',403,'DISABLED');
  return org;
 }
 export async function approved(tx,c,now){
@@ -126,7 +127,7 @@ export async function orders({tx,actor,m,now,query}){
   item.progress=await stats(tx,await one(tx,'SELECT * FROM campaigns WHERE id=$1',[item.campaign_id]));
   if(admin)item.alerts=await rows(tx,'SELECT kind,created_at FROM sale_alerts WHERE order_id=$1 AND resolved_at IS NULL',[item.id]);
   if(admin)item.hints=await rows(tx,'SELECT state,attempts,created_at FROM pg_inbox WHERE order_id=$1 ORDER BY created_at DESC LIMIT 20',[item.id]);
-  item.checkout_available=item.mode===tx.gateway?.mode;
+  item.checkout_available=trading(tx.mode,tx.gateway)&&item.mode===tx.gateway?.mode;
   return item;
  }
  const period=resolvePeriod(query,now,'all');
