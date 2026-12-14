@@ -1,3 +1,4 @@
+import {restoredLogin} from './restored-login.mjs';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ import {security} from '../../server/auth/security.mjs';
 import {evidenceStorage} from '../../server/storage.mjs';
 
 // Only the generated test schema and its synthetic accounts. Never dump unrelated users.
-export async function rehearseRestore(db){
+export async function rehearseRestore(db,t,reader){
  const c=config(),url=new URL(c.url);
  assert.equal(c.mode,'test');assert.equal(url.host,'127.0.0.1:55433');
  assert.equal(url.pathname,'/stampy_test_identity');
@@ -33,6 +34,8 @@ export async function rehearseRestore(db){
    try{
      assert.deepEqual(await totals(restored),before);
      run('psql',['-q','-v','ON_ERROR_STOP=1','-d',dest],authSchema);
+     const versions=(await db.query('SELECT version FROM auth.schema_migrations')).rows.map(x=>x.version);
+     await restored.query('INSERT INTO auth.schema_migrations(version) SELECT unnest($1::text[])',[versions]);
      for(const {table,data} of authRows){
        const columns=(await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='auth' AND table_name=$1 AND is_generated='NEVER' ORDER BY ordinal_position",[table])).rows.map(r=>'"'+r.column_name+'"').join(',');
        await restored.query('INSERT INTO auth.'+table+' ('+columns+') SELECT '+columns+' FROM jsonb_populate_recordset(NULL::auth.'+table+',$1::jsonb)',[JSON.stringify(data)]);
@@ -52,13 +55,14 @@ export async function rehearseRestore(db){
      for(const k of revoke)assert.equal(await count(k),0);
      assert.equal((await restored.query('SELECT 1 FROM measurement_sessions WHERE digest=ANY($1)',[visits])).rowCount,0);
      assert.deepEqual(await totals(restored),before);
+     await restoredLogin(t,restored,c,dest,reader);
      console.log('RESTORED',after[0].data.length,after[1].data.length,evidence.length);
      console.log('RECOVERY',JSON.stringify({ms:Math.round(performance.now()-start),bytes:backup.length,...before}));
    }finally{await restored.close()}
  }finally{run('dropdb',[dest])}
 }
 async function totals(db){
- const tables='members organizations memberships organization_checks campaigns applications business_candidates operations reviews stamp_ledger user_stickers reward_items reward_stock_movements reward_redemptions commerce_versions commerce_quotes sale_orders sale_rights sale_payments sale_refunds sale_statements consent_events audit_events private_evidence generated_reports report_renders measurement_sessions measurement_events delivery_attempts'.split(' ');
+ const tables='members organizations memberships organization_checks campaigns applications business_candidates operations reviews stamp_ledger user_stickers reward_items reward_stock_movements reward_redemptions commerce_versions commerce_quotes sale_orders sale_rights sale_payments sale_refunds sale_statements consent_events audit_events private_evidence generated_reports report_renders measurement_sessions measurement_events delivery_attempts transaction_mail'.split(' ');
  const counts={};
  for(const table of tables){
    const n=(await db.query('SELECT count(*)::int AS n FROM '+table)).rows[0].n;

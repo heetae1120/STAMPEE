@@ -72,5 +72,5 @@ test('A–H: opt-in → verified organization, selection, rewards, reports, part
  assert.equal((await r('brand',shop+'orders/'+second.id)).refunded,second.total);
  const fileId=(await db.query('SELECT id FROM private_evidence LIMIT 1')).rows[0].id;
  await r('ops','/evidence/'+fileId+'/ticket',{});
- await rehearseRestore(db);
+ await rehearseRestore(db,t,reader);
 });
