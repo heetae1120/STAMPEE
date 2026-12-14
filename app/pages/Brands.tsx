@@ -1,7 +1,8 @@
-import { lazy, Suspense, useId, useRef, useState } from 'react';
+import {loadView} from '../components/loadView';
+import { Suspense, useId, useRef, useState } from 'react';
 import { localCampaignMode } from '../phase02/model';
 declare const __STAMPY_PHASE02__: boolean;
-const LocalServices = __STAMPY_PHASE02__ ? lazy(() => import('../business/Services')) : null;
+const LocalServices = __STAMPY_PHASE02__ ? loadView(() => import('../business/Services')) : null;
 import type { BusinessType, CampaignKind } from '../api/types';
 import { submitInquiry, type InquiryForm } from '../api/demo';
 import { useAction } from '../api/hooks';

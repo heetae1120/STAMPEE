@@ -98,5 +98,9 @@ export async function chromium(t,prepare,existing){
  const api=(path,body)=>evaluate('fetch('+JSON.stringify('/api/v1'+path)+',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify('+JSON.stringify(body)+')}).then(async r=>{if(!r.ok)throw Error(await r.text());return (await r.json()).data})');
  await cdp('Runtime.enable');
  await cdp('Page.enable');
+ // DevToolsActivePort can be published while a fresh profile still replaces
+ // the initial target, cancelling outstanding scripts, fonts and HTTP requests.
+ // Settle the empty tab before the first navigation. No application retries.
+ await until(()=>evaluate('document.readyState==="complete" && performance.now()>=650'),'initial Chromium tab');
  return {api,cdp,click,evaluate,fill,has,open,waitFor,widthFits,errors,exceptions};
 }

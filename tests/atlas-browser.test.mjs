@@ -49,7 +49,18 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
   await waitFor('.atlas-open');
   await checkMap('full map');
   assert.equal(await evaluate('document.querySelectorAll(".atlas-open .island").length'), 6);
+  // 1440 × 900 physical pixels at 200% effective size. Also exercise actual pinch zoom.
+  await cdp('Emulation.setDeviceMetricsOverride',{width:720,height:450,deviceScaleFactor:2,mobile:false});
+  await until(widthFits,'atlas 2x reflow');
+  const tree=await cdp('Accessibility.getFullAXTree');
+  const names=await evaluate("[...document.querySelectorAll('.atlas-open .atlas-stop')].map(x=>x.ariaLabel)");
+  assert.equal(names.length,6);
+  for(const name of names)assert(name&&tree.nodes.some(n=>n.role.value==='button'&&n.name?.value===name));
   await size(390, 844);
+  await cdp('Emulation.setPageScaleFactor',{pageScaleFactor:2});
+  await until(()=>evaluate('visualViewport.scale>1.9'),'pinch zoom');
+  assert(await widthFits());
+  await cdp('Emulation.setPageScaleFactor',{pageScaleFactor:1});
   for (const [i, key] of categories.entries()) {
     await click('.atlas-'+key);
     await waitFor('.atlas-directory li:nth-child('+(i+1)+') [aria-pressed=true]');
@@ -68,4 +79,18 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
   await until(widthFits, 'filtered list fits');
   assert.deepEqual(exceptions, []);
   assert.deepEqual(errors, []);
+});
+
+
+test('a cancelled route module offers a manual recovery without submitting anything',async t=>{
+  const {origin}=await start(t);
+  const {open,cdp,waitFor,click,exceptions}=await chromium(t,null,{origin});
+  await cdp('Network.enable');
+  await cdp('Network.setBlockedURLs',{urls:['*Home-*.js']});
+  await open('/');
+  await waitFor('#root section[role=alert] button');
+  await cdp('Network.setBlockedURLs',{urls:[]});
+  await click('#root section[role=alert] button');
+  await waitFor('.hero-stage');
+  assert.deepEqual(exceptions,[]);
 });

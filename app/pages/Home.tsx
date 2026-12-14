@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {loadView} from '../components/loadView';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CategoryId } from '../api/types';
 import { categoryById, REWARDS, STICKERS, campaignStatus, stickerById } from '../data/catalog';
 import { useDemo, useSession } from '../api/hooks';
@@ -22,7 +23,7 @@ import { useBusinessData, errorText } from '../business/model';
 import { Skeleton, StateView } from '../components/system';
 
 // CMS banners (GET /content?kind=banner) exist only on the development server; loaded lazily so the public bundle stays small.
-const LocalBanners = localCampaignMode ? lazy(() => import('../admin/Published')) : null;
+const LocalBanners = localCampaignMode ? loadView(() => import('../admin/Published')) : null;
 
 /** Open campaigns from the development server. Errors are shown as errors, never replaced by demo cards. */
 function LocalFeatured({ state }: { state: { data?: ServerCampaign[]; error?: unknown } }) {

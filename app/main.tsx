@@ -1,11 +1,12 @@
-import { StrictMode, Suspense, lazy, useEffect, useRef, type ComponentType } from 'react';
+import {loadView} from './components/loadView';
+import { StrictMode, Suspense, useEffect, useRef, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { match, useLocation } from './router';
 import { Layout } from './components/Layout';
 import { Loader, ToastProvider } from './components/ui';
 
 type Page = ComponentType<{ params: Record<string, string> }>;
-const page = (load: () => Promise<{ default: Page }>) => lazy(load);
+const page = (load: () => Promise<{ default: Page }>) => loadView(load);
 
 export const ROUTES: [string, Page][] = [
   ['/', page(() => import('./pages/Home'))],

@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import {loadView} from '../components/loadView';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { CATEGORIES, campaignStatus } from '../data/catalog';
 import { listCampaigns } from '../api/demo';
 import { useAsync, useDemo } from '../api/hooks';
@@ -9,7 +10,7 @@ import { Empty, ErrorBox, useTitle } from '../components/ui';
 import { Mascot } from '../art/Mascot';
 import { Sticker } from '../art/Sticker';
 
-const ExperienceMap = lazy(() => import('./ExperienceMap'));
+const ExperienceMap = loadView(() => import('./ExperienceMap'));
 
 function ViewToggle({ view, onChange }: { view: 'list' | 'map'; onChange: (v: 'list' | 'map') => void }) {
   return (
