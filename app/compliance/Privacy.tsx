@@ -23,21 +23,22 @@ function Requests({items,refresh}:{items:RequestRow[];refresh:()=>void}){
  </article>)}</section>;
 }
 function Current(){return <Field label="현재 비밀번호" type="password" name="current" required/>}
-export function Privacy(){
+export function Privacy({socialOnly,recentSocialAuth}:{socialOnly?:boolean;recentSocialAuth?:boolean}={}){
+ const confirmation=socialOnly?<p>{recentSocialAuth?'소셜 계정을 다시 확인했어요. 5분 안에 요청해 주세요.':<a href="#social-security">소셜 계정을 다시 확인한 후 요청해 주세요.</a>}</p>:<Current/>;
  const [kind,select]=useState('access');
  return <details><summary>개인정보 관리 및 콘텐츠 이용 동의</summary>
  <View<{requests:RequestRow[];reviews:License[]}> path="/privacy">{(data,refresh)=><>
   <ActionForm button="요청 접수" onDone={()=>{select('access');refresh()}} run={f=>api('/privacy/requests',Object.fromEntries(f))}>
    <Select name="kind" options={kinds} label="요청 유형" onChange={select} value={kind}/>
    <Area name="message" label="요청 내용 · 민감정보를 적지 마세요." required/>
-   {['delete','export'].includes(kind)&&<Current/>}
+   {['delete','export'].includes(kind)&&confirmation}
   </ActionForm>
   <Requests items={data.requests} refresh={refresh}/>
   <ActionForm secondary button="내 정보 내려받기" run={async f=>{
     const result=await api('/privacy/export',{current:f.get('current')});
     saveBlob(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}),'my-stampy.json');
   }}>
-   <p>계정, 프로필, 동의, 신청, 승인 리뷰와 보상 내역을 JSON 파일로 받습니다.</p><Current/>
+   <p>계정, 프로필, 동의, 신청, 승인 리뷰와 보상 내역을 JSON 파일로 받습니다.</p>{confirmation}
   </ActionForm>
   {data.reviews.map(r=><section key={r.id}><h2>{r.title}</h2><p>{r.url}</p>
    <ActionForm secondary button={r.allowed?'동의 철회':'이용 동의 저장'} onDone={refresh} run={f=>api('/reviewer/usage/'+r.id,{...Object.fromEntries(f),allowed:!r.allowed})}>

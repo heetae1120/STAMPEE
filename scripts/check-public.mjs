@@ -8,7 +8,7 @@ for(const path of tracked){
   if(/(^|\/)\.env($|\.)/.test(path)&&!path.endsWith('.example'))throw Error('Tracked environment file: '+path);
   if(/\.(ts|tsx|mjs|js|md|example|yml|yaml|json|html|sql|py)$/.test(path)&&forbidden.test(await readFile(path,'utf8')))throw Error('Possible credential in '+path);
 }
-const secrets=['RESEND_WEBHOOK_SECRET','AUTH_TEST_RECIPIENTS','ADMIN_INVITE_EMAIL','TOSS_WEBHOOK_SECRET','TOSS_WEBHOOK_SECRET_PREVIOUS','META_CAPI_ACCESS_TOKEN','NTS_SERVICE_KEY','DATABASE_URL','KAKAO_CLIENT_SECRET','NAVER_CLIENT_SECRET',...Object.values(requirements).flat()]
+const secrets=['STAGING_SOCIAL_INVITE','RESEND_ACCOUNT_EMAIL','RESEND_WEBHOOK_SECRET','AUTH_TEST_RECIPIENTS','ADMIN_INVITE_EMAIL','TOSS_WEBHOOK_SECRET','TOSS_WEBHOOK_SECRET_PREVIOUS','META_CAPI_ACCESS_TOKEN','NTS_SERVICE_KEY','DATABASE_URL','KAKAO_CLIENT_SECRET','NAVER_CLIENT_SECRET',...Object.values(requirements).flat()]
   .filter(k=>!['NAVER_MAP_CLIENT_ID','SUPABASE_PUBLISHABLE_KEY','TOSS_CLIENT_KEY'].includes(k));
 for(const file of await readdir('dist',{recursive:true})){
   if(!/\.(html|css|js)$/.test(file))continue;

@@ -1,5 +1,18 @@
 # STAMPY 스탬피
 
+## Phase 16–17 · 소셜 가입과 모집 1건 결제 시험
+
+[Windows 실행 방법과 외부 연결 순서](docs/PHASE_16_17.md) · [계정 연결 정책](docs/ACCOUNT_LINKING_POLICY.md)
+
+`feature/phase-16-17-staging`에서 Node.js 24와 Docker Compose v2로 실행한다. 체험단과 브랜드는 가상 카카오·네이버 계정으로 가입할 수 있다. 승인된 공고에서 쿠폰 없이 모의 결제를 진행한 뒤 별도로 공개한다. 외부 계정 연동과 실결제는 꺼져 있다.
+
+```sh
+npm ci
+npm run journey:preview -- --owner --social --mock-card
+```
+
+실행 후 같은 PC의 [회원가입](http://127.0.0.1:3500/signup)에서 시작한다. 최초 관리자 초대는 `.stampy-local/journey/start.html`에서 확인한다. 아래 이전 단계의 실행 예시는 각 당시 브랜치 기준이다.
+
 ## Phase 14.5–15.5 · 내 PC에서 가입부터 리뷰 보상까지
 
 [Windows 설치·역할별 클릭 순서·다음 날 재실행](docs/JOURNEY_PREVIEW.md) · [검증 보고서와 회귀 명령](docs/PHASE_14_5_TO_15_5_REPORT.md)

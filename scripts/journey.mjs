@@ -15,7 +15,7 @@ const local=journeyTarget('journey');
 const kst=iso=>new Date(Date.parse(iso)+9*3600000).toISOString().slice(0,16);
 
 export function checkHost(env){
-  if(Object.keys(env).some(k=>/^(DATABASE_|PGHOST|PGSERVICE|PGPORT|SUPABASE_|STAMPY_JOURNEY|TOSS_|RESEND_|APP_BASE_URL|PAYMENT_|AUTH_PROVIDER|EMAIL_PROVIDER|SESSION_SECRET|ENCRYPTION_KEY|COMPOSE_FILE|DOCKER_HOST)/i.test(k)&&env[k])||
+  if(Object.keys(env).some(k=>/^(DATABASE_|PGHOST|PGSERVICE|PGPORT|SUPABASE_|STAMPY_JOURNEY|TOSS_|RESEND_|APP_BASE_URL|PAYMENT_|AUTH_PROVIDER|EMAIL_PROVIDER|SESSION_SECRET|ENCRYPTION_KEY|COMPOSE_FILE|DOCKER_HOST|KAKAO_|NAVER_)/i.test(k)&&env[k])||
      [env.NODE_ENV,env.APP_ENV,env.STAMPY_ENV].some(v=>v&&!['test','development'].includes(v)))
     throw Error('외부 설정이 없는 새 터미널에서 실행하세요.');
 }
@@ -71,7 +71,8 @@ async function settings(j,name){
   return {env,compose};
 }
 
-export async function journey({qa=false,owner=false}={}){
+export async function journey({qa=false,owner=false,social=false,mockCard=false}={}){
+  if(qa&&(social||mockCard))throw Error('소셜·모의 카드 실습은 수동 환경 전용입니다.');
   checkHost(process.env);
   localDocker();
   const name=qa?'qa-'+key().slice(0,16):'journey';
@@ -84,7 +85,12 @@ export async function journey({qa=false,owner=false}={}){
   let running=false,children=[];
   const stopped=()=>children.some(p=>p.exitCode!==null||p.signalCode!==null);
   async function service(script){
-    const p=fork(script,owner?['--owner']:[],{env:{...process.env,...env},execArgv:[],stdio:['ignore','ignore','ignore','ipc']});
+    const args=owner?['--owner']:[];
+    if(script==='scripts/journey-server.mjs'){
+      if(social)args.push('--social');
+      if(mockCard)args.push('--mock-card');
+    }
+    const p=fork(script,args,{env:{...process.env,...env},execArgv:[],stdio:['ignore','ignore','ignore','ipc']});
     children.push(p);
     const ready=await Promise.race([once(p,'message'),once(p,'exit').then(()=>null),wait(60000,null,{ref:false})]);
     if(!ready)throw Error('실습 서비스 시작 실패 '+script+' · 인증 설정과 DB 연결을 확인하세요.');
@@ -142,7 +148,8 @@ export async function journey({qa=false,owner=false}={}){
 function build(name){
   execFileSync(process.execPath,['scripts/build-app.mjs','--production','--journey='+name],{stdio:'inherit'});
 }
-async function main([action,arg]){
+async function main([action,...args]){
+  const [arg]=args;
   checkHost(process.env);
   const file=local.dir+'/running',signal=local.dir+'/stop';
   if(action==='time'){
@@ -170,16 +177,18 @@ async function main([action,arg]){
     await rm(file,{force:true});
     return;
   }
-  if(action!=='start')throw Error('지원하지 않는 명령입니다.');
+  if(action!=='start'||args.some(a=>!['--owner','--social','--mock-card'].includes(a)))throw Error('지원하지 않는 명령입니다.');
   await mkdir(local.dir,{recursive:true,mode:0o700});
   await writeFile(file,String(process.pid),privateFile);
   let lab,exit=false;
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{exit=true});
   try{
     await rm(signal,{force:true});
-    lab=await journey({owner:arg==='--owner'});
+    lab=await journey({owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
     lab.build();
     await lab.start();
+    if(args.includes('--social'))console.log('소셜 로그인 실습 · 이 PC의 가상 계정만 사용합니다. 외부 로그인과 연동되지 않습니다.');
+    if(args.includes('--mock-card'))console.log('모의 카드 결제 실습 · 카드 정보 입력과 실제 청구 없이 모집 1건의 주문·승인 절차를 확인합니다.');
     console.log('STAMPY 로컬 실습 · 외부 발송과 실결제 없음\n'+lab.origin+'/signup\n비공개 수신함 파일 '+lab.dir+'/start.html\n종료는 npm run journey:stop');
     while(!exit&&!existsSync(signal)){
       if(lab.stopped())throw Error('실습 서비스가 종료되었습니다.');

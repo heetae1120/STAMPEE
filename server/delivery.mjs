@@ -43,7 +43,7 @@ export async function deliverMail(db,c,e,mail,localWrite,transport=fetch){
 export async function notifyBuyer(db,c,e,id,transport=fetch){
  const row=(await db.query(`SELECT a.id, m.email FROM delivery_attempts a JOIN sale_events s ON s.id=a.sale_event
     JOIN sale_orders o ON o.id=s.order_id JOIN members m ON m.account_id=o.buyer
-    WHERE a.id=$1 AND a.state='queued' AND o.mode='PRODUCTION' AND m.status='ACTIVE'`,[id])).rows[0];
+    WHERE a.id=$1 AND a.state='queued' AND o.mode='PRODUCTION' AND m.status='ACTIVE' AND m.email IS NOT NULL`,[id])).rows[0];
  if(!row||c.mode!=='production'||!authorized(c,'email'))return;
  await deliverMail(db,c,e,{template:'payment',deliveryId:id,to:row.email,link:c.origin+'/business/orders'},null,transport);
 }

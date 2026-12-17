@@ -67,3 +67,16 @@
 .journey-info { padding: 8px 5vw; background:var(--ink); color:white; font-size:14px; line-height:1.6; }
 .journey-info summary { cursor:pointer; }
 .auth-box :is(input,select,button), .biz-wizard :is(input,textarea,button), .p2-form button { scroll-margin-block: 90px; }
+
+/* The same provider names appear on sign-in, consent and account verification. */
+.auth-social { gap: var(--s-2); }
+.auth-social [data-provider] { min-width: 0; }
+.auth-divider { display: flex; align-items: center; gap: var(--s-3); color: var(--ink-2); font-size: var(--fs-14); }
+.auth-divider::before, .auth-divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+.social-pending, .social-security { display: grid; gap: var(--s-3); min-width: 0; }
+.social-security { border-block: 1px solid var(--line); padding-block: var(--s-4); }
+.social-pending p, .social-security p { margin: 0; }
+.auth-box .social-notice, .auth-box .social-pending p {
+  padding: var(--s-3); border-radius: var(--r-sm); color: var(--info-ink); background: var(--info-l);
+}
+.auth-box [role=alert] { background: var(--bad-l); }

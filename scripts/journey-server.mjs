@@ -1,19 +1,45 @@
+import {once} from 'node:events';
+import {createAppServer} from '../server/http.mjs';
+import {connect} from '../server/postgres.mjs';
+import {attachAuth} from '../server/providers.mjs';
+import {log} from '../server/security.mjs';
 import {config} from '../server/config.mjs';
 import {identityProvider} from '../server/auth/provider.mjs';
 import {mailbox} from './preview-inbox.mjs';
 
+export function previewConfig(env,args){
+  const c=config(env);
+  if(!c.journey||c.hosted||c.mode!=='test')throw Error('Local preview required');
+  if(args.includes('--mock-card')){
+    if(env.STAMPY_JOURNEY!=='journey'||Object.entries(env).some(([k,v])=>v&&/^(TOSS_|RESEND_|KAKAO_|NAVER_)/i.test(k)))
+      throw Error('Manual local preview required');
+    c.journey.mockCard=true;
+  }
+  return c;
+}
+
 async function main(){
-  const c=config();
-  if(!c.journey||!process.send)throw Error();
+  if(!process.send)throw Error();
+  const c=previewConfig(process.env,process.argv.slice(2));
   await identityProvider(c,process.env).checkSettings();
-  const {app,auth,db}=await import('../server/auth/local.mjs');
+  const mock=process.argv.includes('--social')?await (await import('./journey-oauth.mjs')).journeyOAuth(process.env):null;
+  const db=await connect(c);
+  const auth=await attachAuth(db,c,{env:process.env,mock:mock?.origin});
+  const app=createAppServer(db,{mode:c.mode,runtime:c,reportError:(_,id)=>log('api_error',c.mode,id)});
+  app.listen(c.port,'127.0.0.1');
+  await once(app,'listening');
   if(!process.connected)process.exit(1);
   const close=await mailbox({c,db,auth,dir:c.journey.dir,setup:process.argv.includes('--owner')});
-  process.once('disconnect',async()=>{
+  async function stop(){
+    if(stop.started)return;
+    stop.started=true;
+    await mock?.close();
     await new Promise(resolve=>app.close(resolve));
     await close();
     await db.close();
-  });
+    if(process.connected)process.disconnect();
+  }
+  for(const signal of ['disconnect','SIGINT','SIGTERM'])process.once(signal,stop);
   process.send('ready');
 }
-main().catch(()=>process.exit(1));
+if(import.meta.main)main().catch(()=>process.exit(1));

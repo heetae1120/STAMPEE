@@ -9,11 +9,12 @@ import {Link,useLocation} from '../router';
 import {SignupMark} from '../art/SignupMark';
 import {AuthNav,signupRole} from './navigation';
 
-type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boolean;manage:boolean;verification:string;owner:boolean};
-type Status={signupEnabled:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string};
+type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boolean;manage:boolean;verification:string;owner:boolean;
+  socialOnly?:boolean;recentSocialAuth?:boolean};
+type Status={signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string};
 type Fields=Record<string,string>;
 type Result={url?:string;role?:string;ready?:boolean;seed?:string;status?:string};
-type AccountData={brand?:Fields;email:string;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
+type AccountData={brand?:Fields;email:string|null;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
   teams:{id:string;name:string;state:string}[];social:{provider:string}[];
   history:{policy:string;version:string;accepted:boolean;recorded_at:string}[]};
 const lab=document.querySelector<HTMLMetaElement>('meta[name="stampy-journey"]');
@@ -61,7 +62,7 @@ function useData<T>(path:string){
   },[path]);
   return state;
 }
-function Form({action,label,children,extra,done,disabled}:{disabled?:boolean;action:string;label:string;children?:ReactNode;extra?:object;done?:(v:Result,b:Fields)=>void}){
+function Form({action,label,children,extra,done,disabled,secondary=false}:{disabled?:boolean;secondary?:boolean;action:string;label:string;children?:ReactNode;extra?:object;done?:(v:Result,b:Fields)=>void}){
   const [busy,set]=useState(false),[error,fail]=useState(''),[code,reason]=useState('');
   return <form data-action={action} aria-busy={busy} onSubmit={async e=>{
     e.preventDefault();
@@ -85,10 +86,11 @@ function Form({action,label,children,extra,done,disabled}:{disabled?:boolean;act
   }}>
     {children}
     {error&&<p role="alert">{error}</p>}
+    {action==='signup'&&code==='FORBIDDEN'&&<a href="/login">인증 시간이나 참여 코드를 확인하고 다시 로그인하기</a>}
     {['DUPLICATE','VERIFY_EMAIL','DELIVERY','LINK'].includes(code)&&
       (action==='verify'||action==='signup'||action==='login'?<a href="/login?resend=1">이메일 인증 다시 요청하기</a>:
       action==='reset'?<a href="/forgot">새 재설정 링크 받기</a>:null)}
-    <button disabled={busy||disabled} className="btn btn-primary" type="submit">{busy?'처리 중…':label}</button>
+    <button disabled={busy||disabled} className={secondary?'btn':'btn btn-primary'} type="submit">{busy?'처리 중…':label}</button>
   </form>;
 }
 function Email(){return <label>이메일<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>}
@@ -106,18 +108,37 @@ function Password({current=false,create=false}:{current?:boolean;create?:boolean
 }
 function Nickname({label='표시 이름'}:{label?:string}){return <label>{label}<input name="nickname" autoComplete="nickname" maxLength={40} required/></label>}
 function Exit(){return <Form action="logout" label="로그아웃" done={()=>go('/login')}/>}
-function Social({st,account}:{st:Status;account?:AccountData}){
-  return <div className="auth-social">{['kakao','naver'].map(provider=>{
-    const title=provider==='kakao'?'카카오':'네이버';
+const providerNames:Fields={kakao:'카카오',naver:'네이버'};
+function SocialResult(){
+  const {query}=useLocation();
+  const result=query.get('social');
+  if(result==='cancelled')return <p role="status" className="social-notice">인증을 취소했어요. 원할 때 다시 시도할 수 있어요.</p>;
+  if(result==='error')return <p role="alert">소셜 인증을 마치지 못했어요. 처음에 사용한 브라우저에서 다시 시도해 주세요.</p>;
+  return null;
+}
+function Social({st,account,signup=false}:{st:Status;account?:AccountData;signup?:boolean}){
+  return <div className="auth-social">
+    {lab&&st.providers.length>0&&<p>실습용 가상 계정으로 진행해요. 실제 계정 정보는 입력하지 마세요.</p>}
+    {Object.entries(providerNames).map(([provider,title])=>{
     const linked=account?.social.some(p=>p.provider===provider);
-    if(!linked&&!st.providers.includes(provider))return !st.sandbox?null:<button type="button" className="btn" key={provider} disabled>{title} · 설정 대기</button>;
-    return <Form key={provider} action={linked?'unlink':'social'} label={title+(linked?' 연결 해제':account?' 연결 확인':'로 로그인')}
-      extra={{provider,link:!!account}} done={()=>go('/login')}>{account&&<Password current={linked}/>}</Form>;
+    if(!linked&&!st.providers.includes(provider))return !st.sandbox||signup?null:<button type="button" className="btn" key={provider} disabled>{title} · 설정 대기</button>;
+    const label=title+(linked?' 연결 해제':account?' 연결 확인':signup?'로 시작하기':'로 로그인');
+    return <div key={provider} data-provider={provider}>
+      <Form secondary action={linked?'unlink':'social'} label={label}
+        extra={{provider,link:!!account}} done={()=>go('/login')}>{account&&<Password current={linked}/>}</Form>
+    </div>;
   })}</div>;
+}
+function PendingSocial({provider}:{provider:string}){
+  return <div className="social-pending">
+    <p role="status">{providerNames[provider]} 인증을 마쳤어요. 인증 후 10분 안에 가입해 주세요.</p>
+    <Form secondary action="social-cancel" label="다른 방법으로 가입" done={()=>go('/signup')}/>
+  </div>;
 }
 function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
   const business=role==='business';
   const title=business?'브랜드':'체험단';
+  const socialOnly=!!st.pending&&st.socialSignupEnabled===true;
   const [sent,set]=useState('');
   const [cooldown,tick]=useState(0);
   useEffect(()=>{
@@ -142,6 +163,10 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
   </>;
   if(!role)return <>
     <h1 tabIndex={-1} ref={heading}>회원가입</h1>
+    {st.pending?<PendingSocial provider={st.pending}/>:st.providers.length>0&&<>
+      <Social st={st} signup/>
+      <div className="auth-divider">또는 이메일로 가입</div>
+    </>}
     <p className="signup-question">스탬피에서 어떤 활동을 하고 싶으세요?</p>
     <nav className="signup-options" aria-label="회원 유형 선택">
       {(['business','reviewer'] as const).map(type=>{
@@ -157,7 +182,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     <p>두 유형 모두 가입은 무료예요. 체험단 신청도 무료이며 브랜드 모집은 건별 과금 예정이에요. {lab&&'이 실습에서는 비용이 들지 않아요.'}</p>
   </>;
   return <>
-    <p className="auth-progress">유형 선택 완료 · 2 / 3 계정 입력 · 이메일 인증</p>
+    <p className="auth-progress">{socialOnly?'유형 선택 완료 · 2 / 3 약관 동의 · 프로필 설정':'유형 선택 완료 · 2 / 3 계정 입력 · 이메일 인증'}</p>
     <div className="signup-heading">
       <h1 tabIndex={-1} ref={heading}>{title} 회원가입</h1>
       <Link to="/signup">유형 변경</Link>
@@ -165,9 +190,19 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     <p className="signup-guide">{business
       ?lab?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
       :'가입과 체험단 신청은 무료예요. 미션을 마치고 리뷰가 승인되면 스탬프와 스티커를 받아요.'}</p>
-    <Form action="signup" label={business?'브랜드로 무료 가입하기':'체험단으로 무료 가입하기'} extra={{role,version:st.policy}} done={(_,b)=>{set(b.email);tick(60)}}>
-      {st.pending&&<><label><input name="social" type="checkbox" required/>{st.pending} 계정 연결 동의</label><p>별도 이메일 인증이 필요해요. 기존 회원은 로그인 후 계정 설정에서 연결하세요.</p></>}
-      <Email/><Password create/>
+    {st.pending&&<PendingSocial provider={st.pending}/>}
+    <Form action="signup" label={business?'브랜드로 무료 가입하기':'체험단으로 무료 가입하기'}
+      extra={{role,version:st.policy,...(socialOnly?{socialOnly:true,provider:st.pending}:{})}}
+      done={(data,b)=>{
+        if(socialOnly)return go(data.ready?home(data.role):'/onboarding');
+        set(b.email);tick(60);
+      }}>
+      {st.pending&&<>
+        <label><input name="social" type="checkbox" required/>[필수] {providerNames[st.pending]} 계정 연결 동의</label>
+        <p>{socialOnly?'이 계정으로 다음에도 로그인하세요.':'이메일 인증이 필요해요.'} 기존 회원은 로그인 후 계정 설정에서 연결하세요.</p>
+      </>}
+      {!socialOnly&&<><Email/><Password create/></>}
+      {socialOnly&&!st.sandbox&&st.inviteRequired&&<label>시험 참여 코드<input name="invite" type="password" required autoComplete="off"/></label>}
       {st.sandbox&&<p>개발용 정책 초안 · 가상 정보만 입력하세요.</p>}
       {st.docs.map(p=><details key={p.policy}><summary>{p.title} · {p.version}</summary><p>{p.body}</p><a href={policyUrl(p.policy,p.version)} target="_blank" rel="noopener">전문 보기</a></details>)}
       <label><input type="checkbox" name="service" required/>[필수] {st.sandbox?'테스트 ':''}서비스 이용약관</label>
@@ -183,11 +218,15 @@ function Login({st,admin}:{st:Status;admin:boolean}){
     <h1>{admin?'운영자 로그인':'다시 만나 반가워요!'}</h1>
     {admin&&<p>초대받은 계정과 인증 앱이 필요합니다.</p>}
     {query.has('withdraw')&&<p role="status">{query.get('withdraw')==='WITHDRAWAL_PENDING'?'탈퇴 신청이 접수되었습니다. 미해결 업무를 검토합니다.':'탈퇴 처리가 완료되었습니다.'}</p>}
-    {query.has('social')&&<p role="alert">소셜 인증에 실패했어요. 연결 상태를 확인해 주세요.</p>}
+    {!admin&&<SocialResult/>}
     {(sent||query.has('sent'))&&<p role="status">요청을 받았어요. 메일함을 확인해 주세요.</p>}
     {query.has('verified')&&<p role="status">가입을 완료했어요. 로그인 후 프로필을 설정해 주세요.</p>}
     {query.has('changed')&&<p role="status">변경이 완료됐어요. 새 정보로 로그인해 주세요.</p>}
     {query.has('pending')&&<p role="status">비밀번호를 바꿨어요. 새 인증 메일을 열어 가입을 마쳐 주세요.</p>}
+    {!admin&&st.providers.length>0&&<>
+      <Social st={st}/>
+      <div className="auth-divider">또는 이메일로 로그인</div>
+    </>}
     <Form action="login" label="로그인" extra={{admin}} done={data=>go(admin?'/admin-login'+location.search:data.ready?destination(data.role):'/onboarding'+location.search)}>
       <Email/><Password/>
     </Form>
@@ -197,7 +236,7 @@ function Login({st,admin}:{st:Status;admin:boolean}){
         <p>가장 최근 메일만 유효해요. 1분 이내의 중복 요청은 발송하지 않아요.</p>
         <Form action="resend" label="인증 메일 다시 받기" done={()=>set(true)}><Email/></Form>
       </details>
-      <Social st={st}/>
+      {st.providers.length===0&&st.sandbox&&<Social st={st}/>}
     </>}
   </>;
 }
@@ -221,7 +260,7 @@ function Onboarding({user}:{user:User}){
     <Form action="onboard" label={business?'브랜드 센터 열기':'체험단 활동 시작하기'} done={()=>go(destination(user.role))}>
       <Nickname label={business?'담당자 이름':'닉네임'}/>
       {business?<><label>브랜드 또는 매장 이름<input name="organization" autoComplete="organization" maxLength={80} required/></label>
-        <p>초대받은 담당자는 로그인한 상태로 초대 메일을 다시 여세요. 새 조직은 사업자 인증 대기로 시작합니다.</p></>:
+        <p>{!user.socialOnly&&'초대받은 담당자는 로그인한 상태로 초대 메일을 다시 여세요. '}새 조직은 사업자 인증 대기로 시작합니다.</p></>:
         <><label>활동 지역 (선택)<input name="region" maxLength={80}/></label>
           <label>관심 분야 (선택)<select name="interest"><option value="">나중에 선택</option><option value="cafe">카페</option><option value="restaurant">맛집</option><option value="beauty">뷰티</option><option value="culture">문화</option><option value="living">생활</option></select></label>
           <details><summary>활동 채널 등록 (선택)</summary>
@@ -239,6 +278,7 @@ function Confirm({user}:{user:User|null}){
   const [kind,token]=Array.from(fragment)[0]??[];
   if(!token||!['verify','reset','change','team','admin'].includes(kind))return <p>메일의 링크를 다시 열어 주세요.</p>;
   const admin=kind==='admin',join=kind==='team',reset=kind==='reset';
+  if((kind==='change'||join)&&user?.socialOnly)return <p>이메일로 가입한 계정에서 링크를 확인해 주세요.</p>;
   if((kind==='change'||join)&&!user)return <><p>해당 계정으로 로그인한 뒤 메일 링크를 다시 열어 주세요.</p>{join&&<a href="/signup?role=business">브랜드로 가입하기</a>}</>;
   return <><h1>{admin?'운영자 초대':join?'조직 초대':reset?'비밀번호 재설정':'이메일 인증'}</h1>
     <Form action={admin?'admin-accept':join?'join':kind} label={join?'초대 수락':'확인'} extra={{token}}
@@ -249,16 +289,32 @@ function Confirm({user}:{user:User|null}){
       {!join&&<Password create={admin||reset} current={kind==='change'}/>}
     </Form></>;
 }
-function Withdrawal(){
+function SocialSecurity({user,account,st}:{user:User;account:AccountData;st:Status}){
+  if(!user.socialOnly)return null;
+  const provider=account.social[0]?.provider;
+  return <section className="social-security" id="social-security">
+    <h2>소셜 계정 확인</h2>
+    <p>내 정보 내려받기, 삭제 요청, 탈퇴 신청 전에는 가입한 계정으로 다시 인증하세요.</p>
+    {user.recentSocialAuth&&<p className="social-notice" role="status">본인 확인을 마쳤어요. 인증 후 5분 안에 진행해 주세요.</p>}
+    {provider&&st.providers.includes(provider)?
+      <Form secondary action="social" label={providerNames[provider]+'로 다시 인증하기'} extra={{provider,reauth:true}}/>:
+      <p role="alert">지금은 소셜 인증을 이용할 수 없어요. 잠시 후 다시 시도해 주세요.</p>}
+  </section>;
+}
+function AccountActions({user}:{user:User}){
   const {value,error}=useData<Record<string,boolean|number>>('impact');
   const names:Fields={activity:'진행 중 활동',stamps:'보유 스탬프',ownership:'조직 소유',support:'미해결 문의',rewards:'교환 신청',dispute:'분쟁'};
-  return <details><summary>회원 탈퇴</summary>
+  return <>
+    <Privacy socialOnly={user.socialOnly} recentSocialAuth={user.recentSocialAuth}/>
+    <details><summary>회원 탈퇴</summary>
     <p>신청 즉시 모든 기기에서 로그아웃됩니다. 처리할 업무나 잔액이 있으면 검토 대기로 전환됩니다. 원장과 운영 기록은 보존됩니다.</p>
     {value?<><p>{Object.entries(value).filter(([,v])=>v).map(([k,v])=>names[k]+(k==='stamps'?' '+v:'')).join(' · ')||'검토할 활동 없음'}</p>
-      <Form action="withdraw" label="탈퇴 신청" extra={{confirm:true}} done={r=>go('/login?withdraw='+r.status)}>
-        <Password current/><label><input type="checkbox" required/>탈퇴 영향을 확인했습니다.</label>
-      </Form></>:error}
-  </details>;
+      {user.socialOnly&&!user.recentSocialAuth?<a href="#social-security">소셜 계정 다시 인증하기</a>:
+        <Form action="withdraw" label="탈퇴 신청" extra={{confirm:true}} done={r=>go('/login?withdraw='+r.status)}>
+          {!user.socialOnly&&<Password current/>}<label><input type="checkbox" required/>탈퇴 영향을 확인했습니다.</label>
+        </Form>}</>:error}
+    </details>
+  </>;
 }
 function Account({st,user}:{st:Status;user:User}){
   const {value:a,error}=useData<AccountData>('account');
@@ -268,7 +324,9 @@ function Account({st,user}:{st:Status;user:User}){
   const sentMail=()=>set(true);
   return <>
     <h1>계정 설정</h1>
-    <p>{user.nickname} · {a.email}</p>
+    <p>{user.nickname} · {user.socialOnly?(providerNames[a.social[0]?.provider]||'소셜')+' 계정':a.email}</p>
+    {!admin&&<SocialResult/>}
+    <SocialSecurity st={st} user={user} account={a}/>
     <a href={home(user.role)}>내 서비스로 돌아가기</a>
     {user.role==='reviewer'&&<a href="/my/profile">프로필 관리</a>}
     <Exit/>
@@ -293,7 +351,7 @@ function Account({st,user}:{st:Status;user:User}){
     </details>}
     {user.role==='business'&&<details open><summary>소속 조직</summary><a href="/business/settings">조직 설정</a>
       {a.teams.map(t=><Form key={t.id} action="switch" label={t.name+' · '+(t.state==='verified'?'인증 완료':'인증 대기')+' · 전환'} extra={{organization:t.id}}/>)}
-      {user.owner&&<Form action="team" label="팀원 초대" done={sentMail}><Email/></Form>}
+      {user.owner&&!user.socialOnly&&<Form action="team" label="팀원 초대" done={sentMail}><Email/></Form>}
     </details>}
     <details><summary>로그인 기기와 세션</summary>
       {a.sessions.map(s=><Form key={s.id} action="revoke" label="세션 종료" extra={{id:s.id}}>
@@ -301,12 +359,14 @@ function Account({st,user}:{st:Status;user:User}){
       </Form>)}
       <Form action="logout-all" label="모든 기기 로그아웃" done={()=>go('/login')}/>
     </details>
-    <details><summary>비밀번호 변경</summary>
+    {!user.socialOnly&&<details><summary>비밀번호 변경</summary>
       <Form action="password" label="변경 후 다시 로그인" done={()=>go(admin?'/admin-login':'/login')}><Password current/><Password create/></Form>
-    </details>
-    {!admin&&<>
+    </details>}
+    {!admin&&!user.socialOnly&&<>
       <details><summary>이메일 변경</summary><Form action="email" label="새 주소 인증" done={sentMail}><Email/><Password current/></Form></details>
       {(st.sandbox||st.providers.length>0||a.social.length>0)&&<details><summary>소셜 계정 연결</summary><Social st={st} account={a}/></details>}
+    </>}
+    {!admin&&<>
       <details><summary>알림과 동의 내역</summary>
         <a href={policyUrl('marketing')}>마케팅 수신 기준 확인</a>
         <Form action="preferences" label="설정 저장">
@@ -315,15 +375,17 @@ function Account({st,user}:{st:Status;user:User}){
         </Form>
         {a.history.map((h,i)=><p key={i}>{({service:'서비스',privacy:'개인정보',marketing:'마케팅'} as Fields)[h.policy]??h.policy} · <a href={policyUrl(h.policy,h.version)}>{h.version}</a> · {h.accepted?'동의':'미동의 또는 철회'} · {new Date(h.recorded_at).toLocaleDateString('ko-KR')}</p>)}
       </details>
-      <Privacy/><Withdrawal/>
+      <AccountActions user={user}/>
     </>}
   </>;
 }
-function AccountRights(){
+function AccountRights({user,st}:{user:User;st:Status}){
  const {value:a,error}=useData<AccountData>('account');
  if(!a)return <p>{error||'계정 확인 중…'}</p>;
  return <>
-  <p>{a.email}</p>
+  <SocialResult/>
+  <SocialSecurity st={st} user={user} account={a}/>
+  {a.email&&<p>{a.email}</p>}
   {a.history.map((e,i)=><p key={i}><a href={policyUrl(e.policy,e.version)}>{e.policy} · {e.version}</a> · {e.accepted?'동의':'미동의 또는 철회'}</p>)}
   <Form action="preferences" label="마케팅 수신 거부">{a.notifications&&<input type="hidden" name="notifications" value="on"/>}</Form>
  </>;
@@ -335,7 +397,7 @@ function Screen({path,st}:{path:string;st:Status}){
   if(user){
     if(user.role==='admin'&&!user.mfa)return <><Mfa user={user}/><Exit/></>;
     if(user.requiredPolicies.length&&path==='/account'&&user.ready)return <>
-      <h1>계정 및 개인정보 관리</h1><AccountRights/><Privacy/><Withdrawal/><a href={home(user.role)}>개정 정책 확인</a><Exit/>
+      <h1>계정 및 개인정보 관리</h1><AccountRights user={user} st={st}/><AccountActions user={user}/><a href={home(user.role)}>개정 정책 확인</a><Exit/>
     </>;
     if(user.requiredPolicies.length)return <><h1>개정 정책 확인</h1>
       <Form action="reconsent" label="동의하고 계속" extra={{accepted:true,versions:Object.fromEntries(user.requiredPolicies.map(p=>[p.policy,p.version]))}} done={()=>go(home(user.role))}>
@@ -344,7 +406,7 @@ function Screen({path,st}:{path:string;st:Status}){
       </Form>{user.ready&&<a href="/account">동의하지 않고 개인정보 관리 또는 탈퇴</a>}<Exit/></>;
     if(!user.ready)return <Onboarding user={user}/>;
     if(path==='/account')return <Account st={st} user={user}/>;
-    return <><p>현재 계정으로 이용할 수 있는 서비스를 확인하세요.</p><a href={home(user.role)}>내 서비스</a><a href="/account">계정 설정</a><Exit/></>;
+    return <>{!admin&&<SocialResult/>}<p>현재 계정으로 이용할 수 있는 서비스를 확인하세요.</p><a href={home(user.role)}>내 서비스</a><a href="/account">계정 설정</a><Exit/></>;
   }
   if(path==='/signup'){
     const role=signupRole(query);
@@ -371,10 +433,15 @@ function SessionGate({children}:{children:ReactNode}){
   const special=/^\/(signup|forgot|login|admin-login|confirm|account|onboarding)$/.test(path);
   useEffect(()=>{
     if(!st)return;
+    if(path==='/login'&&st.user?.socialOnly&&query.get('social')==='cancelled'){
+      location.replace('/account?social=cancelled');
+      return;
+    }
     const check=()=>{
       if(document.visibilityState!=='visible')return;
       api<Status>('/auth/status').then(({user})=>{
         if(user?.id!==st.user?.id||user?.organization_id!==st.user?.organization_id||user?.mfa!==st.user?.mfa||
+          user?.recentSocialAuth!==st.user?.recentSocialAuth||
           user?.verification!==st.user?.verification||JSON.stringify(user?.requiredPolicies)!==JSON.stringify(st.user?.requiredPolicies)){
           clearMarkers();location.reload();
         }

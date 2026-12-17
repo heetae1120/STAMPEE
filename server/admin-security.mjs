@@ -19,6 +19,7 @@ export async function memberDirectory({ tx, actor, query }) {
       SELECT m.account_id, m.role, a.created_at, m.status, m.verified_at IS NOT NULL AS verified,
         m.onboarded_at IS NOT NULL AS onboarded,
         CASE WHEN m.status='WITHDRAWN' THEN NULL
+          WHEN m.social_verified_at IS NOT NULL THEN '소셜 계정'
           WHEN strpos(m.email,'@')>3 THEN left(m.email,2)||'***@***'
           ELSE '***@***' END AS masked_email
       FROM members m JOIN accounts a ON a.id=m.account_id

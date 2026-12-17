@@ -1,7 +1,8 @@
+import {timingSafeEqual} from 'node:crypto';
 import {reserve,consume} from '../intents.mjs';
 import {updateBrand} from './profile.mjs';
 import {checkIsolation} from './isolation.mjs';
-import {authorized,reviewedVersions,permittedRecipient} from '../activation.mjs';
+import {authorized,reviewedVersions,permittedRecipient,stagingPaymentApproved} from '../activation.mjs';
 import {STICKERS} from '../../app/data/catalog.ts';
 import {audit} from '../records.mjs';
 import {loadAdminAccess,requirePermission} from '../admin-permissions.mjs';
@@ -18,7 +19,7 @@ import {address,password,register,links,findMember,onboard,withdraw,preferences,
 
 const ok={ok:true};
 const safeActor=s=>({id:s.account_id,owner:s.owner,nickname:s.nickname,role:s.role,verification:s.verification,organization_id:s.organization_id});
-const status=s=>s?{...safeActor(s),requiredPolicies:s.pending,ready:!!s.onboarded_at,mfa:!!s.mfa_at,enrolled:!!s.enrolled_at,
+const status=s=>s?{...safeActor(s),requiredPolicies:s.pending,ready:!!s.onboarded_at,socialOnly:!!s.social_verified_at,recentSocialAuth:!!s.recent_social,mfa:!!s.mfa_at,enrolled:!!s.enrolled_at,
   manage:s.permissions?.includes('admin.permission.manage')&&!!s.mfa_at,verification:s.verification,owner:s.owner}:null;
 function full(s,rights=false){
   needed(s);
@@ -46,7 +47,8 @@ export async function authentication(db,c,{env=process.env,mock}={}){
   if(!db.native)throw Error('Native PostgreSQL required');
   const provider=identityProvider(c,env);
   if(c.hosted){
-    if(c.schema!=='stampy'||env.PAYMENT_ENABLED==='true'||
+    if(c.schema!=='stampy'||(env.PAYMENT_ENABLED==='true'&&
+      !(stagingPaymentApproved(c,env)&&c.gateway?.mode==='TEST'))||
       !env.RESEND_WEBHOOK_SECRET?.startsWith('whsec_'))throw Error('Invalid membership-only runtime');
     await db.transaction(checkIsolation);
     await provider.checkSettings();
@@ -56,10 +58,32 @@ export async function authentication(db,c,{env=process.env,mock}={}){
   const lookup=registry(c,env);
   const oauth=social(c,env,sec,mock);
   const {issue,use}=links(sec,provider);
+  // A real provider in staging is restricted to invited testers. A social ticket
+  // proves the provider identity only, never ownership of an email address.
+  const socialSignup=oauth.enabled.length>0 && (c.hosted
+    ? c.mode==='staging' && authorized(c,'social') && /^[a-f0-9]{64}$/.test(env.STAGING_SOCIAL_INVITE||'')
+    : c.mode==='test' && !!mock);
+  function checkInvite(code){
+    if(!c.hosted)return;
+    forbidden(typeof code==='string' && /^[a-f0-9]{64}$/.test(code) &&
+      timingSafeEqual(Buffer.from(code),Buffer.from(env.STAGING_SOCIAL_INVITE)));
+  }
+  async function reauthenticate(s,current){
+    if(s?.social_verified_at){
+      requireThat(s.recent_social,'먼저 소셜 계정을 다시 확인해 주세요.',403,'SOCIAL_REAUTH');
+      return;
+    }
+    return provider.check(s,current);
+  }
   await db.transaction(async tx=>{
     if(await oneRow(tx,"SELECT 1 FROM accounts WHERE id IN ('rookie','operator','active-business') UNION ALL SELECT 1 FROM dev_sessions LIMIT 1"))
       throw Error('Require isolated identity database');
     await tx.exec('INSERT INTO identity_runtime DEFAULT VALUES ON CONFLICT DO NOTHING');
+    // Do not resurrect social-only sessions when a disabled provider returns.
+    await tx.query(`DELETE FROM login_sessions l USING members m WHERE m.account_id=l.account_id
+      AND m.social_verified_at IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM social_identities i WHERE i.account_id=l.account_id AND i.provider=ANY($1::text[])
+      )`,[oauth.enabled]);
     for(const {id} of STICKERS)await tx.query('INSERT INTO sticker_defs VALUES($1) ON CONFLICT DO NOTHING',[id]);
   });
 
@@ -84,7 +108,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     await provider.deliver(mail,db);
   }
   async function signIn(tx,req,res,s){
-    if(!s.verified_at||s.status!=='ACTIVE')deny();
+    if((!s.verified_at&&!s.social_verified_at)||s.status!=='ACTIVE')deny();
     if(s.role!=='admin'&&!await sec.accepted(tx,s.account_id))deny();
     if(s.role==='admin'&&!(await loadAdminAccess(tx,s.account_id)).adminRoles.length)deny();
     if(s.role==='business'&&s.onboarded_at){
@@ -102,14 +126,22 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     return {role:s.role,ready:!!s.onboarded_at};
   }
   async function callback(req,res,url,providerName){
-    let location='/login?social=error';
+    let location='/login?social=error',reauth=false;
     try{
       const identity=await oauth.exchange(db,req,url,providerName);
       location=await db.transaction(async tx=>{
-        const s=await sec.load(tx,req);
+        const s=await sec.load(tx,req,false,oauth.enabled);
         if(identity.session){
-          full(s);
+          full(s,!!s?.social_verified_at);
           forbidden(identity.session===s.sid&&s.role!=='admin');
+          if(s.social_verified_at){
+            reauth=true;
+            forbidden(await oneRow(tx,`SELECT 1 FROM social_identities WHERE account_id=$1 AND provider=$2
+              AND subject=$3 FOR UPDATE`,[s.account_id,identity.provider,identity.subject]));
+            await audit(tx,s.account_id,null,'social.reauth',providerName,'본인 재확인');
+            await sec.rotate(tx,req,res,s,s.organization_id,false,true);
+            return '/account?reauth=1';
+          }
           await oauth.link(tx,s.account_id,identity);
           await audit(tx,s.account_id,null,'social.link',providerName,'연결 확인');
           await sec.rotate(tx,req,res,s,s.organization_id);
@@ -126,17 +158,22 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         await signIn(tx,req,res,row);
         return row.onboarded_at?(row.role==='business'?'/business':'/my'):'/onboarding';
       });
-    }catch{sec.set(res,'flow')}
+    }catch(error){
+      res.removeHeader('Set-Cookie');
+      sec.set(res,'flow');
+      const path=reauth?'/account':'/login';
+      location=path+'?social='+(error.code==='SOCIAL_CANCELLED'?'cancelled':'error');
+    }
     res.writeHead(303,{location,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
     res.end();
   }
   async function actor(tx,req,path,required){
-    const s=await sec.load(tx,req,req.method==='GET'&&path==='/admin/console/dashboard');
+    const s=await sec.load(tx,req,req.method==='GET'&&path==='/admin/console/dashboard',oauth.enabled);
     tx.vault=vault;
     tx.registry=lookup;
     tx.member=s;
     tx.identify?.(s?.account_id??null);
-    tx.reauthenticate=async password=>provider.check(s,password);
+    tx.reauthenticate=current=>reauthenticate(s,current);
     if(!required&&(!s||s.pending.length||!s.onboarded_at||s.role==='admin'&&!s.mfa_at))return null;
     full(s,path==='/privacy'||path.startsWith('/privacy/')||path.startsWith('/reviewer/usage/'));
     if(path.startsWith('/reviewer/')||path.startsWith('/me/applications/')||path==='/me/activity')forbidden(s.role==='reviewer');
@@ -156,7 +193,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     const reads=['status','account','impact'];
     requireThat(get?reads.includes(action):req.method==='POST'&&!reads.includes(action),'요청을 확인해 주세요.',405);
     if(!get&&!['logout','logout-all'].includes(action)){
-      requireThat(['signup','admin-accept','login','resend','forgot','verify','reset','social','mfa-enroll','mfa',
+      requireThat(['signup','admin-accept','login','resend','forgot','verify','reset','social','social-cancel','mfa-enroll','mfa',
         'reconsent','onboard','join','revoke','admin-invite','suspend','restore','brand-profile','password','team','switch','preferences','email','change',
         'unlink','withdraw'].includes(action),'요청을 확인해 주세요.',404,'NOT_FOUND');
       const email=typeof b.email==='string'?b.email.trim().toLowerCase():null;
@@ -166,7 +203,8 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         ['verify','reset','admin-accept'].includes(action)?text(b.token,'token',64):sec.read(req,'sid');
       await sec.limit(db,req,action,subject);
     }
-    const intent=['signup','admin-accept'].includes(action)?await reserve(db,'identity'):null;
+    const socialOnly=action==='signup'&&b.socialOnly===true;
+    const intent=!socialOnly&&['signup','admin-accept'].includes(action)?await reserve(db,'identity'):null;
     let externalStarted=false;
     const result=await db.transaction(async tx=>{
       if(intent){
@@ -175,27 +213,36 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         tx.intent=intent;
       }
       tx.requestId=requestId;
-      const s=await sec.load(tx,req);
+      const s=await sec.load(tx,req,false,oauth.enabled);
       tx.vault=vault;
       if(action==='status'){
         const signupEnabled=await signupReady(tx,c,env)&&!await paused(tx,'signup');
         const {docs,version}=signupEnabled?await signupPolicies(tx):{};
-        return {user:status(s),signupEnabled,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
+        return {user:status(s),signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
           policy:signupEnabled?version:null,docs:signupEnabled?docs:[]};
       }
       if(s&&['account','brand-profile','onboard','email','change','password','preferences','withdraw','unlink'].includes(action))
         await access(tx,s.account_id,s.account_id,'account.'+action);
       if(action==='logout'){if(s)await stopTracking(tx,s.account_id);await sec.logout(tx,req,res);return ok}
+      if(action==='social-cancel')return oauth.cancel(tx,req,res);
       if(action==='signup'){
         await guard(tx,'signup');
         requireThat(await signupReady(tx,c,env),'필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
         forbidden(!s);
         const identity=b.social===true&&await oauth.pending(tx,req,true);
-        if(b.social===true)forbidden(identity);
+        if(b.social===true)forbidden(identity&&(!c.hosted||socialOnly));
         if(identity){
           await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',[identity.provider+identity.subject]);
           forbidden(!await oneRow(tx,'SELECT 1 FROM social_identities WHERE provider=$1 AND subject=$2',[identity.provider,identity.subject]));
           identity.bind=(tx,id)=>oauth.link(tx,id,identity);
+        }
+        if(socialOnly){
+          forbidden(socialSignup&&identity&&identity.provider===b.provider);
+          checkInvite(b.invite);
+          const {id,member}=await register(tx,b,{...identity,socialOnly:true},provider);
+          await bindTracking(tx,req,id);
+          await conversion(tx,id,member.role==='business'?'business_signup_complete':'sign_up_complete',{key:'verified'});
+          return signIn(tx,req,res,member);
         }
         if(c.hosted)requireThat(permittedRecipient(c,env,address(b.email)),'가입 대상 주소를 확인해 주세요.',403,'MAIL_SCOPE');
         const {id,email}=await register(tx,b,identity,provider);
@@ -242,14 +289,22 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       }
       if(action==='social'){
         if(s){
-          full(s);
-          forbidden(b.link===true&&s.role!=='admin');
-          await provider.check(s,b.password);
-        }else forbidden(!b.link);
+          full(s,!!s.social_verified_at);
+          forbidden(s.role!=='admin');
+          if(s.social_verified_at){
+            forbidden(b.reauth===true&&!b.link&&await oneRow(tx,
+              'SELECT 1 FROM social_identities WHERE account_id=$1 AND provider=$2',[s.account_id,b.provider]));
+            await tx.query('UPDATE login_sessions SET social_reauth_at=NULL WHERE id=$1',[s.sid]);
+          }else{
+            forbidden(b.link===true&&!b.reauth);
+            await provider.check(s,b.password);
+          }
+        }else forbidden(!b.link&&!b.reauth);
         return oauth.begin(tx,res,b.provider,s);
       }
       needed(s);
       const id=s.account_id;
+      if(s.social_verified_at&&['password','email','change','unlink','team','join'].includes(action))forbidden(false);
       if(action==='reconsent')return reaccept(tx,s,b);
       const rights=['account','impact','withdraw','logout-all','revoke','preferences'].includes(action);
       if(s.pending.length&&!rights)forbidden(false);
@@ -284,7 +339,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         forbidden(target!==id);
         const restoring=action==='restore';
         const updated=await oneRow(tx,
-          'UPDATE members SET status=$2 WHERE account_id=$1 AND status=$3 AND verified_at IS NOT NULL RETURNING account_id',
+          'UPDATE members SET status=$2 WHERE account_id=$1 AND status=$3 AND (verified_at IS NOT NULL OR social_verified_at IS NOT NULL) RETURNING account_id',
           [target,restoring?'ACTIVE':'SUSPENDED',restoring?'SUSPENDED':'ACTIVE']);
         forbidden(updated);
         await tx.query('DELETE FROM login_sessions WHERE account_id=$1',[target]);
@@ -314,7 +369,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       if(action==='preferences'){await preferences(tx,id,b);return ok}
       if(action==='impact')return impacts(tx,id);
       if(['email','change','unlink','withdraw'].includes(action)){
-        await provider.check(s,b.current);
+        await reauthenticate(s,b.current);
         if(action==='email'){
           const to=address(b.email);
           forbidden(!await findMember(tx,to));

@@ -168,7 +168,10 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           }
           if((isPublic||shellPaths.test(relative))&&!(site&&/^\/(styleguide|campaign-ops)\/?$/.test(relative))){
             let html=(await readFile(resolve(root,site?siteDir+'/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
-            if(lab)html=html.replace('<head>',`<head><meta name="stampy-journey" content="${campaignTime(lab,clock().toISOString())}">`);
+            if(lab){
+              const card=lab.mockCard===true&&runtime.gateway?.mode==='MOCK'?' data-mock-card="true"':'';
+              html=html.replace('<head>',`<head><meta name="stampy-journey" content="${campaignTime(lab,clock().toISOString())}"${card}>`);
+            }
             if(isPublic){
               const page=(await readPublic()).get(pagePath);
               requireThat(page,'페이지를 찾을 수 없어요.',404,'NOT_FOUND');

@@ -51,7 +51,7 @@ export default function Members({query,revision,refresh}:PageContext) {
           </div>
           <div className="ac-inbox-main">
             <p><Status tone={m.status==='ACTIVE'?'ok':'neutral'}>{states[m.status]}</Status></p>
-            {m.verified&&m.status!=='WITHDRAWN'&&<p>이메일 인증 완료 · {progress(m)}</p>}
+            {(m.verified||m.masked_email==='소셜 계정')&&m.status!=='WITHDRAWN'&&<p>{m.verified?'이메일 인증 완료':'소셜 계정 인증 완료'} · {progress(m)}</p>}
             {(m.status==='ACTIVE'||m.status==='SUSPENDED')&&<details>
               <summary>{m.status==='ACTIVE'?'계정 정지':'정지 해제'}</summary>
               <ActionForm secondary button={m.status==='ACTIVE'?'모든 기기에서 로그아웃하고 정지':'정지 해제 후 재로그인 허용'}

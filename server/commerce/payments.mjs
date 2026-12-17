@@ -7,11 +7,12 @@ import {requireThat,uuid} from '../validation.mjs';
 import {oneRow,forbidden} from '../auth/security.mjs';
 import {entitlement} from '../compliance/campaigns.mjs';
 import {organization} from './catalog.mjs';
-import {alert,approved,buyer,event,issue,lockOrder,release} from './orders.mjs';
+import {alert,approved,buyer,checkJourneyAmount,event,issue,lockOrder,release} from './orders.mjs';
 import {reprice} from './pricing.mjs';
 import {validKey} from './gateway.mjs';
 
 async function before(tx,o,c,now){
+ checkJourneyAmount(tx,o.total);
  await guard(tx,'payment');
  requireThat(o.mode===tx.gateway.mode&&o.state==='pending'&&Date.parse(now)<+new Date(o.expires_at),'현재 결제할 수 없는 주문입니다.');
  requireThat(await approved(tx,c,now),'캠페인 승인 조건을 다시 확인하세요.');

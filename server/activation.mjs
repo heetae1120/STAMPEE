@@ -21,15 +21,27 @@ export function reviewedAuth(c,capability,review){
 }
 export function authorized(c,capability){
   if(['identity','signup','email'].includes(capability))return reviewedAuth(c,capability,releases[c.mode]);
+  if(c.mode==='staging'&&['social','evidence'].includes(capability)){
+    return reviewedStage(c,releases.staging)&&(capability==='evidence'
+      ?evidence(releases.staging.storage):!!releases.staging.social);
+  }
   return c.hosted && Object.hasOwn(approvals,capability) && approvals[capability]===c.mode;
 }
 export function reviewedVersions(c){
   return authorized(c,'signup')?releases[c.mode].versions:null;
 }
 // Pre-publication tests and all staging mail must be explicitly addressed.
+export function trialRecipient(c,e,address){
+  return c.hosted&&c.mode==='staging'&&e.EMAIL_FROM==='onboarding@resend.dev'&&
+    e.AUTH_TEST_RECIPIENTS===address&&e.RESEND_ACCOUNT_EMAIL===address&&
+    typeof address==='string'&&/^[^@\s,]+@[^@\s,]+\.[a-z]{2,}$/.test(address);
+}
 export function permittedRecipient(c,e,address){
   if(!c.hosted)return c.mode==='test';
   if(!authorized(c,'email')||!address||/\.(?:test|invalid|example|localhost)$/i.test(address))return false;
+  if(e.EMAIL_FROM==='onboarding@resend.dev'){
+    return trialRecipient(c,e,address);
+  }
   if(c.mode==='production'&&authorized(c,'signup')&&
       evidence(releases.production.publicMail))return true;
   return (e.AUTH_TEST_RECIPIENTS||'').split(',').some(v=>v.trim().toLowerCase()===address);
@@ -45,4 +57,38 @@ export const paymentReview=Object.freeze({
 export function paymentApproved(c){
   return c.mode==='production'&&authorized(c,'payment')&&authorized(c,'identity')&&authorized(c,'evidence')
     &&paymentReview.domain===c.origin&&Object.values(paymentReview).every(v=>typeof v==='string'&&v.trim().length>0);
+}
+export function stagingPaymentApproved(c,e){
+  return reviewedStagePayment(c,e,releases.staging);
+}
+export function stagingSocialApproved(c,e,name){
+  return reviewedSocial(c,e,name,releases.staging);
+}
+// Staging reviews bind a single server, project and merchant. Credentials and
+// switches alone can never enable sign-in, evidence uploads or payment calls.
+function reviewedStage(c,review){
+  return c.mode==='staging'&&reviewedAuth(c,'signup',review)&&c.origin===c.target.origin&&
+    c.ssl==='verify-full'&&c.schema==='stampy'&&c.selected?.AUTH==='supabase'&&
+    c.selected.EMAIL==='resend'&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(c.target.project)&&
+    /^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(c.origin)&&
+    c.target.sender==='onboarding@resend.dev';
+}
+export function reviewedSocial(c,e,name,review){
+  if(!['kakao','naver'].includes(name)||!reviewedStage(c,review))return false;
+  const app=review.social?.[name],prefix=name.toUpperCase();
+  return !!app&&evidence(app.callback)&&evidence(app.privacy)&&
+    !!app.clientId&&app.clientId===e[prefix+'_CLIENT_ID']&&!!e[prefix+'_CLIENT_SECRET']&&
+    /^[a-f0-9]{64}$/.test(e.STAGING_SOCIAL_INVITE||'')&&
+    ![e.SESSION_SECRET,e.ENCRYPTION_KEY,e.KAKAO_CLIENT_SECRET,e.NAVER_CLIENT_SECRET,
+      e.TOSS_WEBHOOK_SECRET,e.TOSS_SECRET_KEY,e.RESEND_API_KEY,e.SUPABASE_SERVER_SECRET_KEY]
+      .some(value=>value?.toLowerCase()===e.STAGING_SOCIAL_INVITE);
+}
+export function reviewedStagePayment(c,e,review){
+  if(!reviewedStage(c,review)||!evidence(review.storage)||c.selected.STORAGE!=='supabase'||
+     e.EVIDENCE_STORAGE_APPROVED!=='true'||e.PAYMENT_MODE!=='TEST'||e.PAYMENT_TEST_APPROVED!=='true')return false;
+  const merchant=review.toss;
+  return !!merchant&&!!merchant.mid&&merchant.mid===e.TOSS_MID&&
+    /^test_ck_[A-Za-z0-9_-]+$/.test(merchant.clientKey)&&merchant.clientKey===e.TOSS_CLIENT_KEY&&
+    ['utf8','hex'].includes(merchant.encoding)&&merchant.encoding===e.TOSS_WEBHOOK_KEY_ENCODING&&
+    ['signatureSample','contract','refund','recovery','operators'].every(k=>evidence(merchant[k]));
 }

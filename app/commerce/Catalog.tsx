@@ -1,6 +1,6 @@
 import {managed} from '../auth/managed';
 import {RefundPolicy} from './Finance';
-import {useState,type ReactNode} from 'react';
+import {useRef,useState,type ReactNode} from 'react';
 import {api,channels,kinds,type ChannelKey,type Kind,localTime,asKst} from '../phase02/model';
 import {ActionForm,Field,Area,Select} from '../phase02/forms';
 import {View,Check,date} from '../compliance/Common';
@@ -62,10 +62,12 @@ function Editor({item,coupon,refresh}:{item?:Offer<Product&Coupon>;coupon:boolea
   })}
  </ActionForm>;
 }
+export const mockCardPreview=()=>!!document.querySelector('meta[name="stampy-journey"][data-mock-card="true"]');
 export function CatalogAdmin(){
  return <View<{versions:(Offer<Product&Coupon>&{family:string;created_at:string})[];claims:{code:string;state:string;organization_id:string}[]}> path={desk+'catalog'}>{({versions,claims},refresh)=><>
   <h1>모집 상품과 쿠폰</h1>
-  {document.querySelector('meta[name="stampy-journey"]')&&<p>실습 순서 · 시험 상품 등록 후 할인 쿠폰의 신규 등록을 여세요. STARTER 전용 정률 100%, 상한 49,000원, 전체·조직 각 1회로 설정하고 활성과 0원 프로모션 승인을 확인하세요. 첫 구매 전용은 이미 주문한 조직이 사용할 수 없어요.</p>}<p>기존 주문 조건은 유지됩니다. 판매를 중지하려면 활성을 해제해 저장하세요.</p>
+  {mockCardPreview()&&<p>모의 카드 실습 · 시험 상품을 등록하면 브랜드가 쿠폰 없이 모집 1건을 결제해 볼 수 있어요. 카드 입력과 실제 청구는 없어요.</p>}
+  {document.querySelector('meta[name="stampy-journey"]')&&<p>{mockCardPreview()?'0원 주문도 시험하려면':'실습 순서'} · 시험 상품 등록 후 할인 쿠폰의 신규 등록을 여세요. STARTER 전용 정률 100%, 상한 49,000원, 전체·조직 각 1회로 설정하고 활성과 0원 프로모션 승인을 확인하세요. 첫 구매 전용은 이미 주문한 조직이 사용할 수 없어요.</p>}<p>기존 주문 조건은 유지됩니다. 판매를 중지하려면 활성을 해제해 저장하세요.</p>
   {!managed&&!versions.some(x=>x.family==='product')&&<ActionForm button="시험 상품 3개 등록" onDone={refresh} run={()=>api(desk+'samples',{})}>{null}</ActionForm>}
   {['product','coupon'].map(family=><section key={family}><h2>{family==='product'?'모집 상품':'할인 쿠폰'}</h2>
    <details><summary>신규 등록</summary><Editor coupon={family==='coupon'} refresh={refresh}/></details>
@@ -94,21 +96,25 @@ function Pick({data,buy}:{data:Catalog;buy?:Buy}){
  const [id,set]=useState(query.get('product')??data.products[0]?.code);
  const [campaign,select]=useState(query.get('campaign')??'');
  const [q,show]=useState<Quote>();
+ const revision=useRef(0);
+ function discard(){revision.current++;show(undefined)}
  const selected=data.products.find(x=>x.code===id)??data.products[0],v=selected?.spec;
  if(!v)return <p>현재 판매 중인 상품이 없습니다.</p>;
  return <>
- <p>모집 인원은 정원이며 실제 신청자 수를 보장하지 않아요. 상품을 골라 초안을 작성하고 검토 승인을 받으면 확정 견적을 확인할 수 있습니다.</p>
+ <p>승인된 모집 공고 1건씩 주문합니다. 모집 인원은 정원이며 실제 신청자 수를 보장하지 않아요. 결제 후 주문 내역에서 공고 공개 또는 예약을 선택하세요.</p>
  <section><h2>상품 선택</h2>{data.products.map(p=><article key={p.code}>
   <h3>{p.spec.name} · {money(p.spec.approved?p.spec.basePrice:null)} ({p.spec.tax==='extra'?'세금 별도':'세금 포함'})</h3>
   <p>{p.spec.description} · {p.spec.features}</p>
   <p>기본 {p.spec.baseCount}명 / 최대 {p.spec.maxCount}명 · {p.spec.days}일 / 최대 {p.spec.maxDays}일</p>
-  <button className="btn" aria-pressed={selected.code===p.code} onClick={()=>{set(p.code);show(undefined)}}>{selected.code===p.code?'선택됨':p.spec.name+' 선택'}</button>
+  <button className="btn" aria-pressed={selected.code===p.code} onClick={()=>{set(p.code);discard()}}>{selected.code===p.code?'선택됨':p.spec.name+' 선택'}</button>
  </article>)}</section>
- <section onChange={()=>show(undefined)}><h2>견적 조건</h2>
+ <section onChange={discard}><h2>견적 조건</h2>
  <Select name="campaign" label="승인된 캠페인" options={{'':'초안 작성 전 예상 견적',...Object.fromEntries(data.campaigns.map(c=>[c.id,c.title]))}} value={campaign} onChange={select}/>
  <ActionForm key={selected.code+campaign} button={campaign?'확정 견적 확인':'예상 비용 계산'} secondary={!!q} run={async f=>{
   const options=v.options.filter(x=>Number(f.get('opt-'+x.id))>0).map(x=>({id:x.id,quantity:Number(f.get('opt-'+x.id))}));
-  show(await api<Quote>(shop+'quote',{product:selected.code,campaign,count:Number(f.get('count')),days:Number(f.get('days')),kind:f.get('kind'),channels:f.getAll('channels'),coupon:f.get('coupon'),options}));
+  const request=++revision.current;
+  const quote=await api<Quote>(shop+'quote',{product:selected.code,campaign,count:Number(f.get('count')),days:Number(f.get('days')),kind:f.get('kind'),channels:f.getAll('channels'),coupon:f.get('coupon'),options});
+  if(request===revision.current)show(quote);
  }}>
   {campaign?<p>승인된 정원, 기간과 채널을 자동으로 적용합니다.</p>:<div className="p2-grid">
    <Select label="방식" name="kind" options={Object.fromEntries(v.kinds.map(k=>[k,kinds[k]]))}/>
@@ -125,6 +131,7 @@ function Pick({data,buy}:{data:Catalog;buy?:Buy}){
 export function Store({buy}:{buy?:Buy}){
  return <View<Catalog> path={shop+'catalog'}>{data=><><h1>모집 서비스 구매</h1>
  <p>{data.mode==='OFF'?'결제 연동 전 · 결제 불가':data.mode==='PRODUCTION'?'운영 결제':'시험 전용 · 실제 금전 거래가 발생하지 않습니다.'}</p>
+ {mockCardPreview()&&data.mode==='MOCK'&&<p>쿠폰 코드를 비워 두면 모의 카드로 결제해 볼 수 있어요. 실제 카드 정보를 입력할 필요가 없어요.</p>}
  {!data.eligible&&<Link to="/business/verification">인증된 조직 소유자만 주문할 수 있습니다. 인증 확인하기</Link>}
  <Pick data={data} buy={buy}/></>}</View>;
 }

@@ -67,11 +67,21 @@ export async function expire(tx,now,org=null){
   ORDER BY id FOR UPDATE SKIP LOCKED`,[now,org]);
  for(const o of due)await release(tx,o,'expired',now);
 }
+// The persistent journey may contain a pending order from an earlier run.
+// Recheck the server's opt-in during both checkout and approval.
+function allowedAmount(tx,total){
+ const j=tx.runtime?.journey;
+ return !j||total===0||j.mockCard===true&&j.namespace==='journey_'&&tx.mode==='test'&&
+   tx.runtime.mode==='test'&&!tx.runtime.hosted&&tx.gateway?.mode==='MOCK';
+}
+export function checkJourneyAmount(tx,total){
+ requireThat(allowedAmount(tx,total),'로컬 실습에서는 0원 쿠폰만 사용할 수 있어요.',422,'PROMOTION_ONLY');
+}
 export async function createOrder({tx,actor,b,now}){
  const org=await buyer(tx,actor);
  const q=await one(tx,'SELECT * FROM commerce_quotes WHERE id=$1 AND organization_id=$2 AND buyer=$3',[uuid(b.quote),org,actor.id]);
  requireThat(q.campaign_id&&b.accept===true&&b.amount===q.snapshot.total,'확정 금액과 구매 조건을 확인하세요.',422,'PRICE');
- if(tx.runtime?.journey)requireThat(q.snapshot.total===0,'로컬 실습에서는 0원 쿠폰만 사용할 수 있어요.',422,'PROMOTION_ONLY');
+ checkJourneyAmount(tx,q.snapshot.total);
  const c=await one(tx,'SELECT * FROM campaigns WHERE id=$1 AND organization_id=$2 FOR UPDATE',[q.campaign_id,org]);
  const prior=await oneRow(tx,'SELECT id,state FROM sale_orders WHERE quote_id=$1',[q.id]);
  if(prior)return prior;
@@ -128,7 +138,8 @@ export async function orders({tx,actor,m,now,query}){
   item.progress=await stats(tx,await one(tx,'SELECT * FROM campaigns WHERE id=$1',[item.campaign_id]));
   if(admin)item.alerts=await rows(tx,'SELECT kind,created_at FROM sale_alerts WHERE order_id=$1 AND resolved_at IS NULL',[item.id]);
   if(admin)item.hints=await rows(tx,'SELECT state,attempts,created_at FROM pg_inbox WHERE order_id=$1 ORDER BY created_at DESC LIMIT 20',[item.id]);
-  item.checkout_available=trading(tx.mode,tx.gateway)&&item.mode===tx.gateway?.mode;
+  item.checkout_available=trading(tx.mode,tx.gateway)&&item.mode===tx.gateway?.mode&&
+    (item.state!=='pending'||allowedAmount(tx,item.total));
   return item;
  }
  const period=resolvePeriod(query,now,'all');

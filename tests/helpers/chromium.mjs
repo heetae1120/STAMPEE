@@ -106,9 +106,12 @@ export async function chromium(t,prepare,existing){
  // Settle the empty tab before the first navigation. No application retries.
  await until(()=>evaluate('document.readyState==="complete" && performance.now()>=650'),'initial Chromium tab');
  async function closeBrowser(){
-   const stopped=once(browser,'exit');
-   await cdp('Browser.close');
-   await stopped;
+   // Headless Chrome may terminate the DevTools socket before replying to
+   // Browser.close. The process must exit successfully to prove a full restart.
+   const stopped=once(browser,'exit',{signal:AbortSignal.timeout(12000)});
+   await Promise.race([cdp('Browser.close'),stopped]);
+   const [code]=await stopped;
+   assert.equal(code,0,'Chromium must finish writing the profile');
  }
  return {closeBrowser,api,cdp,click,evaluate,fill,has,open,waitFor,widthFits,errors,exceptions};
 }

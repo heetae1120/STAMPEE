@@ -165,7 +165,7 @@ test('Brand listing · HTTP 500, visible retry, successful fresh read and reload
   await fill('[data-action=login] [name=email]',member.email);
   await fill('[data-action=login] [name=password]',member.password);
   await click('[data-action=login] button[type=submit]');
-  const text=s=>until(()=>evaluate('document.body.innerText.includes('+JSON.stringify(s)+')'),s);
+  const text=s=>until(()=>evaluate('document.body?.innerText.includes('+JSON.stringify(s)+')'),s);
   await text('선택한 범위에 등록된 캠페인이 없어요');
   // In this disposable schema fail a single SELECT inside the normal HTTP transaction.
   // No replacement data or browser interception. Let PostgreSQL abort and the server roll back.

@@ -50,6 +50,20 @@ export async function register(tx,b,identity,provider,admin){
   const role=admin?'admin':choice(b.role,'role',['reviewer','business']);
   const accepted=admin?null:await signupPolicies(tx);
   if(!admin)requireThat(b.service===true&&b.privacy===true&&b.version===accepted.version,'필수 약관을 확인해 주세요.',422,'CONSENT');
+  // Only a server-validated, one-use OAuth ticket can select this branch.
+  if(identity?.socialOnly===true){
+    forbidden(!admin&&!b.email&&!b.password&&!b.confirm);
+    const id=randomUUID();
+    await tx.query("INSERT INTO accounts(id,nickname) VALUES($1,'새 회원')",[id]);
+    await tx.query('INSERT INTO account_roles VALUES($1,$2)',[id,role]);
+    const {rows:[member]}=await tx.query(`INSERT INTO members(account_id,role,status,social_verified_at)
+      VALUES($1,$2,'ACTIVE',now()) RETURNING *`,[id,role]);
+    await identity.bind(tx,id);
+    for(const doc of accepted.docs)await consent(tx,id,doc.policy,b[doc.policy]===true,doc);
+    if(role==='reviewer')await tx.query('INSERT INTO stamp_wallets VALUES($1)',[id]);
+    await audit(tx,id,null,'social.signup',identity.provider,'소셜 계정 가입');
+    return {id,member};
+  }
   const email=admin?.recipient??address(b.email);
   password(b);
   const id=randomUUID();

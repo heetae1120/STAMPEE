@@ -1,4 +1,4 @@
-import {authorized} from '../activation.mjs';
+import {stagingSocialApproved} from '../activation.mjs';
 import * as oauth from 'oauth4webapi';
 import {callbacks} from '../providers.mjs';
 import {choice,requireThat} from '../validation.mjs';
@@ -15,7 +15,7 @@ export function social(c,e,sec,mock){
   for(const [name,[issuer,authorize,token,profile]] of Object.entries(endpoints)){
     const prefix=name.toUpperCase();
     const id=e[prefix+'_CLIENT_ID'],secret=e[prefix+'_CLIENT_SECRET'];
-    if(mock||authorized(c,'social')&&id&&secret)configured[name]={
+    if(mock||stagingSocialApproved(c,e,name)&&id&&secret)configured[name]={
       as:{issuer:mock||issuer,authorization_endpoint:(mock||issuer)+authorize,token_endpoint:(mock||issuer)+token},
       client:{client_id:mock?name:id},secret:mock?random():secret,profile:mock?mock+'/'+name:profile,
       redirect:c.origin+callbacks[name],pkce:!!mock||name==='kakao'||e.NAVER_PKCE==='true'
@@ -31,6 +31,10 @@ export function social(c,e,sec,mock){
     const state=oauth.generateRandomState(),browser=random(),verifier=oauth.generateRandomCodeVerifier();
     const url=new URL(as.authorization_endpoint);
     url.search=new URLSearchParams({response_type:'code',client_id:client.client_id,redirect_uri:redirect,state});
+    if(s?.social_verified_at){
+      if(name==='kakao')url.searchParams.set('prompt','login');
+      else url.searchParams.set('auth_type','reauthenticate');
+    }
     if(pkce){
       url.searchParams.set('code_challenge_method','S256');
       url.searchParams.set('code_challenge',await oauth.calculatePKCECodeChallenge(verifier));
@@ -49,7 +53,18 @@ export function social(c,e,sec,mock){
     const flow=await oneRow(db,`DELETE FROM oauth_flows WHERE digest=$1 AND browser=$2 AND provider=$3
       AND subject IS NULL AND expires_at>now() RETURNING *`,[sec.digest(state),sec.digest(sec.read(req,'flow')),name]);
     forbidden(flow);
-    const params=oauth.validateAuthResponse(as,client,url,state);
+    // Report a cancellation only after matching state, browser and provider.
+    // A mixed code/error callback or a replay remains a generic failure.
+    let params;
+    try{
+      params=oauth.validateAuthResponse(as,client,url,state);
+    }catch(error){
+      if(error instanceof oauth.AuthorizationResponseError&&error.error==='access_denied'&&
+         !['code','access_token','id_token','token'].some(k=>url.searchParams.has(k)))
+        throw Object.assign(new Error('OAuth cancelled'),{code:'SOCIAL_CANCELLED'});
+      throw error;
+    }
+    forbidden(params.getAll('code').length===1&&params.get('code')&&!params.has('access_token'));
     const options=()=>({[oauth.allowInsecureRequests]:!!mock,signal:AbortSignal.timeout(7000)});
     const response=await oauth.authorizationCodeGrantRequest(as,client,oauth.ClientSecretPost(secret),params,redirect,
       flow.verifier?sec.decrypt(state,flow.verifier):oauth.nopkce,
@@ -70,13 +85,21 @@ export function social(c,e,sec,mock){
     sec.set(res,'flow',ticket,600);
   }
   async function pending(tx,req,consume=false){
-    return oneRow(tx,(consume?'DELETE':'SELECT provider')+
+    const ticket=await oneRow(tx,(consume?'DELETE':'SELECT provider')+
       ' FROM oauth_flows WHERE digest=$1 AND subject IS NOT NULL AND expires_at>now()'+(consume?' RETURNING provider,subject':''),
       [sec.digest(sec.read(req,'flow'))]);
+    // A pending registration cannot outlive the provider's approval.
+    return configured[ticket?.provider]?ticket:undefined;
+  }
+  async function cancel(tx,req,res){
+    const browser=sec.read(req,'flow');
+    if(browser)await tx.query('DELETE FROM oauth_flows WHERE browser=$1',[sec.digest(browser)]);
+    sec.set(res,'flow');
+    return {ok:true};
   }
   async function link(tx,id,{provider,subject}){
     const added=await oneRow(tx,'INSERT INTO social_identities(provider,subject,account_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING provider',[provider,subject,id]);
     requireThat(added,'이미 연결된 계정이에요.',409,'LINKED');
   }
-  return {enabled:Object.keys(configured),begin,exchange,hold,pending,link};
+  return {enabled:Object.keys(configured),begin,exchange,hold,pending,cancel,link};
 }

@@ -67,23 +67,26 @@ export function security(c,e){
       WHERE account_id=$1 AND policy IN ('service','privacy') ORDER BY policy,id DESC`,[id])).rows;
     return rows.length===2&&rows.every(x=>x.accepted);
   }
-  async function load(tx,req,sharedDashboard=false){
+  async function load(tx,req,sharedDashboard=false,providers=[]){
     // Readers may overlap. Account changes and deletion of this session still
     // conflict with the locks, so revocation cannot race the authorization check.
     const locks=sharedDashboard?'FOR SHARE OF m FOR KEY SHARE OF l':'FOR NO KEY UPDATE OF m FOR UPDATE OF l';
     const token=read(req,'sid');
     if(!token)return;
     const s=await oneRow(tx,`SELECT m.*,a.nickname,a.auth_subject,l.organization_id,l.id AS sid,l.mfa_at,
+      l.social_reauth_at BETWEEN now()-interval '5 minutes' AND now() AS recent_social,
       l.mfa_at>now()-interval '10 minutes' AS recent,CASE WHEN o.state='verified' AND v.state='verified' AND EXISTS(SELECT FROM members ow WHERE ow.account_id=o.owner_id AND ow.status='ACTIVE') THEN 'verified' ELSE 'pending' END AS verification,o.owner_id=m.account_id AS owner
       FROM login_sessions l JOIN members m USING(account_id) JOIN accounts a ON a.id=m.account_id
       JOIN account_roles r ON r.account_id=m.account_id AND r.role=m.role
       LEFT JOIN organization_checks o USING(organization_id) LEFT JOIN verification_cases v USING(organization_id)
       WHERE l.digest=$1 AND l.expires_at>now() AND l.touched_at>now()-
       CASE WHEN m.role='admin' THEN interval '30 minutes' ELSE interval '7 days' END
-      AND m.verified_at IS NOT NULL AND m.status='ACTIVE'
+      AND m.status='ACTIVE' AND (m.verified_at IS NOT NULL OR
+        (m.social_verified_at IS NOT NULL AND a.auth_subject IS NULL AND
+          EXISTS(SELECT 1 FROM social_identities i WHERE i.account_id=m.account_id AND i.provider=ANY($2::text[]))))
       AND (m.role<>'business' OR m.onboarded_at IS NULL OR (o.state IN ('pending','verified')
         AND EXISTS(SELECT 1 FROM memberships WHERE organization_id=l.organization_id AND account_id=m.account_id)))
-      ${locks}`,[digest(token)]);
+      ${locks}`,[digest(token),providers]);
     if(!s)return;
     if(s.role==='admin'){
       Object.assign(s,await loadAdminAccess(tx,s.account_id));
@@ -99,11 +102,11 @@ export function security(c,e){
     set(res,'sid');
     set(res,'flow');
   }
-  async function rotate(tx,req,res,s,org=null,mfa=false){
+  async function rotate(tx,req,res,s,org=null,mfa=false,socialReauth=false){
     await logout(tx,req,res);
     const token=random(),seconds=s.role==='admin'?(mfa?14400:300):2592000;
-    await tx.query(`INSERT INTO login_sessions(digest,account_id,organization_id,expires_at,mfa_at)
-      VALUES($1,$2,$3,now()+$4*interval '1 second',CASE WHEN $5 THEN now() END)`,[digest(token),s.account_id,org,seconds,mfa]);
+    await tx.query(`INSERT INTO login_sessions(digest,account_id,organization_id,expires_at,mfa_at,social_reauth_at)
+      VALUES($1,$2,$3,now()+$4*interval '1 second',CASE WHEN $5 THEN now() END,CASE WHEN $6 THEN now() END)`,[digest(token),s.account_id,org,seconds,mfa,socialReauth]);
     set(res,'sid',token,seconds);
   }
   const fingerprint=n=>createHmac('sha256',Buffer.from(key,'hex')).update('business:'+n).digest('hex');
