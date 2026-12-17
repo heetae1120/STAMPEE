@@ -1,10 +1,30 @@
 # STAMPY 스탬피
 
-## 회원가입과 최고 관리자 미리보기
+## Phase 14 · 이메일 회원가입과 관리자 인증
 
-`feature/signup-roles-owner`에서 가입 화면을 브랜드와 체험단으로 나눴다. 브랜드는 담당자와 조직을 등록하고 체험단은 프로필을 만든다. [실행과 첫 관리자 설정](docs/SIGNUP_PREVIEW.md)에 따라 개인 PC에서만 시험한다. Node 24와 Docker Compose v2로 `npm ci`, `npm run auth:preview -- --owner`를 실행한 뒤 `.stampy-local/start.html`을 연다. 회원 서버의 **운영 → 가입 회원**은 최근 인증 앱 확인을 마친 최고 관리자에게만 보인다.
+`feature/phase-14-live-auth`에서 Node.js 24, PostgreSQL, Supabase Auth와 Resend 연동 코드를 준비했다. **LOCAL PASS · 외부 가입 BLOCKED**. 기존 GitHub Pages는 정적 데모다. 인터넷 회원 서버 배포, 실제 이메일 수신, 운영 관리자 초대와 공개 가입은 완료되지 않았다. 결제와 마케팅 발송은 꺼져 있다.
 
-GitHub Pages는 기존 정적 데모를 유지한다. 외부 메일, 운영 가입과 실결제는 꺼져 있다.
+[작업 결과](docs/PHASE_14_REPORT.md) · [서비스 연결과 비용](docs/LIVE_AUTH_SETUP.md) · [최고 관리자](docs/OWNER_ADMIN_SETUP.md) · [가입 시험 24개](docs/LIVE_SIGNUP_TEST_REPORT.md) · [승인표와 정책 초안](docs/AUTH_ACTIVATION_CHECKLIST.md)
+
+### 내 PC에서 체험하기
+
+Node.js 24와 Docker Compose v2로 이 브랜치에서 아래 명령을 실행한다. 개인 PC의 격리 실습에만 사용한다.
+
+```sh
+npm ci
+npm run auth:preview -- --owner
+```
+
+1. 실행을 유지한 채 [회원가입](http://127.0.0.1:3400/signup)에서 브랜드 또는 체험단을 선택한다. 실제 개인정보와 다른 서비스의 비밀번호는 사용하지 않는다.
+2. 같은 PC에서 `.stampy-local/start.html`을 직접 열고 새로고침해 인증 링크를 확인한다. 실제 이메일은 오지 않는다. 이 파일에는 일회용 링크가 있어 공유하면 안 된다.
+3. [회원 로그인](http://127.0.0.1:3400/login) 후 담당자·조직 또는 닉네임을 등록한다. [계정 설정](http://127.0.0.1:3400/account)에서 상세 정보·로그인 기기·동의·탈퇴를 관리한다.
+4. [로컬 관리자 설정](docs/SIGNUP_PREVIEW.md) 후 최근 MFA를 마친 최고 관리자가 가입 회원을 확인하고 정지·복구할 수 있다. 실습 DB 컨테이너가 종료되면 데이터가 사라진다.
+
+### 개발자 검증
+
+`npm run typecheck`, `npm run build:production`, `npm run test:infra`, `npm run check:public`을 실행한다. 실습 DB와 GoTrue 실행 후 Chromium 경로를 `STAMPY_CHROME`에 지정하고 `npm run test:auth`, `npm run test:live-auth`를 실행한다. `node --env-file=.stampy-local/auth.env scripts/live-auth-check.mjs`로 로컬 설정과 승인 상태를 확인한다. 테스트 명령 전체와 검증 범위는 시험 보고서에 있다.
+
+외부 시험에는 STAMPY 전용 Supabase 프로젝트, Resend 발신 도메인과 승인 수신처, 별도 HTTPS 웹 서비스 및 정책 승인이 필요하다. 이전 단계 문서의 개발 시드·모의 결제·정적 빌드 절차를 회원 서버 운영에 적용하지 않는다.
 
 ## Phase 13 · 상용 전환 검수 · 2026-12-14
 

@@ -1,13 +1,13 @@
 # 브랜드와 체험단 가입 테스트
 
-이 브랜치는 Phase 13 회원 서버에서 동작한다. 공개 GitHub Pages는 정적 데모로 유지된다. 가입 정보는 테스트 DB에만 저장하고 메일은 이 PC의 파일로만 받는다. 실제 개인정보, 매장 서류, 카드 정보와 다른 서비스에서 사용하는 비밀번호는 입력하지 않는다.
+Phase 14에서는 Node 회원 서버를 사용하며 결제는 비활성이다. 공개 GitHub Pages는 정적 데모로 유지된다. 가입 정보는 테스트 DB에만 저장하고 메일은 이 PC의 파일로만 받는다. 실제 개인정보, 매장 서류, 카드 정보와 다른 서비스에서 사용하는 비밀번호는 입력하지 않는다.
 
 ## 처음 실행하기
 
 Node.js 24와 Docker Compose v2가 있는 개인 PC에서 Docker를 실행한다. 저장소를 처음 받는 경우 아래 명령을 순서대로 실행한다. 이미 다운로드했다면 해당 브랜치의 프로젝트 폴더에서 마지막 두 줄만 실행한다.
 
 ```sh
-git clone --branch feature/signup-roles-owner --single-branch https://github.com/heetae1120/STAMPY.git
+git clone --branch feature/phase-14-live-auth --single-branch https://github.com/heetae1120/STAMPY.git
 cd STAMPY
 npm ci
 npm run auth:preview -- --owner
@@ -33,6 +33,8 @@ npm run auth:preview -- --owner
 |---|---|---|
 |[브랜드](http://127.0.0.1:3400/signup?role=business)|담당자와 브랜드 또는 매장 이름 등록 → 브랜드 센터|새 조직은 사업자 인증 대기 상태다. 모집 건별 과금 구조를 유지하며 실결제는 꺼져 있다.|
 |[체험단](http://127.0.0.1:3400/signup?role=reviewer)|닉네임과 선택 프로필 작성 → 마이페이지|가입과 체험단 신청은 무료다. 새 DB는 모집 공고가 비어 있을 수 있다.|
+
+비밀번호 재설정, 이메일 변경과 담당자 초대도 같은 파일에 표시된다. 메일 재요청은 1분 간격으로 가능하다. 링크를 사용할 때 가입·변경·초대 대상 이메일을 확인한다.
 
 ## 작업을 마칠 때
 
