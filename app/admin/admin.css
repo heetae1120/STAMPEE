@@ -29,6 +29,7 @@
 .ac-rows { list-style: none; margin: 0; padding: 0; }
 .ac-rows > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
 .ac-rows > li:last-child { border-bottom: 0; }
+.ac-members > li { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 256px), 1fr)); align-items: start; }
 .ac-table-wrap { overflow-x: auto; }
 .ac-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
 .ac-table td:first-child { white-space: nowrap; }

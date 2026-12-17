@@ -6,7 +6,7 @@ import {loadAdminAccess,requirePermission} from '../admin-permissions.mjs';
 import {requireThat,choice,text,uuid} from '../validation.mjs';
 import {evidenceStorage} from '../storage.mjs';
 import {registry} from '../compliance/provider.mjs';
-import {conversion,stopTracking,guard,bindTracking} from '../measurement.mjs';
+import {conversion,stopTracking,guard,bindTracking,paused} from '../measurement.mjs';
 import {signupPolicies,reaccept} from '../compliance/policies.mjs';
 import {access} from '../compliance/common.mjs';
 import {security,forbidden,needed,recent,oneRow} from './security.mjs';
@@ -160,7 +160,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       const s=await sec.load(tx,req);
       if(action==='status'){
         const {docs,version}=await signupPolicies(tx);
-        return {user:status(s),signupEnabled:await signupReady(tx,c,env),sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,policy:version,docs};
+        return {user:status(s),signupEnabled:await signupReady(tx,c,env)&&!await paused(tx,'signup'),sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,policy:version,docs};
       }
       if(s&&['account','onboard','email','change','password','preferences','withdraw','unlink'].includes(action))
         await access(tx,s.account_id,s.account_id,'account.'+action);

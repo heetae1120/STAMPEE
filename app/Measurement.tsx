@@ -1,3 +1,4 @@
+import {signupRole} from './auth/navigation';
 import {browserTags} from './data/tags';
 import {useState,useEffect,useRef} from 'react';
 import {api} from './phase02/model';
@@ -31,6 +32,7 @@ export default function Measurement(){
  useEffect(()=>{
    if(!state?.analytics||!state.enabled){previous.current='';return}
    if(previous.current===full)return;
+   const selecting=path==='/signup'&&previous.current.split('?')[0]==='/signup';
    previous.current=full;
    const q=new URLSearchParams(location.search);
    if(/^\/(admin|account|confirm|forgot|checkout|login|my|onboarding)/.test(path))return;
@@ -38,6 +40,8 @@ export default function Measurement(){
      if(path==='/business/shop')record('view_service_product');
      return;
    }
+   if(path==='/signup'&&signupRole(q)==='business')record('business_signup_start');
+   if(selecting)return;
    record('page_view');
    if(path==='/experiences'){
      record('view_campaign_list');
@@ -59,11 +63,8 @@ export default function Measurement(){
        started=true;record('application_start',path.split('/')[2]);
      }
    };
-   const role=(e:Event)=>{
-     if(path==='/signup'&&e.target instanceof HTMLInputElement&&e.target.name==='role'&&e.target.value==='business')record('business_signup_start');
-   };
-   document.addEventListener('focusin',focus);document.addEventListener('change',role);
-   return ()=>{document.removeEventListener('focusin',focus);document.removeEventListener('change',role)};
+   document.addEventListener('focusin',focus);
+   return ()=>document.removeEventListener('focusin',focus);
  },[state,path]);
  if(!state||/^\/(admin|business|confirm|checkout|forgot)/.test(path))return null;
  return <aside className="wrap discovery" aria-label="개인정보 선택">

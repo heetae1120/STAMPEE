@@ -1,5 +1,6 @@
 import {loadView} from '../components/loadView';
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AuthNav } from '../auth/navigation';
+import { Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CategoryId } from '../api/types';
 import { categoryById, REWARDS, STICKERS, campaignStatus, stickerById } from '../data/catalog';
 import { useDemo, useSession } from '../api/hooks';
@@ -210,6 +211,7 @@ function ShopSection({ balance }: { balance: number | null }) {
 export default function Home() {
   useTitle('');
   const user = useSession();
+  const member = useContext(AuthNav);
   const data = useDemo(s => {
     const list = campaignsOf(s);
     const counts: Partial<Record<CategoryId, number>> = {};
@@ -325,7 +327,7 @@ export default function Home() {
             </div>
             <h2 id="final-title" className="h1">다음에는 어디로 갈까요?</h2>
             <p className="lead">지도를 펼치고, 마음이 가는 섬부터 들러보세요.</p>
-            <Link className="btn btn-primary" to={user ? '/explore' : '/login?next=/explore'}>보물지도에서 체험단 고르기 <span className="arrow" aria-hidden="true">→</span></Link>
+            <Link className="btn btn-primary" to={user || member?.role ? '/explore' : '/login?next=/explore'}>보물지도에서 체험단 고르기 <span className="arrow" aria-hidden="true">→</span></Link>
             <p className="tiny muted" style={{ marginTop: 12 }}>스티커 {STICKERS.length}종 · {__HOSTED__ ? '스티커북에서 모은 스티커를 확인할 수 있어요' : localCampaignMode ? '개발 서버의 가상 체험단으로 전체 과정을 확인할 수 있어요' : '데모 체험단과 상품으로 전체 과정을 체험해 볼 수 있어요'}</p>
           </Reveal>
         </div>

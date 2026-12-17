@@ -1,6 +1,43 @@
 import { audit, one } from './records.mjs';
 import { PERMISSIONS, requirePermission } from './admin-permissions.mjs';
-import { choice, date, requireThat, text } from './validation.mjs';
+import { choice, date, integer, requireThat, text } from './validation.mjs';
+import { access, secure } from './compliance/common.mjs';
+
+// Start with members, not profiles or organizations. Both appear after signup.
+export async function memberDirectory({ tx, actor, query }) {
+  secure(tx);
+  requirePermission(actor, 'privacy.manage');
+  requireThat(actor.adminRoles.includes('SUPER_ADMIN'), '최고 관리자만 볼 수 있어요.', 403, 'FORBIDDEN');
+  const role = choice(query.get('role') ?? 'all', 'role', ['all', 'business', 'reviewer']);
+  const page = integer(Number(query.get('page') ?? 1), 'page', 1, 1_000_000);
+  const size = 20;
+  await access(tx, actor.id, 'members', 'privacy.members');
+  const totals = await one(tx, `SELECT count(*) FILTER (WHERE role='business')::int AS business,
+    count(*) FILTER (WHERE role='reviewer')::int AS reviewer FROM members`);
+  // Only read the masked address. Multiple organizations must not duplicate a signup.
+  const { rows } = await tx.query(`WITH signups AS (
+      SELECT m.account_id, m.role, a.created_at, m.status, m.verified_at IS NOT NULL AS verified,
+        m.onboarded_at IS NOT NULL AS onboarded,
+        CASE WHEN m.status='WITHDRAWN' THEN NULL
+          WHEN strpos(m.email,'@')>3 THEN left(m.email,2)||'***@***'
+          ELSE '***@***' END AS masked_email
+      FROM members m JOIN accounts a ON a.id=m.account_id
+      WHERE m.role IN ('business','reviewer') AND ($1='all' OR m.role=$1)
+      ORDER BY a.created_at DESC, m.account_id DESC LIMIT $2 OFFSET $3
+    )
+    SELECT s.*, orgs.total AS organizations, orgs.verified AS verified_organizations
+    FROM signups s LEFT JOIN LATERAL (
+      SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE o.state='verified' AND v.state='verified' AND owner.status='ACTIVE')::int AS verified
+      FROM memberships b JOIN organization_checks o USING(organization_id)
+      JOIN members owner ON owner.account_id=o.owner_id
+      LEFT JOIN verification_cases v USING(organization_id)
+      WHERE b.account_id=s.account_id
+    ) orgs ON s.role='business'
+    ORDER BY s.created_at DESC, s.account_id DESC`, [role, size, (page - 1) * size]);
+  const total = role === 'all' ? totals.business + totals.reviewer : totals[role];
+  return { rows, totals, page, hasMore: page * size < total };
+}
 
 // ---- Admin role management ----
 export async function adminAccounts(tx, actor) {

@@ -18,7 +18,9 @@ test('GoTrue signup, verification, origin, limits and session lifetimes',async t
   assert.equal((await raw('a',p,b,{origin:'https://invalid.example'})).status,403);
   assert.equal((await raw('a',p,b,{'X-Stampy':''})).status,403);
   await r('a',p,{...signup(),email:'invalid'},422);
-  await r('a',p,{...signup(),role:'admin'},422);
+  for(const role of ['admin','SUPER_ADMIN',undefined,['business','reviewer']]){
+    await r('a',p,{...signup(),role},422);
+  }
   await r('a',p,{...signup(),password:'short'},422);
   await r('a',p,{...signup(),privacy:false},422);
   await r('a',p,{...b,email:' '+b.email.toUpperCase()+' '});

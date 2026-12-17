@@ -1,5 +1,6 @@
 import {loadView} from '../components/loadView';
-import { Suspense, useId, useRef, useState } from 'react';
+import { AuthNav } from '../auth/navigation';
+import { Suspense, useContext, useId, useRef, useState } from 'react';
 import { localCampaignMode } from '../phase02/model';
 declare const __STAMPY_PHASE02__: boolean;
 const LocalServices = __STAMPY_PHASE02__ ? loadView(() => import('../business/Services')) : null;
@@ -88,6 +89,8 @@ function MapMock() {
 
 export default function Brands() {
   useTitle('사장님·브랜드 제휴');
+  const member=useContext(AuthNav);
+  const canJoin=member?.signupEnabled&&member.role===null;
   const id = useId();
   const [form, setForm] = useState<InquiryForm>(emptyForm);
   const [done, setDone] = useState(false);
@@ -117,7 +120,8 @@ export default function Brands() {
             <h1 className="h-display">체험단 모집부터<br />리뷰 관리까지</h1>
             <p className="lead">신청자 확인, 방문·배송 일정, 리뷰 검수와 결과 보고서를 STAMPY 한곳에서 관리하세요.</p>
             <div className="row-btns" style={{ marginTop: 24 }}>
-              <a className="btn btn-primary" href="#how">체험단 진행 알아보기</a>
+              {canJoin&&<Link to="/signup?role=business" className="btn btn-primary">브랜드로 가입하기</Link>}
+              <a className={canJoin?'btn':'btn btn-primary'} href="#how">체험단 진행 알아보기</a>
               <a className="btn" href="#cost">예상 비용 확인</a>
               <a className="btn" href={localCampaignMode?'#business-contact':'#inquiry'} onClick={toForm}>제휴 상담 신청</a>
             </div>

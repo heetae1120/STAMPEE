@@ -83,10 +83,10 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  const widths=[320,375,390,430,768,1024,1440,1920],overflows=[],metrics=[];
  const routes={
-   visitor:['/','/how-it-works','/about','/explore','/experiences','/experiences/'+c.id,'/categories/cafe','/products','/faq','/guides','/policies','/login','/signup','/brands'],
+   visitor:['/','/how-it-works','/about','/explore','/experiences','/experiences/'+c.id,'/categories/cafe','/products','/faq','/guides','/policies','/login','/signup','/signup?role=business','/signup?role=reviewer','/brands'],
    reader:['/my','/my/profile','/my/experiences','/my/reviews','/my/calendar','/my/notifications','/my/support','/my/bookmarks','/my/redemptions','/my/stats','/my/stickerbook','/my/stamps','/rewards','/account'],
    brand:['/business','/business/brands','/business/venues','/business/campaigns','/business/campaigns/new','/business/analytics','/business/notifications','/business/settings','/business/verification','/business/shop','/business/orders'],
-   ops:['/admin','/admin/inbox','/admin/campaigns','/admin/reviewers','/admin/business','/admin/rewards','/admin/support','/admin/permissions','/admin/audit','/admin/automation','/admin/analytics','/admin/settings','/admin/policies','/admin/privacy','/admin/verification','/admin/orders','/admin/commerce','/admin/retention','/admin/content','/admin/marketing','/admin/operations','/admin/finance']
+   ops:['/admin','/admin/members','/admin/inbox','/admin/campaigns','/admin/reviewers','/admin/business','/admin/rewards','/admin/support','/admin/permissions','/admin/audit','/admin/automation','/admin/analytics','/admin/settings','/admin/policies','/admin/privacy','/admin/verification','/admin/orders','/admin/commerce','/admin/retention','/admin/content','/admin/marketing','/admin/operations','/admin/finance']
  };
  // Keep the audited IP's 300 API calls/minute limit intact, even on fast hosts.
  const traversal=Date.now();
@@ -101,7 +101,7 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
        console.log('READY',path,Math.round(performance.now()-start));
      }
      await wait(180);
-     assert.equal(await evaluate('location.pathname'),path);
+     assert.equal(await evaluate('location.pathname+location.search'),path);
      for(const w of [...widths].reverse()){
        await size(w);
        await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');

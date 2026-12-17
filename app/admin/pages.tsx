@@ -8,6 +8,7 @@ import {PolicyAdmin} from '../compliance/Policies';
 import type { ReactNode } from 'react';
 import type { ConsoleSession } from './model';
 import Inbox from './Inbox';
+import Members from './Members';
 import Rewards from './Rewards';
 import Support from './Support';
 import Content from './Content';
@@ -30,6 +31,7 @@ export function consolePages({query,revision,refresh}:PageContext):Record<string
   '/admin/retention':()=><RetentionAdmin/>,
   '/admin/policies':s=><PolicyAdmin publish={s.permissions.includes('policy.publish')}/>,
   '/admin/inbox':()=><Inbox query={query} revision={revision} refresh={refresh}/>,
+  '/admin/members':()=><Members query={query} revision={revision} refresh={refresh}/>,
   '/admin/analytics':session=><Analytics query={query} revision={revision} refresh={refresh} session={session}/>,
   '/admin/rewards':session=><Rewards query={query} revision={revision} refresh={refresh} session={session}/>,
   '/admin/content':session=><Content query={query} revision={revision} refresh={refresh} session={session}/>,

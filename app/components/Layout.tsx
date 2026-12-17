@@ -1,5 +1,6 @@
 import {Discovery} from '../Discovery';
-import { useEffect, useState, type ReactNode } from 'react';
+import { AuthNav } from '../auth/navigation';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, isActive, useLocation } from '../router';
 import { useDemo, useSession } from '../api/hooks';
 import { balanceOf } from '../api/demo';
@@ -44,7 +45,10 @@ const tabIcon = {
 };
 
 function TabBar({ path, search }: { path: string; search: string }) {
-  const items: [string, string, keyof typeof tabIcon][] = [['/', '홈', 'home'], ['/experiences', '체험단', 'exp'], ['/experiences?view=map', '내 주변', 'near'], ['/rewards', '리워드', 'gift'], ['/my', '마이', 'my']];
+  const role = useContext(AuthNav)?.role;
+  const centre: [string, string, 'my'] = role==='business'?['/business','브랜드','my']:
+    role==='admin'?['/admin','관리자','my']:['/my','마이','my'];
+  const items: [string, string, keyof typeof tabIcon][] = [['/', '홈', 'home'], ['/experiences', '체험단', 'exp'], ['/experiences?view=map', '내 주변', 'near'], ['/rewards', '리워드', 'gift'], centre];
   return (
     <nav className="tabbar" aria-label="빠른 메뉴">
       {items.map(([to, label, icon]) => (
@@ -59,6 +63,10 @@ function TabBar({ path, search }: { path: string; search: string }) {
 export function Layout({ children }: { children: ReactNode }) {
   const { path, search } = useLocation();
   const user = useSession();
+  const member = useContext(AuthNav);
+  const guest = member?.role === null;
+  const canJoin = guest && member.signupEnabled;
+  const centre = member?.role === 'business' ? '/business' : member?.role === 'admin' ? '/admin' : '/my';
   const balance = useDemo(s => user ? balanceOf(s, user.id).available : 0);
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
@@ -90,7 +98,13 @@ export function Layout({ children }: { children: ReactNode }) {
             {NAV.map(n => <Link key={n.to} to={n.to} aria-current={current(path, search, n.to) ? 'page' : undefined}>{n.label}</Link>)}
           </nav>
           <div className="header-right">
-            {auth?<Link to="/account" className="btn btn-sm">로그인 · 계정</Link>:localCampaignMode ? <><Link to="/my" className="btn btn-sm hide-sm">마이페이지</Link>{!__HOSTED__&&<Link to="/campaign-ops" className="btn btn-sm">개발 계정</Link>}</> : user ? (
+            {auth ? (guest ? <>
+              {path!=='/login'&&<Link to="/login" className={canJoin&&path!=='/signup'?'btn btn-sm hide-sm':'btn btn-sm'}>로그인</Link>}
+              {canJoin&&path!=='/signup'&&<Link to="/signup" className="btn btn-sm">회원가입</Link>}
+            </> : <>
+              {member?.role&&<Link to={centre} className="btn btn-sm hide-sm">{centre==='/admin'?'관리자 콘솔':centre==='/business'?'브랜드 센터':'마이페이지'}</Link>}
+              <Link to="/account" className="btn btn-sm">내 계정</Link>
+            </>) : localCampaignMode ? <><Link to="/my" className="btn btn-sm hide-sm">마이페이지</Link>{!__HOSTED__&&<Link to="/campaign-ops" className="btn btn-sm">개발 계정</Link>}</> : user ? (
               <>
                 <Link to="/my/stamps" className="stamp-pill" aria-label={`보유 스탬프 ${balance}개`}><StampIcon /> <span className="num">{balance}</span></Link>
                 <Link to={user.role === 'admin' ? '/admin' : '/my'} className="btn btn-sm hide-sm">{user.role === 'admin' ? '운영' : '마이'}</Link>
@@ -112,7 +126,8 @@ export function Layout({ children }: { children: ReactNode }) {
             <nav aria-label="전체 메뉴">
               <Link to="/" aria-current={path === '/' ? 'page' : undefined}>홈</Link>
               {NAV.map(n => <Link key={n.to} to={n.to} aria-current={current(path, search, n.to) ? 'page' : undefined}>{n.label}</Link>)}
-              <Link to="/my">마이페이지</Link>
+              {auth&&guest?<><Link to="/login">로그인</Link>{canJoin&&<Link to="/signup">회원가입</Link>}</>:
+                <Link to={centre}>{centre==='/admin'?'관리자 콘솔':centre==='/business'?'브랜드 센터':'마이페이지'}</Link>}
               <span className="menu-sep" aria-hidden="true" />
               {MORE.map(n => <Link key={n.to} to={n.to} aria-current={isActive(path, n.to) ? 'page' : undefined}>{n.label}</Link>)}
               {__HOSTED__ ? null : localCampaignMode ? <Link to="/campaign-ops">개발 계정</Link> : <>{user?.role === 'admin' && <Link to="/admin">운영 대시보드</Link>}

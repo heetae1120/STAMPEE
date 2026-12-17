@@ -34,7 +34,7 @@ test('Chromium A–J • real identity, order UI, concurrent requests, cancellat
   return result.json.data;
  };
  ctx.request=request;
- await open(null,'/signup');
+ await open(null,'/signup?role=business');
  await waitFor('[name=email]');
  const b=signup('business');
  await request(null,'/auth/signup',b);

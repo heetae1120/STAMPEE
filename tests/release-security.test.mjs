@@ -53,6 +53,7 @@ test('new business pauses preserve order recovery, history and refunds',async t=
  for(const k of ['orders','signup','payment','recruitment','tracking','maintenance']){
    await r('ops','/admin/console/settings/pause.'+k,{version:1,value:true,reason:'모의 점검'},200,'PATCH');
  }
+ assert.equal((await r('visitor','/auth/status')).signupEnabled,false);
  await r('visitor','/auth/signup',signup(),503);
  assert.equal((await r('visitor','/tracking')).maintenance,true);
  await r('visitor','/tracking',{analytics:true,ads:true,version:'local-v1/test-09b'},403);

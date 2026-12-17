@@ -24,7 +24,8 @@ export default function AdminConsole({path,query,revision,refresh,legacy,extra={
   ...extra,
  };
  return <DataState state={session} retry={refresh}>{s=>{
-  const visible=SECTIONS.filter(section=>pages[section.path]&&can(s,...section.any));
+  const visible=SECTIONS.filter(section=>pages[section.path]&&can(s,...section.any)
+    &&(!section.superOnly||s.roles.some(role=>role.id==='SUPER_ADMIN')));
   const groups=[...new Set(visible.map(v=>v.group))];
   const allowed=visible.some(v=>v.path===current);
   return <div className="ac">

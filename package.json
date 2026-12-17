@@ -36,6 +36,7 @@
     "backup:drill": "node scripts/backup-drill.mjs",
     "auth:prepare": "node scripts/auth-lab.mjs",
     "auth:up": "npm run auth:prepare && docker compose -p stampy-auth --env-file .stampy-local/compose.env -f compose.auth.yaml up -d",
+    "auth:preview": "npm run auth:up -- --no-recreate && npm run build:production && node --env-file=.stampy-local/auth.env scripts/preview-auth.mjs",
     "auth:start": "npm run build:production && node --env-file=.stampy-local/auth.env server/auth/local.mjs",
     "auth:admin": "node --env-file=.stampy-local/auth.env scripts/admin-invite.mjs",
     "test:seo": "node --env-file=.stampy-local/auth.env --test tests/seo.test.mjs",

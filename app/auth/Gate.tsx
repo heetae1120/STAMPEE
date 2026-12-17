@@ -1,11 +1,13 @@
 import {Privacy} from '../compliance/Privacy';
 import {policyUrl,type Doc} from '../compliance/Common';
-import {useState,useEffect,type ReactNode} from 'react';
+import {useState,useEffect,useRef,type ReactNode} from 'react';
 import {api,type Actor} from '../phase02/model';
 import {Island} from '../art/Island';
 import {Mascot} from '../art/Mascot';
 import {Layout} from '../components/Layout';
-import {useLocation} from '../router';
+import {Link,useLocation} from '../router';
+import {SignupMark} from '../art/SignupMark';
+import {AuthNav,signupRole} from './navigation';
 
 type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boolean;manage:boolean;verification:string;owner:boolean};
 type Status={signupEnabled:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string};
@@ -30,9 +32,12 @@ function go(path:string){
 function home(role?:string){return role==='business'?'/business':role==='admin'?'/admin':'/my'}
 function destination(role?:string){
   const next=new URLSearchParams(location.search).get('next');
-  if(next&&/^\/(my|experiences|rewards|business|admin|account)([/?]|$)/.test(next)&&!next.includes('\\')){
+  if(next?.startsWith('/')&&!next.startsWith('//')&&!next.includes('\\')){
     const url=new URL(next,location.origin);
-    if(url.origin===location.origin&&!url.pathname.startsWith('//'))return url.href;
+    const section=url.pathname.split('/')[1];
+    const allowed=role==='business'?['business','account']:
+      role==='admin'?['admin','account']:['my','rewards','account','experiences','explore'];
+    if(url.origin===location.origin&&allowed.includes(section))return url.href;
   }
   return home(role);
 }
@@ -89,7 +94,7 @@ function Password({current=false,create=false}:{current?:boolean;create?:boolean
       <label>비밀번호 확인<input name="confirm" type={show?'text':'password'} autoComplete="new-password" required/></label></>}
   </>;
 }
-function Nickname(){return <label>표시 이름<input name="nickname" autoComplete="nickname" maxLength={40} required/></label>}
+function Nickname({label='표시 이름'}:{label?:string}){return <label>{label}<input name="nickname" autoComplete="nickname" maxLength={40} required/></label>}
 function Exit(){return <Form action="logout" label="로그아웃" done={()=>go('/login')}/>}
 function Social({st,account}:{st:Status;account?:AccountData}){
   return <div className="auth-social">{['kakao','naver'].map(provider=>{
@@ -100,19 +105,47 @@ function Social({st,account}:{st:Status;account?:AccountData}){
       extra={{provider,link:!!account}} done={()=>go('/login')}>{account&&<Password current={linked}/>}</Form>;
   })}</div>;
 }
-function Signup({st}:{st:Status}){
-  const [sent,set]=useState(''),[business,choose]=useState(false);
-  if(!st.signupEnabled)return <><h1>가입 준비 중</h1><p>공개 가입 절차를 검토하고 있어요. 기존 회원은 로그인할 수 있어요.</p><a href="/login">로그인</a></>;
-  if(sent)return <><h1>이메일을 확인해 주세요</h1><p>30분 안에 인증 링크를 열고 가입 비밀번호를 입력하면 가입이 완료돼요.</p>
-    <Form action="resend" label="인증 메일 다시 받기" extra={{email:sent}} done={()=>go('/login?sent=1')}/></>;
+function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
+  const business=role==='business';
+  const title=business?'브랜드':'체험단';
+  const [sent,set]=useState('');
+  const heading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{
+    heading.current?.focus({preventScroll:true});
+    if(sent)window.scrollTo(0,0);
+  },[sent,role]);
+  if(!st.signupEnabled)return <><h1>가입 준비 중</h1><p>공개 가입 절차를 검토하고 있어요. 기존 회원은 로그인할 수 있어요.</p></>;
+  if(sent)return <>
+    <h1 ref={heading} tabIndex={-1}>이메일을 확인해 주세요</h1>
+    <p role="status">{title} 가입을 위한 인증 링크를 {st.sandbox?'테스트 수신함에 저장했어요.':'보냈어요.'}</p>
+    <p>30분 안에 링크를 열고 가입할 때 사용한 이메일과 비밀번호를 입력해 주세요. 로그인 후 {business?'담당자와 브랜드 정보를 등록하면 돼요.':'체험단 프로필을 만들 수 있어요.'}</p>
+    <Form action="resend" label="인증 메일 다시 받기" extra={{email:sent}} done={()=>go('/login?sent=1')}/>
+  </>;
+  if(!role)return <>
+    <h1 tabIndex={-1} ref={heading}>회원가입</h1>
+    <p className="signup-question">스탬피에서 어떤 활동을 하고 싶으세요?</p>
+    <nav className="signup-options" aria-label="회원 유형 선택">
+      {(['business','reviewer'] as const).map(type=>{
+        const brand=type==='business';
+        return <Link key={type} to={'/signup?role='+type}>
+          <SignupMark business={brand}/>
+          <span><strong>{brand?'브랜드':'체험단'}</strong>
+            {brand?'체험단을 모집하고 신청자와 리뷰를 관리해요.':'마음에 드는 체험에 신청하고 리뷰를 남겨요.'}</span>
+          <span aria-hidden="true">→</span>
+        </Link>;
+      })}
+    </nav>
+    <p>두 유형 모두 가입은 무료예요. 브랜드는 체험단을 모집할 때 건별로 비용이 발생해요.</p>
+  </>;
   return <>
-    <h1>함께 시작해요</h1>
-    <Form action="signup" label="무료 가입하기" extra={{version:st.policy}} done={(_,b)=>set(b.email)}>
-      <fieldset><legend>회원 유형 선택</legend>
-        <label><input type="radio" name="role" value="reviewer" defaultChecked onChange={()=>choose(false)}/>리뷰어</label>
-        <label><input type="radio" name="role" value="business" onChange={()=>choose(true)}/>브랜드</label>
-        <p>{business?'브랜드와 매장을 등록하고 캠페인 초안을 만드세요. 사업자 인증 후 모집 건별 과금 예정입니다.':'무료 체험단에 신청하고 리뷰 미션으로 스탬프와 스티커를 모아 리워드를 교환하세요.'}</p>
-      </fieldset>
+    <div className="signup-heading">
+      <h1 tabIndex={-1} ref={heading}>{title} 회원가입</h1>
+      <Link to="/signup">유형 변경</Link>
+    </div>
+    <p className="signup-guide">{business
+      ?'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
+      :'가입과 체험단 신청은 무료예요. 미션을 마치고 리뷰가 승인되면 스탬프와 스티커를 받아요.'}</p>
+    <Form action="signup" label={business?'브랜드로 무료 가입하기':'체험단으로 무료 가입하기'} extra={{role,version:st.policy}} done={(_,b)=>set(b.email)}>
       {st.pending&&<><label><input name="social" type="checkbox" required/>{st.pending} 계정 연결 동의</label><p>별도 이메일 인증이 필요해요. 기존 회원은 로그인 후 계정 설정에서 연결하세요.</p></>}
       <Email/><Password create/>
       {st.sandbox&&<p>개발용 정책 초안 · 가상 정보만 입력하세요.</p>}
@@ -137,7 +170,7 @@ function Login({st,admin}:{st:Status;admin:boolean}){
       <Email/><Password/>
     </Form>
     {!admin&&<>
-      <div className="auth-row"><a href="/signup">무료 회원가입</a><a href="/forgot">비밀번호 찾기</a></div>
+      <div className="auth-row">{st.signupEnabled&&<Link to="/signup">무료 회원가입</Link>}<a href="/forgot">비밀번호 찾기</a></div>
       <details><summary>인증 메일을 받지 못했어요</summary>
         <Form action="resend" label="인증 메일 다시 받기" done={()=>set(true)}><Email/></Form>
       </details>
@@ -161,10 +194,10 @@ function Mfa({user}:{user:User}){
 function Onboarding({user}:{user:User}){
   const business=user.role==='business';
   return <>
-    <h1>{business?'브랜드 센터 준비':'탐험가 프로필'}</h1>
-    <Form action="onboard" label={business?'조직 만들기':'탐험 시작하기'} done={()=>go(destination(user.role))}>
-      <Nickname/>
-      {business?<><label>조직 이름<input name="organization" maxLength={80} required/></label>
+    <h1>{business?'브랜드 정보 등록':'체험단 프로필'}</h1>
+    <Form action="onboard" label={business?'브랜드 센터 열기':'체험단 활동 시작하기'} done={()=>go(destination(user.role))}>
+      <Nickname label={business?'담당자 이름':'닉네임'}/>
+      {business?<><label>브랜드 또는 매장 이름<input name="organization" autoComplete="organization" maxLength={80} required/></label>
         <p>초대받은 담당자는 로그인한 상태로 초대 메일을 다시 여세요. 새 조직은 사업자 인증 대기로 시작합니다.</p></>:
         <><label>활동 지역 (선택)<input name="region" maxLength={80}/></label>
           <label>관심 분야 (선택)<select name="interest"><option value="">나중에 선택</option><option value="cafe">카페</option><option value="restaurant">맛집</option><option value="beauty">뷰티</option><option value="culture">문화</option><option value="living">생활</option></select></label>
@@ -179,7 +212,7 @@ function Confirm({user}:{user:User|null}){
   const [kind,token]=Array.from(fragment)[0]??[];
   if(!token||!['verify','reset','change','team','admin'].includes(kind))return <p>메일의 링크를 다시 열어 주세요.</p>;
   const admin=kind==='admin',join=kind==='team',reset=kind==='reset';
-  if((kind==='change'||join)&&!user)return <><p>해당 계정으로 로그인한 뒤 메일 링크를 다시 열어 주세요.</p><a href="/signup">회원가입</a></>;
+  if((kind==='change'||join)&&!user)return <><p>해당 계정으로 로그인한 뒤 메일 링크를 다시 열어 주세요.</p>{join&&<a href="/signup?role=business">브랜드로 가입하기</a>}</>;
   return <><h1>{admin?'운영자 초대':join?'조직 초대':reset?'비밀번호 재설정':'이메일 인증'}</h1>
     <Form action={admin?'admin-accept':join?'join':kind} label={join?'초대 수락':'확인'} extra={{token}}
       done={()=>go(admin?'/admin-login':join?'/business':'/login?verified=1')}>
@@ -257,6 +290,7 @@ function AccountRights(){
  </>;
 }
 function Screen({path,st}:{path:string;st:Status}){
+  const {query}=useLocation();
   const user=st.user,admin=path==='/admin-login';
   if(path==='/confirm')return <Confirm user={user}/>;
   if(user){
@@ -273,13 +307,16 @@ function Screen({path,st}:{path:string;st:Status}){
     if(path==='/account')return <Account st={st} user={user}/>;
     return <><p>현재 계정으로 이용할 수 있는 서비스를 확인하세요.</p><a href={home(user.role)}>내 서비스</a><a href="/account">계정 설정</a><Exit/></>;
   }
-  if(path==='/signup')return <Signup st={st}/>;
+  if(path==='/signup'){
+    const role=signupRole(query);
+    return <Signup key={role} role={role} st={st}/>;
+  }
   if(path==='/forgot')return <><h1>비밀번호 찾기</h1><Form action="forgot" label="재설정 메일 받기" done={()=>go('/login?sent=1')}><Email/></Form></>;
   return <Login st={st} admin={admin}/>;
 }
 
 export default function Gate({children}:{children:ReactNode}){
-  const {path,full}=useLocation();
+  const {path,full,query}=useLocation();
   const {value:st,error}=useData<Status>('status');
   const required=/^\/(my|business|checkout|admin|rewards|onboarding|account)(\/|$)/.test(path);
   const special=/^\/(signup|forgot|login|admin-login|confirm|account|onboarding)$/.test(path);
@@ -298,22 +335,26 @@ export default function Gate({children}:{children:ReactNode}){
     if(!st.user&&required)location.replace((path.startsWith('/admin')?'/admin-login':'/login')+'?next='+encodeURIComponent(path.startsWith('/checkout/')?'/business/orders':full));
     return ()=>document.removeEventListener('visibilitychange',check);
   },[st,required,full,path]);
-  if(!required&&!special)return children;
+  const navigation=st?{role:st.user?.role??null,signupEnabled:st.signupEnabled}:undefined;
+  const content=<AuthNav.Provider value={navigation}>{children}</AuthNav.Provider>;
+  if(!required&&!special)return content;
   if(!st||required&&!st.user)return <p role="status" className="auth-box">{error||'로그인 상태 확인 중…'}</p>;
   const u=st.user;
   if(!special&&u?.ready&&!u.requiredPolicies.length&&(((path.startsWith('/business')||path.startsWith('/checkout/'))&&u.role==='business')||(path.startsWith('/admin')&&u.role==='admin'&&u.mfa)||
-      (/^\/(my|rewards)/.test(path)&&u.role==='reviewer')))return children;
+      (/^\/(my|rewards)/.test(path)&&u.role==='reviewer')))return content;
   const cover=!u && (path==='/signup'||path==='/login');
-  return <Layout><div className={cover?'atlas-account':undefined}>
+  const signup=path==='/signup';
+  const brand=signup&&signupRole(query)==='business';
+  return <AuthNav.Provider value={navigation}><Layout><div className={cover?'atlas-account':undefined}>
     {cover&&<aside className="atlas-jacket" aria-hidden="true">
       <b>취향을 따라<br/>동네 한 바퀴.</b>
-      <Island cat={path==='/signup'?'living':'food'} size={360}/>
+      <Island cat={signup&&!brand?'living':'food'} size={360}/>
       <Mascot pose="flag" size={80}/>
     </aside>}
     <section className="auth-box card">
       {!cover&&!path.startsWith('/admin')&&u?.role!=='admin'&&<Mascot pose="joy" size={80}/>}
       <Screen path={path} st={st}/>
-      {!u&&path!=='/login'&&<a href="/login">회원 로그인</a>}
+      {!u&&path!=='/login'&&(signup?<p className="signup-login">이미 회원이신가요? <Link to="/login">로그인</Link></p>:<a href="/login">회원 로그인</a>)}
     </section>
-  </div></Layout>;
+  </div></Layout></AuthNav.Provider>;
 }

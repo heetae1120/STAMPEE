@@ -31,3 +31,28 @@
 .auth-box [role=alert] { color: var(--ink); background: var(--peach-l); }
 .auth-box fieldset legend { font-weight: 700; }
 .auth-box :is(form, label, fieldset, details, .auth-social) { min-width: 0; }
+
+/* The two full rows are independent links, so the browser Back action returns to the choice. */
+.atlas-account .auth-box:has(.signup-options) { align-content: center; }
+.auth-box :is(.signup-question, .signup-guide, .signup-login), .auth-box:has(.signup-options) > p { margin: 0; }
+.auth-box .signup-question { font-size: var(--fs-16); }
+.auth-box .signup-options { border-block: 2px solid var(--ink); margin-block: var(--s-2); }
+.auth-box .signup-options a {
+  display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-4); padding: var(--s-5) 0;
+  text-decoration: none; color: var(--ink-2); font-size: var(--fs-14); line-height: 1.5; font-weight: 500;
+}
+.signup-options a + a { border-top: 1px dashed var(--line-strong); }
+.signup-options strong { display: block; color: var(--ink); font-size: var(--fs-21); font-weight: 800; margin-bottom: var(--s-1); }
+.signup-options span[aria-hidden] { font-size: var(--fs-21); color: var(--grape); font-weight: 800; }
+.signup-options a:is(:hover,:focus-visible) strong { color: var(--grape); text-decoration: underline; text-underline-offset: var(--s-1); }
+.auth-box .signup-login, .signup-heading { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.signup-heading { justify-content: space-between; }
+.signup-heading a { font-size: var(--fs-14); }
+.auth-box .signup-guide { padding-block: var(--s-3); border-block: 1px solid var(--line); }
+.auth-box h1[tabindex="-1"]:focus { outline: none; }
+.auth-box input:not([type=checkbox],[type=radio]), .auth-box select { background: var(--ivory); }
+@media(max-width: 900px) {
+  .auth-box .signup-options a { gap: var(--s-3); padding-block: var(--s-4); }
+  .signup-options svg { width: var(--s-7); height: auto; }
+}
+.signup-login a { min-width: var(--tap); justify-content: center; }

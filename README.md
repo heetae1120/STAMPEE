@@ -1,8 +1,14 @@
 # STAMPY 스탬피
 
+## 회원가입과 최고 관리자 미리보기
+
+`feature/signup-roles-owner`에서 가입 화면을 브랜드와 체험단으로 나눴다. 브랜드는 담당자와 조직을 등록하고 체험단은 프로필을 만든다. [실행과 첫 관리자 설정](docs/SIGNUP_PREVIEW.md)에 따라 개인 PC에서만 시험한다. Node 24와 Docker Compose v2로 `npm ci`, `npm run auth:preview -- --owner`를 실행한 뒤 `.stampy-local/start.html`을 연다. 회원 서버의 **운영 → 가입 회원**은 최근 인증 앱 확인을 마친 최고 관리자에게만 보인다.
+
+GitHub Pages는 기존 정적 데모를 유지한다. 외부 메일, 운영 가입과 실결제는 꺼져 있다.
+
 ## Phase 13 · 상용 전환 검수 · 2026-12-14
 
-현재 작업은 `feature/phase-13-production-readiness`다. Phase 12 D안과 기존 업무 기능을 유지하고 홈데코 연결, 초기 로드 복구, 인증·증빙 복구, 거래 알림, PDF 작업자, 리워드 및 거래 환경 검증을 보강했다. **공개 가입·실결제·메일·광고·검색 활성화와 운영 배포는 보류**한다. 공개 Pages는 정적 데모다.
+기준 브랜치는 `feature/phase-13-production-readiness`다. Phase 12 D안과 기존 업무 기능을 유지하고 홈데코 연결, 초기 로드 복구, 인증·증빙 복구, 거래 알림, PDF 작업자, 리워드 및 거래 환경 검증을 보강했다. **공개 가입·실결제·메일·광고·검색 활성화와 운영 배포는 보류**한다. 공개 Pages는 정적 데모다.
 
 - [12.5 화면 회귀](docs/PHASE_12_5_REPORT.md) · [13 결과](docs/PHASE_13_REPORT.md) · [실행과 테스트 수](docs/FINAL_INDEPENDENT_QA_REPORT.md)
 - [서비스 가입·비용·키](docs/EXTERNAL_SERVICES_FINAL_REGISTER.md) · [기술 전환 절차](docs/PRODUCTION_ACTIVATION_GUIDE.md) · [남은 문제](docs/FINAL_BLOCKER_REGISTER.md)

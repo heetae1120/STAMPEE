@@ -10,9 +10,11 @@ export interface DashboardData {
 }
 export const can=(session:ConsoleSession|undefined,...permissions:string[])=>!!session&&permissions.some(p=>session.permissions.includes(p));
 
-export interface ConsoleSection {path:string;label:string;group:string;any:string[]}
+export interface ConsoleSection {path:string;label:string;group:string;any:string[];superOnly?:boolean}
 export const SECTIONS:ConsoleSection[]=[
+ {path:'/admin',label:'대시보드',group:'운영',any:['dashboard.read']},
  ...(__HOSTED__?[
+  {path:'/admin/members',label:'가입 회원',group:'운영',any:['privacy.manage'],superOnly:true},
   {path:'/admin/marketing',label:'마케팅 분석',group:'분석',any:['analytics.read']},
   {path:'/admin/operations',label:'시스템·연동 상태',group:'콘텐츠·설정',any:['settings.read']},
   {path:'/admin/orders',label:'주문·환불',group:'주문·재무',any:['finance.read']},
@@ -23,7 +25,6 @@ export const SECTIONS:ConsoleSection[]=[
   {path:'/admin/retention',label:'보존 및 파기',group:'검수·정책',any:['retention.manage']},
   {path:'/admin/policies',label:'정책 관리',group:'검수·정책',any:['policy.manage']},
  ]:[]),
- {path:'/admin',label:'대시보드',group:'운영',any:['dashboard.read']},
  {path:'/admin/inbox',label:'작업함',group:'운영',any:['inbox.read']},
  {path:'/admin/analytics',label:'분석 센터',group:'운영',any:['analytics.read']},
  {path:'/admin/campaigns',label:'캠페인 운영',group:'캠페인',any:['campaign.read']},
