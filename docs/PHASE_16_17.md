@@ -41,6 +41,8 @@ npm.cmd run journey:preview -- --owner --social --mock-card
 
 [환경 변수 예시](../.env.staging.example)와 [Render 웹 서비스 예시](../deploy/render-staging.example.yaml)는 연동이 꺼진 상태다. 설정만 채워서는 외부 가입이나 결제가 열리지 않는다. 운영 프로젝트와 키를 공유하지 않는다.
 
+**처음 화면만 배포하는 경우** Render의 일반 웹 서비스에서 `APP_ENV=staging`, `AUTH_PROVIDER=disabled`, `PAYMENT_PROVIDER=disabled`, `PUBLIC_SIGNUP_ENABLED=false`, `PAYMENT_ENABLED=false`를 명시하면 `APP_BASE_URL`을 비울 수 있다. 서버는 Render의 기본 호스트 이름과 HTTPS 주소가 일치할 때만 그 주소를 사용한다. 요청 헤더에서 주소를 추측하지 않는다. PR 미리보기에는 적용되지 않는다. 이 단계에서도 이관이 끝난 별도 DB와 웹 화면 조회에 필요한 최소 권한이 있어야 한다. 외부 로그인이나 결제 시험에 앞서 발급된 주소를 `APP_BASE_URL`에 명시한다.
+
 1. 별도 Supabase 시험 프로젝트에 비공개 `stampy` 스키마를 사용한다. 마이그레이션 032까지 적용하고 TLS, 테이블 접근 제한, 직접 가입 차단, 증빙 저장소 격리와 복구를 확인한다. [기존 인증 설정](LIVE_AUTH_SETUP.md)을 참고한다. 소셜 인증은 서버가 공급자 코드를 직접 교환한다.
 2. Render가 발급한 실제 HTTPS 주소를 `APP_BASE_URL`로 정한다. 아래 예시 주소를 해당 주소로 교체해 등록할 URL을 출력한다. 이 명령은 서비스를 생성하거나 네트워크에 접속하지 않는다.
 3. 카카오와 네이버 개발자 앱에 각각 출력된 콜백을 등록한다. 동의 범위, 취소, 재인증, 동일 사용자 재로그인을 실제 테스트 계정으로 확인한다. 소셜 전용 가입은 초대 코드로 제한한다. 참여 코드는 세션 키, 암호화 키, 공급자 키와 별개로 생성한다. [계정 연결 정책](ACCOUNT_LINKING_POLICY.md)을 따른다.

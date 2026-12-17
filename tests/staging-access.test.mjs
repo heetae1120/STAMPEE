@@ -26,6 +26,20 @@ function target(){
       contract:'test-scope',refund:'refund-check',recovery:'recovery-check',operators:'auth-check'}};
   return {env,c,reviewed};
 }
+test('First read-only Render deployment accepts only a matching platform hostname and URL',()=>{
+  const host='stampy-staging-demo.onrender.com';
+  const env={APP_ENV:'staging',RENDER:'true',RENDER_SERVICE_TYPE:'web',IS_PULL_REQUEST:'false',
+    RENDER_EXTERNAL_HOSTNAME:host,RENDER_EXTERNAL_URL:'https://'+host,DATABASE_URL:'postgres://db.invalid/postgres',
+    AUTH_PROVIDER:'disabled',PAYMENT_PROVIDER:'disabled',PAYMENT_ENABLED:'false',PUBLIC_SIGNUP_ENABLED:'false'};
+  assert.equal(config(env).origin,'https://'+host);
+  assert.equal(config({...env,APP_BASE_URL:'https://example.invalid'}).origin,'https://example.invalid');
+  for(const patch of [{APP_ENV:'production'},{RENDER:'false'},{RENDER_SERVICE_TYPE:'worker'},
+    {IS_PULL_REQUEST:'true'},{AUTH_PROVIDER:'supabase'},{PAYMENT_PROVIDER:'toss'},{PAYMENT_ENABLED:'true'},
+    {PUBLIC_SIGNUP_ENABLED:'true'},{RENDER_EXTERNAL_HOSTNAME:'elsewhere.onrender.com'},
+    {RENDER_EXTERNAL_URL:'http://'+host},{RENDER_EXTERNAL_URL:'https://'+host+'/path'},
+    {RENDER_EXTERNAL_HOSTNAME:host+'.invalid',RENDER_EXTERNAL_URL:'https://'+host+'.invalid'}])
+    assert.throws(()=>config({...env,...patch}),/HTTPS same-origin required/);
+});
 test('No custom domain: strictly derive provider callbacks from the Render HTTPS service URL',()=>{
   const {env}=target(),origin=env.APP_BASE_URL;
   assert.deepEqual(routes(origin),{app:origin,kakao:origin+'/api/v1/auth/callback/kakao',naver:origin+'/api/v1/auth/callback/naver',

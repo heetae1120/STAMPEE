@@ -10,6 +10,17 @@ export const requirements = {
   PAYMENT:['TOSS_CLIENT_KEY','TOSS_SECRET_KEY'], EMAIL:['RESEND_API_KEY','EMAIL_FROM'],
   MAP:['NAVER_MAP_CLIENT_ID'], MONITORING:['SENTRY_DSN']
 };
+// On first deployment the generated URL is only known inside the new service.
+// Never infer it from incoming Host headers or for an enabled login/payment flow.
+export function hostedOrigin(e){
+  if(e.APP_BASE_URL)return e.APP_BASE_URL;
+  if(e.APP_ENV!=='staging'||e.RENDER!=='true'||e.RENDER_SERVICE_TYPE!=='web'||
+     e.IS_PULL_REQUEST==='true'||e.AUTH_PROVIDER!=='disabled'||e.PAYMENT_PROVIDER!=='disabled'||
+     e.PAYMENT_ENABLED!=='false'||e.PUBLIC_SIGNUP_ENABLED!=='false')return;
+  const host=e.RENDER_EXTERNAL_HOSTNAME;
+  if(typeof host==='string'&&/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.onrender\.com$/.test(host)&&
+     e.RENDER_EXTERNAL_URL==='https://'+host)return e.RENDER_EXTERNAL_URL;
+}
 export function config(e=process.env) {
   const mode=e.APP_ENV || e.STAMPY_ENV || 'development';
   const hosted=['staging','production'].includes(mode);
@@ -19,7 +30,7 @@ export function config(e=process.env) {
   const port=Number(e.PORT || (hosted?3000:8080));
   const max=Number(e.DATABASE_POOL_SIZE || 5);
   if (![port,max].every(Number.isInteger)||port<1||port>65535||max<1||max>50) throw Error('Invalid port/pool');
-  const origin=hosted?e.APP_BASE_URL:'http://127.0.0.1:'+port;
+  const origin=hosted?hostedOrigin(e):'http://127.0.0.1:'+port;
   if(hosted && (!origin || !URL.canParse(origin) || !origin.startsWith('https://') || new URL(origin).origin!==origin ||
       (e.PUBLIC_SITE_URL && e.PUBLIC_SITE_URL!==origin) || (e.API_BASE_URL && e.API_BASE_URL!==origin+'/api/v1')))
     throw Error('HTTPS same-origin required');
