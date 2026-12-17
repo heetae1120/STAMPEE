@@ -1,0 +1,196 @@
+import {execFileSync,fork} from 'node:child_process';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {once} from 'node:events';
+import {existsSync} from 'node:fs';
+import {mkdir,readFile,rename,rm,writeFile} from 'node:fs/promises';
+import {createServer} from 'node:net';
+import {setTimeout as wait} from 'node:timers/promises';
+import {SignJWT} from 'jose';
+import {config} from '../server/config.mjs';
+import {campaignTime,journeyTarget} from '../server/journey.mjs';
+
+const key=()=>randomBytes(32).toString('hex');
+const privateFile={flag:'wx',mode:0o600};
+const local=journeyTarget('journey');
+const kst=iso=>new Date(Date.parse(iso)+9*3600000).toISOString().slice(0,16);
+
+export function checkHost(env){
+  if(Object.keys(env).some(k=>/^(DATABASE_|PGHOST|PGSERVICE|PGPORT|SUPABASE_|STAMPY_JOURNEY|TOSS_|RESEND_|APP_BASE_URL|PAYMENT_|AUTH_PROVIDER|EMAIL_PROVIDER|SESSION_SECRET|ENCRYPTION_KEY|COMPOSE_FILE|DOCKER_HOST)/i.test(k)&&env[k])||
+     [env.NODE_ENV,env.APP_ENV,env.STAMPY_ENV].some(v=>v&&!['test','development'].includes(v)))
+    throw Error('외부 설정이 없는 새 터미널에서 실행하세요.');
+}
+function docker(args,env){
+  try{return execFileSync('docker',args,{env,encoding:'utf8',stdio:['ignore','pipe','pipe'],windowsHide:true}).trim()}
+  catch{throw Error('Docker Desktop과 Compose v2, 로컬 포트 및 이미지 준비 상태를 확인하세요.') }
+}
+function localDocker(){
+  if(!/^(unix|npipe):\/\//.test(docker(['context','inspect','--format','{{.Endpoints.docker.Host}}'])))
+    throw Error('로컬 Docker 엔진만 사용할 수 있습니다.');
+}
+async function free(port){
+  const probe=createServer();
+  try{probe.listen(port,'127.0.0.1');await once(probe,'listening')}
+  catch{throw Error('이미 사용 중인 로컬 포트 '+port+' · 기존 프로세스를 확인하세요.')}
+  finally{if(probe.listening)probe.close()}
+}
+
+export async function setClock(j,value){
+  if(value!=='live'){
+    if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value))throw Error('한국 시각 예시 2027-04-03T10:00');
+    const date=Date.parse(value+':00+09:00');
+    if(!Number.isFinite(date)||kst(new Date(date).toISOString())!==value||date<Date.now()-60000||date>Date.now()+365*86400000)
+      throw Error('현재부터 365일 이내의 한국 시각을 입력하세요.');
+    value=new Date(date).toISOString();
+  }
+  const file=j.dir+'/clock',temp=file+'.'+randomUUID();
+  await writeFile(temp,value,privateFile);
+  await rename(temp,file);
+}
+
+async function settings(j,name){
+  await mkdir(j.dir,{recursive:true,mode:0o700});
+  const path=j.dir+'/keys.json';
+  if(!existsSync(path)){
+    const values={project:'stampy-'+name+'-'+key().slice(0,12),password:key(),jwt:key(),session:key(),encryption:key()};
+    await writeFile(path,JSON.stringify(values),privateFile);
+  }
+  const keys=JSON.parse(await readFile(path,'utf8'));
+  const {project,password,jwt,session,encryption}=keys;
+  if(!new RegExp('^stampy-'+name+'-[0-9a-f]{12}$').test(project)||
+    ![password,jwt,session,encryption].every(v=>/^[a-f0-9]{64}$/.test(v)))throw Error('로컬 설정을 확인하세요.');
+  const sign=role=>new SignJWT({role}).setProtectedHeader({alg:'HS256'}).setIssuedAt().setExpirationTime('30d').sign(Buffer.from(jwt));
+  const env={APP_ENV:'test',PORT:String(j.port),STAMPY_JOURNEY:name,LAB_PASSWORD:password,
+    DATABASE_URL:`postgresql://postgres:${password}@127.0.0.1:${j.pg}/stampy_test_journey`,
+    SESSION_SECRET:session,ENCRYPTION_KEY:encryption,AUTH_PROVIDER:'supabase',SUPABASE_AUTH_URL:j.authUrl,
+    EMAIL_PROVIDER:'outbox',SUPABASE_PUBLISHABLE_KEY:await sign('anon'),SUPABASE_SERVER_SECRET_KEY:await sign('service_role'),
+    PAYMENT_PROVIDER:'mock',PAYMENT_MODE:'MOCK',PAYMENT_ENABLED:'true'};
+  config(env);
+  const compose=(...args)=>docker(['compose','-f','compose.journey.yaml','-p',project,...args],
+    {...process.env,COMPOSE_DISABLE_ENV_FILE:'1',JOURNEY_PORT:String(j.port),JOURNEY_AUTH_PORT:String(j.auth),
+      JOURNEY_DB_PORT:String(j.pg),LAB_PASSWORD:password,LAB_JWT_SECRET:jwt});
+  return {env,compose};
+}
+
+export async function journey({qa=false,owner=false}={}){
+  checkHost(process.env);
+  localDocker();
+  const name=qa?'qa-'+key().slice(0,16):'journey';
+  const j=journeyTarget(name);
+  if(qa){
+    await mkdir('.stampy-local',{mode:0o700,recursive:true});
+    await mkdir(j.dir,{mode:0o700});
+  }
+  const {env,compose}=await settings(j,name);
+  let running=false,children=[];
+  const stopped=()=>children.some(p=>p.exitCode!==null||p.signalCode!==null);
+  async function service(script){
+    const p=fork(script,owner?['--owner']:[],{env:{...process.env,...env},execArgv:[],stdio:['ignore','ignore','ignore','ipc']});
+    children.push(p);
+    const ready=await Promise.race([once(p,'message'),once(p,'exit').then(()=>null),wait(60000,null,{ref:false})]);
+    if(!ready)throw Error('실습 서비스 시작 실패 '+script+' · 인증 설정과 DB 연결을 확인하세요.');
+  }
+  async function start(){
+    for(const port of [j.port,j.pg,j.auth])await free(port);
+    compose('up','-d','--wait','--wait-timeout','100','--no-recreate');
+    running=true;
+    for(const [id,inside,outside] of [['identity','9999',j.auth],['identity-db','5432',j.pg]]){
+      if(compose('port',id,inside)!=='127.0.0.1:'+outside)throw Error('실습 포트 연결 불일치');
+    }
+    for(let i=0;;i++){
+      const r=await fetch(j.authUrl+'/health',{redirect:'error',signal:AbortSignal.timeout(2000)}).catch(()=>null);
+      if(r?.ok)break;
+      if(i>=60)throw Error('로컬 인증 서버가 준비되지 않았습니다.');
+      await wait(500);
+    }
+    // A generated test pattern lets a new owner exercise the evidence path without any real document.
+    const png=j.dir+'/sample.png';
+    if(!existsSync(png)){
+      const {default:sharp}=await import('sharp');
+      const pattern=await sharp({create:{width:360,height:240,channels:3,background:'#f5ecce'}})
+        .composite([{input:{create:{width:260,height:22,channels:3,background:'#e13c24'}},top:55,left:40},
+          {input:{create:{width:190,height:22,channels:3,background:'#33286f'}},top:100,left:40},
+          {input:{create:{width:120,height:22,channels:3,background:'#33286f'}},top:145,left:40}]).png().toBuffer();
+      await writeFile(png,pattern,privateFile);
+    }
+    await service('scripts/journey-server.mjs');
+    await service('server/worker.mjs');
+    const health=await fetch(j.origin+'/api/v1/health',{redirect:'error',signal:AbortSignal.timeout(5000)});
+    if((await health.json()).data?.database!==1||stopped())throw Error('앱 또는 DB 상태 확인 실패');
+  }
+  async function stop(){
+    await Promise.all(children.map(async p=>{
+      if(p.exitCode!==null||p.signalCode!==null)return;
+      const exited=once(p,'exit');
+      if(p.connected)p.disconnect();
+      await exited;
+    }));
+    children=[];
+    if(running)compose('stop');
+    running=false;
+  }
+  async function dispose(){
+    await stop();
+    // Only this process's random, newly minted QA project can be disposed.
+    if(qa){
+      compose('down','--volumes');
+      await rm(j.dir,{recursive:true,force:true});
+    }
+  }
+  return {...j,env,start,stop,dispose,stopped,build:()=>build(name)};
+}
+
+function build(name){
+  execFileSync(process.execPath,['scripts/build-app.mjs','--production','--journey='+name],{stdio:'inherit'});
+}
+async function main([action,arg]){
+  checkHost(process.env);
+  const file=local.dir+'/running',signal=local.dir+'/stop';
+  if(action==='time'){
+    if(arg)await setClock(local,arg);
+    console.log('공고 전용 한국 시각 '+kst(campaignTime(local,new Date().toISOString()))+' · 화면을 새로고침하세요. 진행한 상태는 돌아가지 않습니다.');
+    return;
+  }
+  if(action==='stop'){
+    if(!existsSync(local.dir+'/keys.json'))return;
+    if(existsSync(file)){
+      const pid=Number(await readFile(file,'utf8'));
+      let alive=true;
+      try{process.kill(pid,0)}catch(error){if(error.code==='ESRCH')alive=false;else throw error}
+      if(alive){
+        await writeFile(signal,'stop',{mode:0o600});
+        for(let n=0;existsSync(file);n++){
+          if(n>300)throw Error('실행 중인 실습 창을 확인하세요.');
+          await wait(250);
+        }
+        return;
+      }
+    }
+    localDocker();
+    (await settings(local,'journey')).compose('stop');
+    await rm(file,{force:true});
+    return;
+  }
+  if(action!=='start')throw Error('지원하지 않는 명령입니다.');
+  await mkdir(local.dir,{recursive:true,mode:0o700});
+  await writeFile(file,String(process.pid),privateFile);
+  let lab,exit=false;
+  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{exit=true});
+  try{
+    await rm(signal,{force:true});
+    lab=await journey({owner:arg==='--owner'});
+    lab.build();
+    await lab.start();
+    console.log('STAMPY 로컬 실습 · 외부 발송과 실결제 없음\n'+lab.origin+'/signup\n비공개 수신함 파일 '+lab.dir+'/start.html\n종료는 npm run journey:stop');
+    while(!exit&&!existsSync(signal)){
+      if(lab.stopped())throw Error('실습 서비스가 종료되었습니다.');
+      await wait(300);
+    }
+  }finally{
+    try{await lab?.stop()}finally{await rm(file,{force:true})}
+  }
+}
+if(import.meta.main)main(process.argv.slice(2)).catch(e=>{
+  console.error(e.code==='EEXIST'?'실습 실행 상태를 확인하고 npm run journey:stop 을 먼저 실행하세요.':
+    /^[가-힣D]/.test(e.message)&&!e.message.includes('\n')?e.message:'실습 설정과 Docker 상태를 확인하세요.');
+  process.exitCode=1;
+});

@@ -2,11 +2,11 @@ import {trading} from './gateway.mjs';
 import {expire} from './orders.mjs';
 import {processHint,reconcile} from './payments.mjs';
 import {refreshStates} from '../campaigns.mjs';
-export async function commerceTick(db,gateway,mode,now=new Date().toISOString()){
+export async function commerceTick(db,gateway,mode,now=new Date().toISOString(),campaignNow=now){
  if(!trading(mode,gateway))return;
  await db.transaction(async tx=>{
    Object.assign(tx,{mode,gateway});
-   await refreshStates(tx,now);
+   await refreshStates(tx,campaignNow);
    await expire(tx,now);
  });
  for(const {digest} of (await db.query("SELECT digest FROM pg_inbox WHERE state='waiting' AND retry_at<=now() ORDER BY retry_at LIMIT 20")).rows)

@@ -1,6 +1,7 @@
 // Builds the STAMPY app and writes an HTML shell for every route so GitHub Pages can serve
 // deep links and refreshes (plus 404.html as the fallback for unknown paths).
 //   BASE=/STAMPY/ node scripts/build-app.mjs
+import { journeyTarget } from '../server/journey.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -10,7 +11,8 @@ const hosted = process.argv.includes('--production');
 const BASE = hosted ? '/' : process.env.BASE ?? '/STAMPY/';
 const OUT = 'assets/app';
 const local = process.argv.includes('--phase02');
-const target = hosted ? 'dist' : local ? '.stampy-local/web' : '.';
+const lab = process.argv.find(a => a.startsWith('--journey='))?.slice('--journey='.length);
+const target = hosted ? (lab ? journeyTarget(lab).dir + '/web' : 'dist') : local ? '.stampy-local/web' : '.';
 const outputDir = join(target, OUT);
 rmSync(outputDir, { recursive: true, force: true });
 

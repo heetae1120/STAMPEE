@@ -5,7 +5,12 @@ import {requireThat,choice,yes,uuid} from './validation.mjs';
 
 const one=async(tx,sql,args=[])=>(await tx.query(sql,args)).rows[0];
 const digest=value=>createHash('sha256').update(value).digest('hex');
-const token=req=>digest(/(?:^|;\s*)stampy_metrics=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie??'')?.[1]||'');
+const metricsCookie=req=>req.metricsCookie??'stampy_metrics';
+const token=req=>{
+ const prefix=metricsCookie(req)+'=';
+ const value=req.headers.cookie?.split(/;\s*/).find(v=>v.startsWith(prefix))?.slice(prefix.length);
+ return digest(/^[a-f0-9]{64}$/.test(value)?value:'');
+};
 const policy=async tx=>(process.env.APP_ENV==='production'?'production-v1/':'local-v1/')+(await one(tx,`SELECT version FROM policy_versions WHERE policy='marketing' AND status='published'
  AND (effective_on<=(now() AT TIME ZONE 'Asia/Seoul')::date OR created_by IS NULL) ORDER BY published_at DESC LIMIT 1`))?.version;
 export async function paused(tx,key){
@@ -51,7 +56,7 @@ export async function consent({tx,req,res,b,now}){
  const key=analytics||ads?randomBytes(32).toString('hex'):'';
  if(key)await tx.query(`INSERT INTO measurement_sessions(digest,member_id,analytics,ads,policy,first_touch,last_touch,granted_at)
     VALUES($1,$2,$3,$4,$5,$6,$6,$7)`,[digest(key),id,analytics,ads,version,analytics?attribution(b.touch):{},now]);
- res.setHeader('Set-Cookie','stampy_metrics='+key+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+(key?'86400':'0')+(tx.mode==='test'?'':'; Secure'));
+ res.setHeader('Set-Cookie',metricsCookie(req)+'='+key+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+(key?'86400':'0')+(tx.mode==='test'?'':'; Secure'));
  return {analytics,ads,version,enabled:await allowed(tx)};
 }
 

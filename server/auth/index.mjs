@@ -160,6 +160,8 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         'reconsent','onboard','join','revoke','admin-invite','suspend','restore','brand-profile','password','team','switch','preferences','email','change',
         'unlink','withdraw'].includes(action),'요청을 확인해 주세요.',404,'NOT_FOUND');
       const email=typeof b.email==='string'?b.email.trim().toLowerCase():null;
+      if(c.journey&&['signup','email'].includes(action))
+        requireThat(email!=='owner@stampy.test','실습 관리자 전용 주소예요. 다른 가상 주소를 사용해 주세요.',409,'DUPLICATE');
       const subject=['signup','login','forgot','resend'].includes(action)?email:
         ['verify','reset','admin-accept'].includes(action)?text(b.token,'token',64):sec.read(req,'sid');
       await sec.limit(db,req,action,subject);

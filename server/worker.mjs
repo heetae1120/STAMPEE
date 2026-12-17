@@ -1,3 +1,4 @@
+import {campaignTime} from './journey.mjs';
 import {conversionDelivery} from './conversion-delivery.mjs';
 import {drainMail} from './transaction-mail.mjs';
 import {pruneExpired} from './auth/security.mjs';
@@ -20,13 +21,15 @@ async function main(){
   if(!c.url)throw Error('Shared PostgreSQL required');
   const db=await connect(c);
   const gateway=paymentGateway(db,c);
-  const tasks=handlers(adapters(c));
+  const campaignClock=()=>campaignTime(c.journey,new Date().toISOString());
+  const tasks=handlers(adapters(c),campaignClock);
   let recoveryDue=0;
   let stop=false;
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{stop=true});
+  if(c.journey&&process.send)process.once('disconnect',()=>{stop=true});
   try{
     do{
-      await commerceTick(db,gateway,c.mode);
+      await commerceTick(db,gateway,c.mode,undefined,campaignClock());
       await schedule(db);
       if(Date.now()>=recoveryDue){
         recoveryDue=Date.now()+60000;
@@ -48,6 +51,7 @@ async function main(){
       while(!stop && (job=await runOne(db,tasks))){
         if(job.status!=='done')log(job.kind+'_error',c.mode,job.id);
       }
+      if(c.journey&&process.connected)process.send('pulse');
       if(process.argv.includes('--once'))break;
       if(!stop)await wait(5000);
     }while(!stop);

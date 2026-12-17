@@ -14,7 +14,7 @@ export function identityProvider(c,e,transport=fetch){
   const local=!c.hosted && c.mode==='test';
   const url=local?e.SUPABASE_AUTH_URL:e.SUPABASE_URL+'/auth/v1';
   if(c.selected.AUTH!=='supabase'||!e.SUPABASE_SERVER_SECRET_KEY||!e.SUPABASE_PUBLISHABLE_KEY||
-    !(local ? url==='http://127.0.0.1:59999' && c.selected.EMAIL==='outbox' :
+    !(local ? url===(c.journey?.authUrl??'http://127.0.0.1:59999') && c.selected.EMAIL==='outbox' :
       c.hosted && ((authorized(c,'identity')&&authorized(c,'email'))||(c.mode==='staging'&&process.env.NODE_TEST_CONTEXT&&transport!==fetch)) && /^https:\/\/[a-z0-9-]+\.supabase\.co\/auth\/v1$/.test(url) &&
       c.selected.EMAIL==='resend' && e.RESEND_API_KEY && e.EMAIL_FROM && e.AUTH_SEND_ENABLED==='true'))
     throw Error('Auth configuration incomplete or policies pending');
@@ -105,8 +105,9 @@ export function identityProvider(c,e,transport=fetch){
     },
     async deliver(mail,db){
       return deliverMail(db,c,e,mail,async()=>{
-        await mkdir('.stampy-local/inbox',{recursive:true,mode:0o700});
-        await writeFile('.stampy-local/inbox/'+inboxPrefix+randomUUID()+'.json',JSON.stringify(mail),{flag:'wx',mode:0o600});
+        const inbox=(c.journey?.dir??'.stampy-local')+'/inbox';
+        await mkdir(inbox,{recursive:true,mode:0o700});
+        await writeFile(inbox+'/'+(c.journey?'':inboxPrefix)+randomUUID()+'.json',JSON.stringify(mail),{flag:'wx',mode:0o600});
       },transport);
     }
   };

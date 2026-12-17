@@ -62,7 +62,7 @@ export function localStorage(root){
 }
 
 // Separate namespace for encrypted business evidence. No public URL or anonymous reads.
-export function evidenceStorage(c,e,root='.stampy-local/private-evidence',transport=fetch){
+export function evidenceStorage(c,e,root=(c.journey?.dir??'.stampy-local')+'/private-evidence',transport=fetch){
   const idPath=id=>{if(!valid.test(id))deny();return join(root,id)};
   if(!c.hosted&&c.mode==='test')return {
     async put(bytes,id=randomUUID()){

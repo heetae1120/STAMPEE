@@ -14,7 +14,7 @@ export function security(c,e){
   const secret=e.SESSION_SECRET,key=e.ENCRYPTION_KEY;
   if(![secret,key].every(v=>/^[a-f0-9]{64}$/i.test(v))||secret.toLowerCase()===key.toLowerCase())throw Error('Require independent 32-byte keys');
   const digest=value=>createHmac('sha256',Buffer.from(secret,'hex')).update(value).digest('hex');
-  const name=k=>(c.hosted?'__Host-':'')+'stampy_'+k;
+  const name=k=>(c.hosted?'__Host-':'')+'stampy_'+(c.journey?.namespace??'')+k;
   const read=(req,k)=>req.headers.cookie?.split(/;\s*/).find(v=>v.startsWith(name(k)+'='))?.slice(name(k).length+1)??'';
   const set=(res,k,value='',age=0)=>res.appendHeader('Set-Cookie',name(k)+'='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(c.hosted?'; Secure':''));
   function encrypt(id,plain){

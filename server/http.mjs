@@ -1,3 +1,4 @@
+import {campaignTime,campaignRoute} from './journey.mjs';
 import {receiveMail} from './auth/receipts.mjs';
 import {authorized} from './activation.mjs';
 import {reserve} from './intents.mjs';
@@ -118,9 +119,11 @@ registerAdminConsoleRoutes(route);
 
 export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=process.cwd(),reportError=()=>{}}={}) {
   const hosted=runtime?.hosted && runtime.mode===mode && db.native && ['staging','production'].includes(mode);
+  const lab=mode==='test'&&!hosted?runtime?.journey:null;
   const auth=runtime?.auth;
+  const siteDir=lab?lab.dir+'/web':'dist';
   const site=hosted||!!auth;
-  const readPublic=publicReader(()=>db.transaction(tx=>inventory(tx,clock().toISOString())));
+  const readPublic=publicReader(()=>db.transaction(tx=>inventory(tx,campaignTime(lab,clock().toISOString()))));
   const protect=site && perimeter(runtime);
   if(!hosted && (['production','staging'].includes(process.env.APP_ENV)||!['development','test'].includes(mode)||process.env.NODE_ENV==='production'||process.env.STAMPY_ENV==='production'))throw new Error('Phase 02 server is restricted to development/test.');
   const server=createServer(async(req,res)=>{
@@ -131,14 +134,19 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       res.end(JSON.stringify(body));
     };
     try {
-      const bound=server.address();
+      // A connection accepted before close() can still deliver a final request
+      // after the listener has unbound. Validate against the accepted socket.
+      const localPort=req.socket.localPort;
+      if(!hosted&&!localPort)return res.destroy();
       res.setHeader('X-Request-Id',requestId);
-      const origin=hosted?runtime.origin:'http://127.0.0.1:'+bound.port;
-      if(!hosted)requireThat(req.headers.host==='127.0.0.1:'+bound.port,'허용되지 않은 개발 서버 주소예요.',403,'FORBIDDEN');
+      const origin=hosted?runtime.origin:'http://127.0.0.1:'+localPort;
+      if(!hosted)requireThat(req.headers.host==='127.0.0.1:'+localPort,'허용되지 않은 개발 서버 주소예요.',403,'FORBIDDEN');
       res.setHeader('X-Robots-Tag','noindex, nofollow');
       const url=new URL(req.url,origin);
       if(site){
         protect(req,res,url);
+        // Cookies share a host across ports. Isolate optional measurement as well as auth.
+        if(lab)req.metricsCookie='stampy_'+lab.namespace+'metrics';
         if(auth)res.setHeader('Referrer-Policy','no-referrer');
       }
       if(!url.pathname.startsWith('/api/')){
@@ -159,7 +167,8 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
             return res.end(body);
           }
           if((isPublic||shellPaths.test(relative))&&!(site&&/^\/(styleguide|campaign-ops)\/?$/.test(relative))){
-            let html=(await readFile(resolve(root,site?'dist/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
+            let html=(await readFile(resolve(root,site?siteDir+'/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
+            if(lab)html=html.replace('<head>',`<head><meta name="stampy-journey" content="${campaignTime(lab,clock().toISOString())}">`);
             if(isPublic){
               const page=(await readPublic()).get(pagePath);
               requireThat(page,'페이지를 찾을 수 없어요.',404,'NOT_FOUND');
@@ -176,7 +185,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
               relative==='/assets/app/business.css' ? resolve(root,'app/business/business.css') :
               relative==='/assets/app/admin.css' ? resolve(root,'app/admin/admin.css') :
               relative==='/assets/app/analytics.css' ? resolve(root,'app/analytics/analytics.css') :
-              resolve(root,relative.startsWith('/assets/app/')?(site?'dist':'.stampy-local/web')+relative:'.'+relative);
+              resolve(root,relative.startsWith('/assets/app/')?(site?siteDir:'.stampy-local/web')+relative:'.'+relative);
             const type=staticFiles.get(file.split('.').pop());
             if(type&&file.startsWith(resolve(root)+sep)){
               const data=await readFile(file).catch(()=>null);
@@ -218,7 +227,8 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       requireThat(item,'API를 찾을 수 없어요.',404,'NOT_FOUND');
       const body=req.method==='GET'?{}:await readBody(req,auth&&path==='/business/verification/files'?3*1024*1024:64*1024);
       if(auth&&['/privacy/export','/privacy/requests'].includes(path))await auth.limitPrivacy(db,req);
-      const now=clock().toISOString();
+      const real=clock().toISOString(),campaignNow=campaignTime(lab,real);
+      const now=campaignRoute.test(path)?campaignNow:real;
       const intent=auth&&req.method==='POST'&&path==='/business/verification/files'?await reserve(db,'evidence'):null;
       const data=await db.transaction(async tx=>{
         tx.intent=intent;
@@ -238,7 +248,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           requireThat(permission,'이 작업을 할 권한이 없어요.',403,'PERMISSION_DENIED');
           requirePermission(actor,permission);
         }
-        if((!hosted||auth)&&/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,now);
+        if((!hosted||auth)&&/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,campaignNow);
         if(auth&&req.method==='PATCH'&&['/reviewer/profile','/business/settings'].includes(path))
           await access(tx,actor.id,actor.organization_id??actor.id,path==='/reviewer/profile'?'account.profile':'account.organization');
         return item.fn({tx,actor,mode,m:path.match(item.pattern),b:body,req,res,query:url.searchParams,now});

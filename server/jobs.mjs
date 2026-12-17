@@ -16,11 +16,11 @@ export async function schedule(db,now=Date.now()){
   });
 }
 
-export function handlers(adapters){
+export function handlers(adapters,campaignClock=()=>new Date().toISOString()){
   return {
-    reminders:tx=>runReviewerReminders({transaction:fn=>fn(tx)}),
+    reminders:tx=>runReviewerReminders({transaction:fn=>fn(tx)},campaignClock()),
     async automation(tx){
-      await runAutomation(tx,{now:new Date().toISOString()});
+      await runAutomation(tx,{now:campaignClock()});
       // Recompute the current internal watch list. Never decide on behalf of an operator.
       await tx.exec(`DELETE FROM worker_alerts;
         INSERT INTO worker_alerts(kind,target)

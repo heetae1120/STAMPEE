@@ -1,3 +1,4 @@
+import {localJourney} from './journey.mjs';
 // No process.env wholesale export. Public runtime configuration is served separately.
 export const providers = {
   AUTH: ['supabase','mock'], STORAGE: ['supabase','local'], EMAIL: ['resend','outbox'],
@@ -46,7 +47,7 @@ export function config(e=process.env) {
   if(!['public','stampy'].includes(schema))throw Error('Invalid database schema');
   const target=hosted?Object.freeze({origin,project:e.SUPABASE_URL,sender:e.EMAIL_FROM,
     database:new URL(url).host+new URL(url).pathname+'/'+schema}):null;
-  return {mode,hosted,origin,port,max,ssl,url,selected,schema,target,
+  return {journey:localJourney(e),mode,hosted,origin,port,max,ssl,url,selected,schema,target,
     mapKey:selected.MAP==='naver'?e.NAVER_MAP_CLIENT_ID||'':'',
     location:mode==='test'?'memory://':e.STAMPY_DB_DIR||'.stampy-local/pgdata'};
 }
