@@ -109,6 +109,18 @@ test('Mobile Chromium verifies reviewer recovery, brand onboarding and administr
   await waitFor('[aria-label="가입 회원 목록"]');
   assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('[aria-label="가입 회원 목록"] li strong'),n=>n.textContent).sort()`),['브랜드','체험단']);
   assert(await widthFits());
+  for(const [role,title] of [['business','브랜드'],['reviewer','체험단']]){
+    await click('nav[aria-label="회원 유형"] a[href*="role='+role+'"]');
+    await until(()=>evaluate(`document.querySelectorAll('.ac-members li').length===1&&document.querySelector('.ac-members strong').textContent===${JSON.stringify(title)}`),'member filter '+role);
+  }
+  for(const [before,after] of [['계정 정지','정지 해제'],['정지 해제','계정 정지']]){
+    await until(()=>evaluate(`document.querySelector('.ac-members summary')?.textContent===${JSON.stringify(before)}`),'member state');
+    await evaluate('document.querySelector(".ac-members details").open=true');
+    await fill('.ac-members [name=reason]','검수 사유');
+    assert(await widthFits(),'member action');
+    await click('.ac-members form button');
+    await until(()=>evaluate(`document.querySelector('.ac-members summary')?.textContent===${JSON.stringify(after)}`),'member transition');
+  }
   await open('/admin/inbox');
   await waitFor('.ac-main');
   assert.equal(await evaluate('document.querySelectorAll("a[href*=campaign-ops]").length'),0);

@@ -27,7 +27,7 @@ export async function until(check,label){
 export async function chromium(t,prepare,existing){
  const chrome=process.env.STAMPY_CHROME??'C:/Program Files/Google/Chrome/Application/chrome.exe';
  assert(existsSync(chrome),'set STAMPY_CHROME to the Chromium executable');
- const profile=await mkdtemp(join(tmpdir(),'stampy-browser-'));
+ const profile=existing?.profile??await mkdtemp(join(tmpdir(),'stampy-browser-'));
  const db=existing?null:await openDatabase('memory://');
  const errors=[];
  const server=existing?null:createAppServer(db,{mode:'test',reportError:e=>errors.push(e.message)});
@@ -40,7 +40,7 @@ export async function chromium(t,prepare,existing){
    }
    if(server?.listening)await new Promise(resolve=>server.close(resolve));
    await db?.close();
-   await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:200});
+   if(!existing?.profile)await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:200});
  });
  if(!existing){
    await seed(db);
@@ -48,6 +48,8 @@ export async function chromium(t,prepare,existing){
    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  }
  const origin=existing?existing.origin:'http://127.0.0.1:'+server.address().port;
+ // A reused profile can still advertise the previous, now closed debugging port.
+ if(existing?.profile)await rm(join(profile,'DevToolsActivePort'),{force:true});
  browser=spawn(chrome,['--headless=new','--disable-gpu','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
  const port=await until(async()=>(await readFile(join(profile,'DevToolsActivePort'),'utf8').catch(()=>'' )).split('\n')[0],'Chromium connection');
  // The browser can publish its debugging port before the initial page exists.
@@ -102,5 +104,10 @@ export async function chromium(t,prepare,existing){
  // the initial target, cancelling outstanding scripts, fonts and HTTP requests.
  // Settle the empty tab before the first navigation. No application retries.
  await until(()=>evaluate('document.readyState==="complete" && performance.now()>=650'),'initial Chromium tab');
- return {api,cdp,click,evaluate,fill,has,open,waitFor,widthFits,errors,exceptions};
+ async function closeBrowser(){
+   const stopped=once(browser,'exit');
+   await cdp('Browser.close');
+   await stopped;
+ }
+ return {closeBrowser,api,cdp,click,evaluate,fill,has,open,waitFor,widthFits,errors,exceptions};
 }

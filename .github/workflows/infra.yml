@@ -29,6 +29,7 @@ jobs:
           npm run auth:up
           curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:59999/health
           npm run test:auth
+          npm run test:live-auth
       - name: PostgreSQL and backup
         run: |
           LOCAL_PG_PASSWORD=$(openssl rand -hex 24)
