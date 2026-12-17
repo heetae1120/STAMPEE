@@ -77,6 +77,8 @@ test('Chromium signup, email step, login and account at eight widths with no bro
   assert.equal(await browser.evaluate('document.cookie.includes("stampy_sid")'),false);
   await submit(browser,'logout');
   await browser.waitFor('[data-action=login]');
+  await browser.evaluate('document.fonts.ready.then(()=>true)');
+  await browser.closeBrowser();
   assert.deepEqual(browser.exceptions,[]);
 });
 

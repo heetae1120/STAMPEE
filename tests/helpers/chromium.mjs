@@ -64,6 +64,7 @@ export async function chromium(t,prepare,existing){
  let seq=0;
  socket.addEventListener('message',e=>{
    const message=JSON.parse(e.data);
+   if(message.method)existing?.observe?.(message.method,message.params);
    if(message.method==='Runtime.exceptionThrown')exceptions.push(message.params.exceptionDetails.text);
    const callback=pending.get(message.id);
    if(callback){pending.delete(message.id);callback(message);}
