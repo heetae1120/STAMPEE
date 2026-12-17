@@ -71,6 +71,7 @@ export async function createOrder({tx,actor,b,now}){
  const org=await buyer(tx,actor);
  const q=await one(tx,'SELECT * FROM commerce_quotes WHERE id=$1 AND organization_id=$2 AND buyer=$3',[uuid(b.quote),org,actor.id]);
  requireThat(q.campaign_id&&b.accept===true&&b.amount===q.snapshot.total,'확정 금액과 구매 조건을 확인하세요.',422,'PRICE');
+ if(tx.runtime?.journey)requireThat(q.snapshot.total===0,'로컬 실습에서는 0원 쿠폰만 사용할 수 있어요.',422,'PROMOTION_ONLY');
  const c=await one(tx,'SELECT * FROM campaigns WHERE id=$1 AND organization_id=$2 FOR UPDATE',[q.campaign_id,org]);
  const prior=await oneRow(tx,'SELECT id,state FROM sale_orders WHERE quote_id=$1',[q.id]);
  if(prior)return prior;

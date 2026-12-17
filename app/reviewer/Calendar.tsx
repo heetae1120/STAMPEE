@@ -1,4 +1,3 @@
-
 import { Link, navigate } from '../router';
 import { displayTime } from '../phase02/model';
 import { DataState, useBusinessData } from '../business/model';
@@ -14,7 +13,7 @@ function Events({rows}:{rows:CalendarEvent[]}){
 }
 export default function Calendar({query,revision,refresh}:{query:URLSearchParams;revision:number;refresh:()=>void}){
  const data=useBusinessData<CalendarEvent[]>('/reviewer/calendar',revision);
- const today=datesInKst(new Date().toISOString());
+ const today=datesInKst(document.querySelector<HTMLMetaElement>('meta[name="stampy-journey"]')?.content??new Date().toISOString());
  const input=query.get('date')??today;
  const selected=/^20\d\d-\d\d-\d\d$/.test(input)&&Number.isFinite(Date.parse(input))?input:today;
  const view=query.get('view')==='week'?'week':'month';

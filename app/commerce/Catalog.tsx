@@ -64,7 +64,8 @@ function Editor({item,coupon,refresh}:{item?:Offer<Product&Coupon>;coupon:boolea
 }
 export function CatalogAdmin(){
  return <View<{versions:(Offer<Product&Coupon>&{family:string;created_at:string})[];claims:{code:string;state:string;organization_id:string}[]}> path={desk+'catalog'}>{({versions,claims},refresh)=><>
-  <h1>모집 상품과 쿠폰</h1><p>기존 주문 조건은 유지됩니다. 판매를 중지하려면 활성을 해제해 저장하세요.</p>
+  <h1>모집 상품과 쿠폰</h1>
+  {document.querySelector('meta[name="stampy-journey"]')&&<p>실습 순서 · 시험 상품 등록 후 할인 쿠폰의 신규 등록을 여세요. STARTER 전용 정률 100%, 상한 49,000원, 전체·조직 각 1회로 설정하고 활성과 0원 프로모션 승인을 확인하세요. 첫 구매 전용은 이미 주문한 조직이 사용할 수 없어요.</p>}<p>기존 주문 조건은 유지됩니다. 판매를 중지하려면 활성을 해제해 저장하세요.</p>
   {!managed&&!versions.some(x=>x.family==='product')&&<ActionForm button="시험 상품 3개 등록" onDone={refresh} run={()=>api(desk+'samples',{})}>{null}</ActionForm>}
   {['product','coupon'].map(family=><section key={family}><h2>{family==='product'?'모집 상품':'할인 쿠폰'}</h2>
    <details><summary>신규 등록</summary><Editor coupon={family==='coupon'} refresh={refresh}/></details>

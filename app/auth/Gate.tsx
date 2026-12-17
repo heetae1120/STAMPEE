@@ -16,6 +16,7 @@ type Result={url?:string;role?:string;ready?:boolean;seed?:string;status?:string
 type AccountData={brand?:Fields;email:string;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
   teams:{id:string;name:string;state:string}[];social:{provider:string}[];
   history:{policy:string;version:string;accepted:boolean;recorded_at:string}[]};
+const lab=document.querySelector<HTMLMetaElement>('meta[name="stampy-journey"]');
 const channel=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel('stampy-session');
 function clearMarkers(){
   try{
@@ -134,8 +135,9 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     <p className="auth-progress">3 / 3 이메일 인증</p>
     <h1 ref={heading} tabIndex={-1}>이메일을 확인해 주세요</h1>
     <p role="status">{title} 가입을 위한 인증 링크를 {st.sandbox?'테스트 수신함에 저장했어요.':'보냈어요.'}</p>
+    {lab&&<p>이 PC의 <code>.stampy-local/journey/start.html</code> 파일을 새로고침하세요. 같은 브라우저 프로필에서 링크를 여세요.</p>}
     <p>30분 안에 링크를 열고 가입할 때 사용한 이메일과 비밀번호를 입력해 주세요. 로그인 후 {business?'담당자와 브랜드 정보를 등록하면 돼요.':'체험단 프로필을 만들 수 있어요.'}</p>
-    {cooldown>0&&<p role="status">메일이 보이지 않으면 스팸함을 확인해 주세요. {cooldown}초 후 다시 요청할 수 있어요.</p>}
+    {cooldown>0&&<p role="status">메일이 보이지 않으면 {lab?'수신함 파일을 새로고침하세요.':'스팸함을 확인해 주세요.'} {cooldown}초 후 다시 요청할 수 있어요.</p>}
     <Form disabled={!!cooldown} action="resend" label="인증 메일 다시 받기" extra={{email:sent}} done={()=>tick(60)}/>
   </>;
   if(!role)return <>
@@ -146,13 +148,13 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
         const brand=type==='business';
         return <Link key={type} to={'/signup?role='+type}>
           <SignupMark business={brand}/>
-          <span><strong>{brand?'브랜드':'체험단'}</strong>
+          <span><b className="signup-title"><strong>{brand?'브랜드':'체험단'}</strong>{brand?'로':'으로'} 가입</b>
             {brand?'체험단을 모집하고 신청자와 리뷰를 관리해요.':'마음에 드는 체험에 신청하고 리뷰를 남겨요.'}</span>
           <span aria-hidden="true">→</span>
         </Link>;
       })}
     </nav>
-    <p>두 유형 모두 가입은 무료예요. 브랜드는 체험단을 모집할 때 건별로 비용이 발생해요.</p>
+    <p>두 유형 모두 가입은 무료예요. 체험단 신청도 무료이며 브랜드 모집은 건별 과금 예정이에요. {lab&&'이 실습에서는 비용이 들지 않아요.'}</p>
   </>;
   return <>
     <p className="auth-progress">유형 선택 완료 · 2 / 3 계정 입력 · 이메일 인증</p>
@@ -161,7 +163,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
       <Link to="/signup">유형 변경</Link>
     </div>
     <p className="signup-guide">{business
-      ?'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
+      ?lab?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
       :'가입과 체험단 신청은 무료예요. 미션을 마치고 리뷰가 승인되면 스탬프와 스티커를 받아요.'}</p>
     <Form action="signup" label={business?'브랜드로 무료 가입하기':'체험단으로 무료 가입하기'} extra={{role,version:st.policy}} done={(_,b)=>{set(b.email);tick(60)}}>
       {st.pending&&<><label><input name="social" type="checkbox" required/>{st.pending} 계정 연결 동의</label><p>별도 이메일 인증이 필요해요. 기존 회원은 로그인 후 계정 설정에서 연결하세요.</p></>}
@@ -353,6 +355,16 @@ function Screen({path,st}:{path:string;st:Status}){
 }
 
 export default function Gate({children}:{children:ReactNode}){
+  return <>{lab&&<aside className="journey-info" aria-label="통합 실습 안내">
+    <b>로컬 실습</b> · 합성 정보 전용 · 실제 결제 및 발송 없음
+    <details><summary>공고 시각 {new Date(lab.content).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST</summary>
+      페이지를 연 시각 기준입니다. 이 PC의 모든 공고에 적용되며 인증과 결제 시각은 유지돼요.
+      별도 터미널에서 <code>npm run journey:time -- YYYY-MM-DDTHH:mm</code> 으로 현재부터 365일 이내의 한국 시각을 설정하고 새로고침하세요.
+      <code>npm run journey:time -- live</code> 로 현재 시각을 사용해도 진행한 단계는 유지돼요.
+    </details>
+  </aside>}<SessionGate>{children}</SessionGate></>;
+}
+function SessionGate({children}:{children:ReactNode}){
   const {path,full,query}=useLocation();
   const {value:st,error}=useData<Status>('status');
   const required=/^\/(my|business|checkout|admin|rewards|onboarding|account)(\/|$)/.test(path);

@@ -71,6 +71,8 @@ export function ActivityDetail({id,revision,refresh}:{id:string;revision:number;
     <header className="rv-section"><span className="rv-pill">{stage(a)}</span><h1>{a.title}</h1>
       <p>{a.brand} · {kinds[a.kind]} · {a.details.benefit}</p>
       <p>신청 {displayTime(a.created_at)} · 발표 {timeOr(a.announce_at)}</p>
+      {a.status==='reserve'&&<p>예비 후보예요. 최종 선정 결과는 알림에서 확인하세요.</p>}
+      {['excluded','cancelled'].includes(a.status)&&<p>이번 신청은 종료됐어요. <Link to="/experiences">다른 체험단 찾기</Link></p>}
       {isSelected(a)&&<p>다음 할 일 · {a.review_status==='changes'?'보완 의견 확인':a.experience_state==='completed'&&!a.review_status?'리뷰 미션 작성':
         ['submitted','approved','rejected'].includes(a.review_status??'')?'리뷰 상태 확인':a.kind==='visit'?'방문 일정과 매장 안내 확인':'체험 진행 상태 확인'}</p>}
     </header>

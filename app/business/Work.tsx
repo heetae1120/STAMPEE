@@ -1,4 +1,3 @@
-
 import { PublicReviewer } from '../reviewer/AdminReviewer';
 import {useState} from 'react';
 import { Link, navigate } from '../router';
@@ -51,7 +50,7 @@ function Applicant({a,change,selection}:{a:WorkApplication;change:Change;selecti
    <PublicReviewer application={a}/>
    {a.channel_url&&<p><a href={a.channel_url} target="_blank" rel="noopener noreferrer">콘텐츠 채널 방문</a></p>}
    <p>이전 체험 완료 {a.completed}회 · 승인 이력 {a.approved??0}회 · 이전 승인 리뷰 미션 이행률 {percent(a.mission_rate)}</p>
-   <p>신청 메시지 · {a.message}</p><p>콘텐츠 계획 · {a.plan}</p>{a.availability&&<p>가능 일정 · {a.availability}</p>}
+   {a.message===undefined?<p>최종 선정 후에 신청 메시지와 제작 계획을 확인할 수 있어요.</p>:<><p>신청 메시지 · {a.message}</p><p>콘텐츠 계획 · {a.plan}</p></>}{a.availability&&<p>가능 일정 · {a.availability}</p>}
    {a.history?.length?<ul>{a.history.map((h,i)=><li key={i}>{h.title} · {categories[h.category as keyof typeof categories]??h.category}{h.region?' · '+h.region:''} · {h.review?label(h.review):'리뷰 기록 없음'}</li>)}</ul>:null}
    <ActionForm button={a.candidate?.bookmarked?'관심 해제':'관심 저장'} run={()=>change('/business/applicants/'+a.id+'/bookmark',{bookmarked:!a.candidate?.bookmarked})}>{null}</ActionForm>
    {selection&&['applied','reserve'].includes(a.status)&&<label><input type="checkbox" name="ids" value={a.id} form="biz-candidates"/> 선정 요청에 포함</label>}
@@ -98,10 +97,11 @@ export function CampaignWork({id,query,refresh,revision,brands,venues,meta,verif
    <p className="biz-caption">{c.details.brand} {c.details.venue&&'· '+c.details.venue}</p>
    <h1>{c.title}</h1><span className="biz-badge">{label(c.state)}</span>
    {__HOSTED__&&c.state==='approved'&&<Link className="btn" to={'/business/shop?campaign='+id}>확정 견적과 주문</Link>}
-   {query.get('saved')&&<p role="status">{query.get('saved')==='review'?'운영자에게 검토를 요청했어요.':'임시저장했어요.'}</p>}
+   {query.get('saved')==='retry'?<p role="alert">초안은 저장했지만 검토 요청을 마치지 못했어요. 인증 상태와 공고 내용을 확인한 뒤 편집에서 다시 요청하세요.</p>:query.get('saved')&&<p role="status">{query.get('saved')==='review'?'운영자에게 검토를 요청했어요.':'임시저장했어요.'}</p>}
    <nav className="biz-tabs" aria-label="캠페인 업무">{Object.entries(tabs).map(([key,name])=><Link key={key} to={root+id+'?tab='+key} aria-current={tab===key?'page':undefined}>{name}</Link>)}</nav>
    {tab==='edit'&&['draft','changes'].includes(c.state)&&<Wizard verified={verified} key={c.version} campaign={c} brands={brands} venues={venues} meta={meta}/>}
    {tab==='overview'&&<>
+    {c.state==='changes'&&<p className="biz-note">보완 사유 · {audit.find(a=>a.action==='campaign.state')?.reason} · 편집 후 다시 검토를 요청하세요.</p>}
     <Section title="모집과 체험 일정"><p>{kinds[c.kind]} · {c.quota}명 모집 · {c.channels.map(k=>channels[k]).join(', ')}</p>
       <ol className="biz-timeline">{timeKeys.map(k=>{const done=stateOrder.indexOf(c.state)>=reachedAt[k];
         return <li key={k} data-done={done?'':undefined}><span>{timing[k]}{done&&<span className="sr-only"> · 지난 단계</span>}</span><time dateTime={c[k]}>{displayTime(c[k])}</time></li>;})}</ol>

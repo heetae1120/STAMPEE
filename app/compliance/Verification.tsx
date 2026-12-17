@@ -83,7 +83,9 @@ export function Verification({owner}:{owner?:boolean}){
  return <><h1>사업자 인증</h1>
  {!owner?<p>조직 소유자만 신청과 증빙 관리를 할 수 있어요.</p>:<View<Detail> path={base}>{(d,refresh)=><>
   <section><Status tone={d.state==='verified'?'ok':'info'}>{states[d.state]}</Status>
-   <p>가상 정보만 사용하는 수동 검수입니다. 승인해도 유료 모집을 구매하거나 실제로 공개할 수 없어요.</p>
+   {document.querySelector('meta[name="stampy-journey"]')?
+     <p>외부 조회 없이 관리자가 합성 자료를 수동 검수해요. 실제 서류 대신 이 PC의 <code>.stampy-local/journey/sample.png</code> 파일을 올리세요. 승인 후에는 이 PC 안에서만 0원 쿠폰으로 모집을 연습할 수 있어요.</p>:
+     <p>가상 정보만 사용하는 수동 검수입니다. 승인해도 유료 모집을 구매하거나 실제로 공개할 수 없어요.</p>}
    {d.history[0]?.message&&<p role="status">담당자 안내 · {d.history[0].message}</p>}
    <Link to="/business/inquiries">이미 등록된 조직이거나 검토가 필요한 경우 문의하기</Link>
   </section>

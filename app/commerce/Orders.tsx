@@ -12,6 +12,8 @@ import {shop,desk,Breakdown,type Snapshot,type Buy} from './Catalog';
 const url='/business/orders';
 export const buy:Buy=(q,c)=>!c.eligible||c.mode==='OFF'||q.snapshot.total===null?
  <button className="btn" disabled>구매 조건 확인 필요</button>:
+ document.querySelector('meta[name="stampy-journey"]')&&q.snapshot.total>0?
+ <p role="status">이 실습은 무료 프로모션만 지원해요. 0원 쿠폰을 적용하고 다시 견적을 확인하세요.</p>:
  <ActionForm key={q.id} button="주문 만들기" run={async f=>{
    const order=await api<{id:string}>(shop+'orders',{quote:q.id,amount:q.snapshot.total,accept:f.has('accept')});
    navigate(url+'?id='+order.id);

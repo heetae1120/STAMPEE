@@ -1,5 +1,4 @@
-
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, asKst, categories, channels, kinds, lines, localTime, timing, timeKeys, type Kind, type Meta } from '../phase02/model';
 import { Area, Field, Select } from '../phase02/forms';
 import { Link, navigate } from '../router';
@@ -14,6 +13,25 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
  const [preview,setPreview]=useState<FormData>(),[message,setMessage]=useState('');
  const form=useRef<HTMLFormElement>(null), heading=useRef<HTMLHeadingElement>(null);
  const d=campaign?.details;
+ // Same-document history holds only the step number. Fields stay in this mounted form.
+ const page=useRef(location.href);
+ useEffect(()=>{
+   const pop=()=>{
+     if(location.href!==page.current)return;
+     setStep(history.state?.campaignStep??0);
+     setMessage('');
+     setPreview(new FormData(form.current!));
+   };
+   window.addEventListener('popstate',pop);
+   return ()=>window.removeEventListener('popstate',pop);
+ },[]);
+ function show(index:number){
+   if(index===step)return;
+   const state={...history.state,campaignStep:index};
+   if(index>step)history.pushState(state,'');
+   else history.replaceState(state,'');
+   setStep(index);setMessage('');requestAnimationFrame(()=>heading.current?.focus());
+ }
  if(!brands.length)return <p className="biz-empty">캠페인을 등록하려면 <Link to="/business/brands">브랜드를 먼저 등록</Link>해 주세요.</p>;
  const available=venues.filter(v=>v.brand_id===brand);
  function advance(){
@@ -25,7 +43,7 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
    if(step===0&&(kind==='visit'&&!input.get('venue_id')||!input.getAll('channels').length)){
      setMessage('등록된 매장과 콘텐츠 채널을 선택해 주세요.');return;
    }
-   setMessage('');setPreview(input);setStep(n=>n+1);requestAnimationFrame(()=>heading.current?.focus());
+   setPreview(input);show(step+1);
  }
  async function save(e:FormEvent<HTMLFormElement>){
    e.preventDefault();
@@ -45,7 +63,7 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
      const saved=await api<BusinessCampaign>(endpoint+(campaign?'/'+campaign.id:''),input,campaign?'PATCH':'POST');
      if(submit){
        try{await api(endpoint+'/'+saved.id+'/submit',{version:saved.version,reason:'사업자 검토 요청'});}
-       catch(error){setMessage('임시저장했어요. 검토 요청 실패 · '+errorText(error));navigate(endpoint+'/'+saved.id+'?saved=draft');return;}
+       catch(error){navigate(endpoint+'/'+saved.id+'?saved=retry');return;}
      }
      navigate(endpoint+'/'+saved.id+(submit?'?saved=review':'?saved=draft'));
    }catch(error){setMessage(errorText(error));}
@@ -53,7 +71,7 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
  }
  return <form className="biz-wizard biz-panel" ref={form} onSubmit={save} noValidate>
    <ol className="biz-steps">{steps.map((name,i)=><li key={name}><button type="button" disabled={i>step}
-     aria-current={i===step?'step':undefined} data-done={i<step||undefined} onClick={()=>{setStep(i);setMessage('');}}>{i+1}. {name}</button></li>)}</ol>
+     aria-current={i===step?'step':undefined} data-done={i<step||undefined} onClick={()=>show(i)}>{i+1}. {name}</button></li>)}</ol>
    <h2 ref={heading} tabIndex={-1}>{steps[step]}</h2>
    <fieldset data-step hidden={step!==0}><legend className="biz-sr">기본 설정</legend><div className="biz-fields">
      <Select label="브랜드" name="brand_id" value={brand} options={Object.fromEntries(brands.map(b=>[b.id,b.profile.name]))} onChange={setBrand}/>
@@ -102,11 +120,12 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
      <p>{preview.getAll('channels').map(c=>channels[c as keyof typeof channels]).join(', ')}</p>
      <p>{String(preview.get('offer'))} · {String(preview.get('benefit'))}</p><p>{String(preview.get('mission'))}</p>
      <dl className="biz-values">{timeKeys.map(key=><div key={key}><dt>{timing[key]}</dt><dd>{String(preview.get(key)).replace('T',' ')} KST</dd></div>)}</dl>
-     <p><Link to="/business/services">서비스 구성과 예상 비용 확인</Link></p>
+     <p>광고·제공 사실과 비용 부담을 표시하고 솔직하게 작성해 주세요. 리뷰 승인 시 스탬프 {campaign?.stamps??1}개와 {meta.stickers.find(s=>s.id===(campaign?.sticker_id??meta.stickers[0]?.id))?.name} 스티커를 지급해요. 같은 스티커는 한 번만 수집해요.</p>
+     <p>검토 승인 후에도 견적과 주문, 별도 공개 요청이 필요해요. <Link target="_blank" rel="noopener" to="/business/services">서비스 구성과 예상 비용 확인</Link></p>
    </div>}
    {message&&<p role="alert">{message}</p>}
    <div className="biz-actions">
-    {step>0&&<button type="button" onClick={()=>{setStep(n=>n-1);setMessage('');}}>이전 단계</button>}
+    {step>0&&<button type="button" onClick={()=>show(step-1)}>이전 단계</button>}
     {step<4?<button type="button" className="biz-primary" onClick={advance}>다음 단계</button>:
       <><button type="submit" value="draft" disabled={busy}>임시저장</button><button type="submit" value="review" className="biz-primary" disabled={busy||(__HOSTED__&&!verified)}>{busy?'저장 중…':__HOSTED__&&!verified?'사업자 인증 후 검토 요청':'저장하고 검토 요청'}</button></>}
    </div>

@@ -79,9 +79,13 @@ export async function decideApplications(tx,actor,campaignId,b) {
     if(next==='selected')await tx.query("INSERT INTO operations(application_id,state) VALUES($1,'pending')",[a.id]);
     await tx.query("UPDATE applications SET status=$2,selected_at=CASE WHEN $2='selected' THEN now() ELSE NULL END WHERE id=$1",[a.id,next]);
     await audit(tx,actor.id,c.id,'application.decision',a.id,reason,{from:a.status,to:next});
-    const kind=next==='selected'?'selected':next==='excluded'||a.status==='selected'?'excluded':null;
+    const kind=next==='selected'?'selected':next==='reserve'?'reserve':next==='excluded'||a.status==='selected'||a.status==='reserve'?'excluded':null;
     if(kind==='selected')await conversion(tx,a.reviewer_id,'reviewer_selected',{key:a.id,campaign:c.id});
-    if(kind)await notify(tx,a.reviewer_id,kind,c.id,kind==='selected'?'체험단에 선정됐어요.':'선정 상태가 변경됐어요.');
+    if(kind){
+      const messages={selected:'체험단에 선정됐어요.',reserve:'예비로 선정됐어요. 최종 결과를 기다려 주세요.',
+        excluded:'이번 모집의 선정 대상에서 제외됐어요.',applied:'선정 상태가 신청 완료로 변경됐어요.'};
+      await notify(tx,a.reviewer_id,kind,c.id,c.title+' · '+messages[next]);
+    }
   }
   return {updated:changed.length};
 }

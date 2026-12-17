@@ -42,7 +42,7 @@
   text-decoration: none; color: var(--ink-2); font-size: var(--fs-14); line-height: 1.5; font-weight: 500;
 }
 .signup-options a + a { border-top: 1px dashed var(--line-strong); }
-.signup-options strong { display: block; color: var(--ink); font-size: var(--fs-21); font-weight: 800; margin-bottom: var(--s-1); }
+.signup-options .signup-title { display: block; color: var(--ink); font-size: var(--fs-21); font-weight: 800; margin-bottom: var(--s-1); }
 .signup-options span[aria-hidden] { font-size: var(--fs-21); color: var(--grape); font-weight: 800; }
 .signup-options a:is(:hover,:focus-visible) strong { color: var(--grape); text-decoration: underline; text-underline-offset: var(--s-1); }
 .auth-box .signup-login, .signup-heading { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
@@ -61,3 +61,9 @@
 .auth-box :is(form, details, label, .auth-row) { min-width: 0; }
 .auth-box .auth-row input { flex: 1; }
 .auth-box [role=alert] { color:var(--bad-ink); }
+
+.signup-title strong { font-weight: inherit; }
+.auth-box code, .journey-info { overflow-wrap:anywhere; }
+.journey-info { padding: 8px 5vw; background:var(--ink); color:white; font-size:14px; line-height:1.6; }
+.journey-info summary { cursor:pointer; }
+.auth-box :is(input,select,button), .biz-wizard :is(input,textarea,button), .p2-form button { scroll-margin-block: 90px; }

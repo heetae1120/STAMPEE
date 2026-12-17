@@ -1,4 +1,3 @@
-
 import { displayTime, label, type Activity, type Application, type Campaign, type Kind } from '../phase02/model';
 
 export interface ReviewerProfile {
@@ -41,6 +40,7 @@ export const datesInKst=(value:string)=>new Date(Date.parse(value)+9*3600000).to
 export const timeOr=(value?:string)=>value?displayTime(value):'일정 확인 중';
 export function stage(a:Application) {
  if(a.campaign_state==='cancelled'||a.status==='cancelled')return '취소';
+ if(a.status==='reserve')return '예비 선정';
  if(a.status==='excluded')return '선정 제외';
  if(a.experience_state==='no_show'||a.experience_state==='disputed'||a.review_status==='rejected')return '미이행·검토';
  if(a.review_status==='approved')return a.campaign_state==='completed'||a.campaign_state==='archived'?'활동 완료':'최종 승인';
@@ -49,7 +49,7 @@ export function stage(a:Application) {
  if(a.experience_state==='completed')return '리뷰 작성 대기';
  if(a.status==='selected'&&a.experience_state==='scheduled')return '체험 예정';
  if(a.status==='selected')return a.campaign_state==='experiencing'&&a.experience_state&&a.experience_state!=='pending'?'체험 진행':'선정 완료';
- if(a.campaign_state==='closed'||a.campaign_state==='selecting'||a.status==='reserve')return '선정 대기';
+ if(a.campaign_state==='closed'||a.campaign_state==='selecting')return '선정 대기';
  return '신청 완료';
 }
 export const progressLabel=(value:string)=>({pending:'일정 확인 중',scheduled:'일정 확정',completed:'체험 완료'}[value]??label(value));

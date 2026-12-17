@@ -33,7 +33,7 @@ export function notificationGroup(kind) {
   if(/^(stamps_awarded|sticker_awarded|level_up|achievement)$/.test(kind))return 'rewards';
   if(kind.startsWith('bookmark_'))return 'discovery';
   if(kind==='announcement')return 'announcements';
-  if(/^(application_received|selected|excluded|visit_status|experience_status|review_approved)$/.test(kind))return 'activity';
+  if(/^(application_received|selected|reserve|excluded|visit_status|experience_status|review_approved)$/.test(kind))return 'activity';
   return null;
 }
 export async function notify(tx,account,kind,subject,message,key=null,template=kind) {

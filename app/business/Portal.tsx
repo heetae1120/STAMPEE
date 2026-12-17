@@ -45,11 +45,11 @@ function DashboardView({data}:{data:Dashboard}){
    c.unreviewed>0&&['신규 신청 확인','applicants'], c.state==='selecting'&&['선정 후보 검토','applicants'],
    c.visits>0&&['방문 일정 확인','progress'],c.deliveries>0&&['배송 상태 확인','progress'],
    ['experiencing','reviewing'].includes(c.state)&&Date.parse(c.review_due)>=Date.parse(now)&&Date.parse(c.review_due)-Date.parse(now)<172800000&&['리뷰 마감 임박','reviews'],
-   c.state==='changes'&&['운영자 보완 요청','edit'],c.pending_reviews>0&&['신규 리뷰 확인','reviews'],
+   c.state==='changes'&&['운영자 보완 요청','overview'],c.state==='approved'&&['견적과 주문 확인','overview'],c.pending_reviews>0&&['신규 리뷰 확인','reviews'],
  ].filter((item):item is string[]=>Array.isArray(item)).map(([name,tab])=>({c,name,tab})));
  return <>
    {!rows.length?<StateView title="선택한 범위에 등록된 캠페인이 없어요" actions={<><Link className="btn btn-sm" to="/business/brands">브랜드 등록</Link><Link className="btn btn-sm" to="/business/campaigns/new">첫 캠페인 만들기</Link></>}>
-      브랜드와 매장을 등록하고 첫 캠페인을 시작해 보세요.</StateView>:<>
+      조직 정보와 별도로 모집에 사용할 브랜드를 등록하세요. 방문형은 매장 등록과 검증도 필요해요.</StateView>:<>
      <Stats label="캠페인 현황">
       <Stat label="전체 캠페인" value={rows.length} to="/business/campaigns"/>
       <Stat label="모집 중" value={rows.filter(c=>c.state==='open').length} to="/business/campaigns?state=open"/>
@@ -98,7 +98,7 @@ function Inquiries({query,rev,refresh}:{query:URLSearchParams;rev:number;refresh
 function Notifications({rev,refresh}:{rev:number;refresh:()=>void}){
  const state=useBusinessData<Notice[]>('/business/notifications',rev);
  return <><h1>알림</h1><DataState state={state} retry={refresh}>{rows=>rows.length?<ul className="biz-campaigns">{rows.map(n=><li key={n.id}>
-   <div><Link to={n.kind==='inquiry'?'/business/inquiries?inquiry='+n.subject:n.kind==='venue'?'/business/venues':'/business/campaigns/'+n.subject}>{n.message}</Link>
+   <div><Link to={n.kind==='payment'?'/business/orders?id='+n.subject:n.kind==='inquiry'?'/business/inquiries?inquiry='+n.subject:n.kind==='venue'?'/business/venues':'/business/campaigns/'+n.subject}>{n.message}</Link>
      <p>{displayTime(n.created_at)}</p></div>
    {n.read_at?<span className="biz-badge">읽음</span>:<ActionForm button="읽음 처리" run={()=>api('/me/notifications/'+n.id+'/read',{})} onDone={refresh}>{null}</ActionForm>}
  </li>)}</ul>:<p className="biz-empty">아직 알림이 없어요.</p>}</DataState></>;
@@ -149,7 +149,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
      {__HOSTED__?<Link to="/account">계정 설정</Link>:<Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>}
     </header>
     <main id="main" tabIndex={-1} className="biz-main">
-     <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?'수동 인증 승인 · 결제 준비 중':'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
+     <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?(document.querySelector('meta[name="stampy-journey"]')?'수동 인증 승인 · 검토를 통과한 모집에 시험 쿠폰을 적용하세요.':'수동 인증 승인 · 결제 준비 중'):'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
      {__HOSTED__&&group==='verification'&&<Verification owner={actor.owner}/>}
      {listPage&&<>
        <div className="biz-page-heading"><div><h1>{group==='business'?'사업자 대시보드':menus[group as keyof typeof menus]}</h1>
