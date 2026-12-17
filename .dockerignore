@@ -6,6 +6,8 @@
 !scripts/pdf-check.mjs
 !scripts/migrate.mjs
 !scripts/admin-invite.mjs
+!scripts/live-auth-check.mjs
+!scripts/identity-grants.sql
 !scripts/diagnose.mjs
 !server/
 !server/**

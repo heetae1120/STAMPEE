@@ -1,4 +1,6 @@
-import {authorized} from './activation.mjs';
+import {reference} from './auth/receipts.mjs';
+import {authMessage} from './auth/mail.mjs';
+import {authorized,permittedRecipient} from './activation.mjs';
 import {requireThat} from './validation.mjs';
 const labels={verify:'이메일 인증',reset:'비밀번호 재설정',change:'이메일 변경',team:'조직 초대',admin:'운영자 초대',payment:'주문 상태 변경'};
 
@@ -11,27 +13,30 @@ export async function stageMail(tx,mail){
 export async function deliverMail(db,c,e,mail,localWrite,transport=fetch){
  const local=!c.hosted&&c.mode==='test'&&c.selected.EMAIL==='outbox';
  const subject=Object.hasOwn(labels,mail.template)&&labels[mail.template];
- const allowed=local||c.hosted&&(authorized(c,'email')||transport!==fetch&&c.mode==='staging')&&
+ const allowed=local||c.hosted&&(permittedRecipient(c,e,mail.to)||process.env.NODE_TEST_CONTEXT&&transport!==fetch&&c.mode==='staging')&&
     c.selected.EMAIL==='resend'&&e.AUTH_SEND_ENABLED==='true'&&e.RESEND_API_KEY&&e.EMAIL_FROM;
- requireThat(allowed&&subject&&mail.link.startsWith(c.origin+'/'),'발송이 비활성 상태입니다.',503,'MAIL_OFF');
+ requireThat(allowed&&subject&&(mail.template==='payment'?
+   authorized(c,'transactions')&&mail.link===c.origin+'/business/orders':
+   mail.link.startsWith(c.origin+'/confirm#'+mail.template+'=')&&/^[a-z0-9-]+$/.test(mail.link.split('#')[1]?.slice(mail.template.length+1))),'발송이 비활성 상태입니다.',503,'MAIL_OFF');
  const claim=await db.query("UPDATE delivery_attempts SET state='sending',updated_at=now() WHERE id=$1 AND template=$2 AND state='queued' RETURNING id",[mail.deliveryId,mail.template]);
  if(!claim.rows.length)return;
- let state='unknown';
+ let state='unknown',ref=null;
  try{
    if(local){await localWrite();state='local'}
    else{
     const response=await transport('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
       headers:{Authorization:'Bearer '+e.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':mail.deliveryId},
-      body:JSON.stringify({from:e.EMAIL_FROM,to:[mail.to],subject:'[STAMPY] '+subject,
-        text:(mail.template==='payment'?'로그인 후 주문 상태를 확인해 주세요.':subject+'을 진행하려면 아래 주소를 열어 주세요. 요청하지 않았다면 무시하세요.')+'\n'+mail.link})});
+      body:JSON.stringify({from:e.EMAIL_FROM,to:[mail.to],...(mail.template==='payment'?
+        {subject:'[STAMPY] '+subject,text:'로그인 후 주문 상태를 확인해 주세요.\n'+mail.link}:
+        authMessage(mail.template,mail.link))})});
     if(response.ok){
       const {id}=await response.json();
-      if(typeof id==='string'&&id.length>0)state='accepted';
+      if(typeof id==='string'&&id.length>0){state='accepted';ref=reference(id)}
     }else if(response.status>=400&&response.status<500&&response.status!==408)state='failed';
    }
  }catch{state=local?'failed':'unknown'}
- await db.query('UPDATE delivery_attempts SET state=$2,updated_at=now() WHERE id=$1',[mail.deliveryId,state]);
- requireThat(['local','accepted'].includes(state),'메일 발송 상태를 확인해 주세요.',503,'DELIVERY');
+ await db.query('UPDATE delivery_attempts SET state=$2,provider_ref=$3,updated_at=now() WHERE id=$1',[mail.deliveryId,state,ref]);
+ requireThat(['local','accepted'].includes(state),'메일 발송 결과를 확인하지 못했어요. 메일함 확인 후 1분 뒤 다시 요청해 주세요.',503,'DELIVERY');
 }
 
 // Deliberately no scheduled drain. Test payments and past held events never become real email.

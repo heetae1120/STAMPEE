@@ -1,4 +1,3 @@
-
 import { ActionForm, Area, Field, Select } from '../phase02/forms';
 import { api, channels, displayTime, kinds, lines } from '../phase02/model';
 import { Link } from '../router';
@@ -25,7 +24,7 @@ function ProductEdit({product:p,refresh}:{product:Product;refresh:()=>void}){
      },
    },'PATCH');
  }}>
-   <p>비용을 비우면 상담 필요로 표시됩니다. 입력한 가격은 개발용 예시로 안내합니다.</p>
+   <p>비용을 비우면 상담 필요로 표시됩니다. 입력한 가격은 참고 견적로 안내합니다.</p>
    <div className="p2-grid">
     <Field label="상품명" name="name" value={c.name} required/><Field label="노출 순서" name="sort_order" type="number" value={p.sort_order} required/>
     <Area label="상품 설명" name="description" value={c.description} required/><Area label="제공 기능 · 줄마다 하나" name="features" value={c.features}/>

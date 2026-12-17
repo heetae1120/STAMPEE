@@ -28,7 +28,7 @@ export default function Dashboard({query,revision}:{query:URLSearchParams;revisi
     <Link key={key} to={'/admin?period='+key} aria-current={key===period?'true':undefined}>{name}</Link>)}</nav>
   </div>
   <DataState state={data}>{d=><>
-   <p className="muted">개발 DB에서 {displayTime(d.generatedAt)}에 집계했어요. 매출·광고 성과 지표는 결제 데이터가 없어 표시하지 않습니다.</p>
+   <p className="muted">{displayTime(d.generatedAt)}에 집계했어요. 매출·광고 성과 지표는 결제 데이터가 없어 표시하지 않습니다.</p>
    <div className="ac-metrics">{Object.entries(groups).filter(([key])=>d.sections[key]).map(([key,g])=>
     <section className="ac-panel" key={key}><h2>{g.link?<Link to={g.link}>{g.title}</Link>:g.title}</h2>
      <dl>{Object.entries(g.rows).map(([row,name])=><div key={row}><dt>{name}</dt><dd className="num">{number(d.sections[key][row])}</dd></div>)}</dl>

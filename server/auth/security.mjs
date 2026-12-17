@@ -56,11 +56,11 @@ export function security(c,e){
     };
     await check('ip:'+req.socket.remoteAddress,strict?30:100);
     if(subject){
-      const sessionAction=['mfa','mfa-enroll','password','change','email','social','unlink','withdraw','team','admin-invite'].includes(action);
+      const sessionAction=['mfa','mfa-enroll','password','change','email','social','unlink','withdraw','team','admin-invite','suspend','restore','brand-profile'].includes(action);
       const owner=sessionAction&&await oneRow(db,'SELECT account_id FROM login_sessions WHERE digest=$1 AND expires_at>now()',[digest(subject)]);
       await check('subject:'+(owner?.account_id||subject),strict?4:10);
     }
-    if(Math.random()<0.02)await db.exec('DELETE FROM auth_limits WHERE until_at<now(); DELETE FROM auth_links WHERE expires_at<now(); DELETE FROM oauth_flows WHERE expires_at<now(); DELETE FROM login_sessions WHERE expires_at<now()');
+    if(Math.random()<0.02)await pruneExpired(db);
   }
   async function accepted(tx,id){
     const rows=(await tx.query(`SELECT DISTINCT ON(policy) policy,version,accepted FROM consent_events
@@ -108,4 +108,14 @@ export function security(c,e){
   }
   const fingerprint=n=>createHmac('sha256',Buffer.from(key,'hex')).update('business:'+n).digest('hex');
   return {fingerprint,accepted,digest,read,set,encrypt,decrypt,limit,load,logout,rotate,factor};
+}
+
+
+// Remove only expired technical credentials. Unfinished members retain their
+// consent trail and may recover their own account through the mailbox.
+export async function pruneExpired(db){
+  await db.exec(`DELETE FROM auth_limits WHERE until_at<=now();
+    DELETE FROM auth_links WHERE expires_at<=now();
+    DELETE FROM oauth_flows WHERE expires_at<=now();
+    DELETE FROM login_sessions WHERE expires_at<=now()`);
 }

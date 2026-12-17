@@ -1,3 +1,4 @@
+import {brandProfile} from './profile.mjs';
 import {randomUUID} from 'node:crypto';
 import {audit} from '../records.mjs';
 import {saveProfile,defaultProfile} from '../reviewer-profile.mjs';
@@ -7,7 +8,7 @@ import {consent,forbidden,oneRow,random} from './security.mjs';
 
 export function address(input){
   const email=text(input,'email',254).toLowerCase();
-  requireThat(/^[a-z0-9_+.-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)&&!email.includes('..'),'이메일 주소를 확인해 주세요.',422,'EMAIL');
+  requireThat(/^[a-z0-9_+-][a-z0-9_+.-]{0,63}(?<!\.)@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(email)&&!email.includes('..'),'이메일 주소를 확인해 주세요.',422,'EMAIL');
   return email;
 }
 export function password(b){
@@ -21,10 +22,16 @@ export const findMember=(tx,email)=>oneRow(tx,`SELECT m.*,a.nickname,a.auth_subj
 
 export function links(sec,provider){
   async function issue(tx,template,to,accountId=null,extra={}){
+    // Repeated clicks on the same live request must not cancel the first mail.
+    // An expired link can always be replaced, subject to the request limits.
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',['mail:'+template+':'+to]);
+    if(await oneRow(tx,`SELECT 1 FROM auth_links WHERE purpose=$1 AND recipient=$2
+        AND account_id IS NOT DISTINCT FROM $3 AND issued_at>now()-interval '1 minute' AND expires_at>now()`,
+        [template,to,accountId]))return {ok:true};
     const token=random();
     if(template!=='admin')await tx.query("DELETE FROM auth_links WHERE purpose=$1 AND ((recipient=$2 AND account_id IS NOT DISTINCT FROM $3) OR (account_id=$3 AND $1<>'team'))",[template,to,accountId]);
     const life=template==='team'||template==='admin'?1440:template==='reset'?15:30;
-    await tx.query(`INSERT INTO auth_links VALUES($1,$2,$3,$4,$5,now()+$6*interval '1 minute')`,
+    await tx.query(`INSERT INTO auth_links(digest,purpose,recipient,account_id,extra,expires_at) VALUES($1,$2,$3,$4,$5,now()+$6*interval '1 minute')`,
       [sec.digest(token),template,to,accountId,extra,life]);
     const mail={template,to,accountId,link:sec.origin+'/confirm#'+template+'='+token};
     await provider.queue(tx,mail);
@@ -50,6 +57,7 @@ export async function register(tx,b,identity,provider,admin){
   const existing=await findMember(tx,email);
   requireThat(!existing,'가입할 수 없는 주소예요. 로그인 또는 비밀번호 찾기를 이용해 주세요.',409,'DUPLICATE');
   const nickname=admin?text(b.nickname,'nickname',40):'새 회원';
+  tx.beforeCreate?.();
   const subject=await provider.create(email,b.password,!!admin,tx.intent);
   await tx.query('INSERT INTO accounts(id,nickname,auth_subject) VALUES($1,$2,$3)',[id,nickname,subject]);
   await tx.query('INSERT INTO account_roles VALUES($1,$2)',[id,role]);
@@ -71,8 +79,10 @@ export async function onboard(tx,s,b,link){
   const nickname=text(b.nickname,'nickname',40);
   if(s.role==='reviewer'){
     forbidden(!s.onboarded_at&&!link);
+    const links=[['blog','네이버 블로그',b.url],['instagram','인스타그램',b.instagram],['youtube','유튜브',b.youtube]]
+      .filter(([, ,url])=>url).map(([type,name,url])=>({type,name,url}));
     await saveProfile(tx,{id,role:s.role},{...defaultProfile,nickname,region:b.region,categories:b.categories??[],
-      channels:b.url?['blog']:[],links:b.url?[{name:'직접 등록',url:b.url,type:'blog'}]:[]});
+      channels:links.map(l=>l.type),links});
   }else{
     forbidden(s.role==='business'&&(!s.onboarded_at||link));
     const org=link?.extra.organization||randomUUID();
@@ -90,7 +100,7 @@ export async function onboard(tx,s,b,link){
 
 export async function details(tx,s){
   const rows=async sql=>(await tx.query(sql,[s.account_id])).rows;
-  return {email:s.email,notifications:s.notifications,
+  return {brand:await brandProfile(tx,s),email:s.email,notifications:s.notifications,
     sessions:await rows('SELECT id,touched_at,expires_at FROM login_sessions WHERE account_id=$1 AND expires_at>now() ORDER BY touched_at DESC'),
     current:s.sid,history:await rows('SELECT policy,version,effective_on,accepted,recorded_at FROM consent_events WHERE account_id=$1 ORDER BY id DESC'),
     social:await rows('SELECT provider FROM social_identities WHERE account_id=$1'),

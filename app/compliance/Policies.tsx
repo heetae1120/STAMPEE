@@ -1,3 +1,4 @@
+import {managed} from '../auth/managed';
 declare const __STAMPY_PHASE02__: boolean;
 import {Link,useLocation} from '../router';
 import {api,channels} from '../phase02/model';
@@ -9,7 +10,7 @@ const states:Record<string,string>={draft:'초안',approved:'승인',published:'
 export default function Policies(){
  const {query}=useLocation(),name=query.get('policy'),version=query.get('version');
  return <div className="wrap policy-flow policy-public">
-  <h1>약관 및 운영 정책</h1><p>개발용 문안입니다. 법률 검토와 실제 운영 기준 확정 전입니다.</p>
+  <h1>약관 및 운영 정책</h1>{!managed&&<p>개발용 문안입니다. 법률 검토와 실제 운영 기준 확정 전입니다.</p>}
   {!__STAMPY_PHASE02__?<p>가상 체험 전용 데모입니다. 개인정보를 입력하지 마세요. 회원 서비스의 동의 내역은 회원용 사이트에서 확인해 주세요.</p>:
    <View<{current:Doc[];history:Doc[]}> path="/policies">{d=>{
     const doc=(version?d.history:d.current).find(p=>p.policy===name&&(!version||p.version===version));
@@ -18,7 +19,7 @@ export default function Policies(){
      <p className="policy-copy">{doc.body}</p>
      {d.history.filter(p=>p.policy===name&&p.version!==doc.version).map(p=><p key={p.version}><Link to={policyUrl(p.policy,p.version)}>{p.version} · {p.effective_on} 시행</Link></p>)}
     </section>:<p>해당 버전을 찾지 못했어요.</p>)}
-    <section><h2>현행 문서</h2><ul className="ui-rows">{d.current.map(p=><li key={p.policy}><Link to={policyUrl(p.policy)}>{p.title}</Link><small>{p.version}</small></li>)}</ul></section></>;
+    <section><h2>현행 문서</h2>{!d.current.length&&<p>공개된 문서가 없습니다.</p>}<ul className="ui-rows">{d.current.map(p=><li key={p.policy}><Link to={policyUrl(p.policy)}>{p.title}</Link><small>{p.version}</small></li>)}</ul></section></>;
    }}</View>}
   <Link to="/faq">고객지원 및 자주 묻는 질문</Link>
  </div>;
@@ -28,7 +29,7 @@ type Rule={channel:keyof typeof channels;version:number;enabled:boolean;guidance
 const path=adminPath+'policies';
 export function PolicyAdmin({publish}:{publish:boolean}){
  return <View<{policies:Managed[];rules:Rule[]}> path={path}>{(d,refresh)=><>
-  <h1>정책 문서 및 버전 관리</h1><p>시험용 게시입니다. 운영용 법률 검토는 별도로 진행합니다.</p>
+  <h1>정책 문서 및 버전 관리</h1><p>게시 전 사업자 정보, 개인정보 처리 범위, 시행일과 승인 근거를 확인하세요. 가입에 필요한 서비스·개인정보·마케팅 문서는 각각 등록합니다.</p>
   <section><h2>광고 및 리뷰 채널 기준</h2>
    {d.rules.map(r=><details key={r.channel}><summary>{channels[r.channel]} · v{r.version} · {r.enabled?'허용':'중지'}</summary>
     <p>{r.guidance}</p>

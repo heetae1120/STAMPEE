@@ -58,12 +58,12 @@ export function selected(values:FormDataEntryValue[]){return values.map(String);
 export function lines(value:FormDataEntryValue|null){return String(value??'').split('\n').map(x=>x.trim()).filter(Boolean);}
 
 export class LocalError extends Error {
- constructor(public status:number,message:string,public fields:Record<string,string>){super(message);}
+ constructor(public status:number,message:string,public fields:Record<string,string>,public code?:string){super(message);}
 }
 export async function api<T>(path:string, body?:unknown, method=body===undefined?'GET':'POST',signal?:AbortSignal):Promise<T> {
  const response=await fetch('/api/v1'+path,{method,signal,headers:body===undefined?{}:{'Content-Type':'application/json','X-Stampy':'1'},
    body:body===undefined?undefined:JSON.stringify(body)});
  const payload=await response.json();
- if(!response.ok)throw new LocalError(response.status,payload.error?.message??'처리 중 오류가 발생했어요.',payload.error?.fields??{});
+ if(!response.ok)throw new LocalError(response.status,payload.error?.message??'처리 중 오류가 발생했어요.',payload.error?.fields??{},payload.error?.code);
  return payload.data;
 }

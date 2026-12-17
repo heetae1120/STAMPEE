@@ -1,4 +1,4 @@
-import {authorized} from '../activation.mjs';
+import {authorized,permittedRecipient} from '../activation.mjs';
 import {deliverMail,stageMail} from '../delivery.mjs';
 import {decodeJwt} from 'jose';
 import {AuthClient} from '@supabase/auth-js';
@@ -15,10 +15,24 @@ export function identityProvider(c,e,transport=fetch){
   const url=local?e.SUPABASE_AUTH_URL:e.SUPABASE_URL+'/auth/v1';
   if(c.selected.AUTH!=='supabase'||!e.SUPABASE_SERVER_SECRET_KEY||!e.SUPABASE_PUBLISHABLE_KEY||
     !(local ? url==='http://127.0.0.1:59999' && c.selected.EMAIL==='outbox' :
-      c.hosted && ((authorized(c,'identity')&&authorized(c,'email'))||(c.mode==='staging'&&transport!==fetch)) && /^https:\/\/[a-z0-9-]+\.supabase\.co\/auth\/v1$/.test(url) &&
+      c.hosted && ((authorized(c,'identity')&&authorized(c,'email'))||(c.mode==='staging'&&process.env.NODE_TEST_CONTEXT&&transport!==fetch)) && /^https:\/\/[a-z0-9-]+\.supabase\.co\/auth\/v1$/.test(url) &&
       c.selected.EMAIL==='resend' && e.RESEND_API_KEY && e.EMAIL_FROM && e.AUTH_SEND_ENABLED==='true'))
     throw Error('Auth configuration incomplete or policies pending');
-  const client=key=>new AuthClient({url,headers:{apikey:key,Authorization:'Bearer '+key},
+  // Opaque sb_* API keys are not JWTs. GoTrue user tokens are set by auth-js.
+  const headers=key=>key.startsWith('sb_')?{apikey:key}:{apikey:key,Authorization:'Bearer '+key};
+  async function checkSettings(){
+    try{
+      const response=await transport(url+'/settings',{headers:headers(e.SUPABASE_PUBLISHABLE_KEY),
+        signal:AbortSignal.timeout(6000),redirect:'error'});
+      const settings=await response.json();
+      if(response.ok&&settings.disable_signup===true&&settings.mailer_autoconfirm===false&&
+          settings.external?.email===true&&!settings.external.anonymous_users)return;
+    }catch{
+      // Never expose the provider response or credentials to callers.
+    }
+    fail();
+  }
+  const client=key=>new AuthClient({url,headers:headers(key),
     autoRefreshToken:false,persistSession:false,detectSessionInUrl:false,
     fetch:async(input,init)=>{
       try{return await transport(input,{...init,signal:AbortSignal.timeout(8000),redirect:'error'})}
@@ -28,6 +42,7 @@ export function identityProvider(c,e,transport=fetch){
   const fail=()=>requireThat(false,'인증 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',503,'IDENTITY');
   const {email}=adapters(c);
   return {
+    checkSettings,
     async matchReservations(ids){
       const matches=new Map();
       for(let page=1;;page++){
@@ -48,13 +63,18 @@ export function identityProvider(c,e,transport=fetch){
       if((await admin.deleteUser(subject)).error)fail();
     }:null,
     async create(address,password,confirmed=false,intent){
+      if(c.hosted&&transport===fetch){
+        requireThat(permittedRecipient(c,e,address),'가입 대상 주소를 확인해 주세요.',403,'MAIL_SCOPE');
+        await checkSettings();
+      }
       const {data,error}=await admin.createUser({email:address,password,email_confirm:confirmed,...(intent?{app_metadata:{stampy_intent:intent}}:{})});
       if(error||!data.user?.id)fail();
       return data.user.id;
     },
     async update(member,attributes){
       const {data,error}=await admin.updateUserById(member.auth_subject,attributes);
-      if(error||data.user?.id!==member.auth_subject||data.user.email!==(attributes.email??member.email)||!data.user.email_confirmed_at)fail();
+      if(error||data.user?.id!==member.auth_subject||data.user.email!==(attributes.email??member.email)||
+        (!data.user.email_confirmed_at&&!(member.status==='EMAIL_UNVERIFIED'&&attributes.password)))fail();
     },
     async check(member,password,pending=false){
       if(typeof password!=='string'||!password||Buffer.byteLength(password)>72)deny();
@@ -78,6 +98,7 @@ export function identityProvider(c,e,transport=fetch){
       if(!user?.email_confirmed_at||user.email!==member.email||user.id!==member.auth_subject||user.aud!=='authenticated')deny();
     },
     async queue(tx,mail){
+      requireThat(permittedRecipient(c,e,mail.to),'발송 대상 주소를 확인해 주세요.',403,'MAIL_SCOPE');
       await stageMail(tx,mail);
       if(local && mail.accountId && ['reset','verify'].includes(mail.template))
         await email.send(tx,mail,randomUUID());

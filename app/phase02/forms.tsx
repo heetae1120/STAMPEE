@@ -1,4 +1,3 @@
-
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link } from '../router';
 import { channels,categories,kinds,timing,timeKeys,localTime,asKst,selected,lines,LocalError,type Campaign,type Meta,type Kind,type Application } from './model';
@@ -22,7 +21,7 @@ export function ActionForm({children,button,run,onDone,secondary=false}:{childre
    if(pending)return;
    setPending(true);setStatus('');setError('');
    try {await run(new FormData(e.currentTarget));setStatus('저장했어요.');onDone?.();}
-   catch(e){setError(e instanceof LocalError?Object.keys(e.fields).length?e.message+' ('+Object.keys(e.fields).join(', ')+')':e.message:'요청에 실패했어요. 개발 서버 상태를 확인해 주세요.');}
+   catch(e){setError(e instanceof LocalError?Object.keys(e.fields).length?e.message+' ('+Object.keys(e.fields).join(', ')+')':e.message:'요청에 실패했어요. 서버 상태를 확인해 주세요.');}
    finally{setPending(false);}
  }
  return <form className="form p2-form" onSubmit={submit}>

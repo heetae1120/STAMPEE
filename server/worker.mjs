@@ -1,5 +1,6 @@
 import {conversionDelivery} from './conversion-delivery.mjs';
 import {drainMail} from './transaction-mail.mjs';
+import {pruneExpired} from './auth/security.mjs';
 import {recoverObject,recoverIdentities} from './intents.mjs';
 import {identityProvider} from './auth/provider.mjs';
 import {evidenceStorage} from './storage.mjs';
@@ -33,6 +34,7 @@ async function main(){
           const local=c.mode==='test'&&c.selected.AUTH==='supabase'&&!c.hosted;
           if(local||authorized(c,'evidence'))await recoverObject(db,evidenceStorage(c,process.env));
           if(local||authorized(c,'identity')){
+            await pruneExpired(db);
             const summary=await recoverIdentities(db,identityProvider(c,process.env));
             if(summary.review)log('identity_review',c.mode);
           }

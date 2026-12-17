@@ -42,7 +42,11 @@ export function config(e=process.env) {
   for(const [name,kind] of [['TOSS_CLIENT_KEY','ck'],['TOSS_SECRET_KEY','sk']]){
     if(e[name]&&!e[name].startsWith((mode==='production'?'live':'test')+'_'+kind+'_'))throw Error('Payment key environment mismatch');
   }
-  return {mode,hosted,origin,port,max,ssl,url,selected,
+  const schema=e.DATABASE_SCHEMA||'public';
+  if(!['public','stampy'].includes(schema))throw Error('Invalid database schema');
+  const target=hosted?Object.freeze({origin,project:e.SUPABASE_URL,sender:e.EMAIL_FROM,
+    database:new URL(url).host+new URL(url).pathname+'/'+schema}):null;
+  return {mode,hosted,origin,port,max,ssl,url,selected,schema,target,
     mapKey:selected.MAP==='naver'?e.NAVER_MAP_CLIENT_ID||'':'',
     location:mode==='test'?'memory://':e.STAMPY_DB_DIR||'.stampy-local/pgdata'};
 }

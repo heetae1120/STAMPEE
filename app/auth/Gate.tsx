@@ -1,7 +1,7 @@
 import {Privacy} from '../compliance/Privacy';
 import {policyUrl,type Doc} from '../compliance/Common';
 import {useState,useEffect,useRef,type ReactNode} from 'react';
-import {api,type Actor} from '../phase02/model';
+import {api,LocalError,type Actor} from '../phase02/model';
 import {Island} from '../art/Island';
 import {Mascot} from '../art/Mascot';
 import {Layout} from '../components/Layout';
@@ -13,7 +13,7 @@ type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boole
 type Status={signupEnabled:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string};
 type Fields=Record<string,string>;
 type Result={url?:string;role?:string;ready?:boolean;seed?:string;status?:string};
-type AccountData={email:string;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
+type AccountData={brand?:Fields;email:string;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
   teams:{id:string;name:string;state:string}[];social:{provider:string}[];
   history:{policy:string;version:string;accepted:boolean;recorded_at:string}[]};
 const channel=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel('stampy-session');
@@ -60,12 +60,15 @@ function useData<T>(path:string){
   },[path]);
   return state;
 }
-function Form({action,label,children,extra,done}:{action:string;label:string;children?:ReactNode;extra?:object;done?:(v:Result,b:Fields)=>void}){
-  const [busy,set]=useState(false),[error,fail]=useState('');
+function Form({action,label,children,extra,done,disabled}:{disabled?:boolean;action:string;label:string;children?:ReactNode;extra?:object;done?:(v:Result,b:Fields)=>void}){
+  const [busy,set]=useState(false),[error,fail]=useState(''),[code,reason]=useState('');
   return <form data-action={action} aria-busy={busy} onSubmit={async e=>{
     e.preventDefault();
-    if(busy)return;
+    if(busy||disabled)return;
     const b=Object.fromEntries(new FormData(e.currentTarget)) as Fields;
+    reason('');
+    if(b.password&&b.confirm&&b.password!==b.confirm)return fail('비밀번호 확인이 일치하지 않아요.');
+    if(b.email)b.email=b.email.trim().toLowerCase();
     set(true);fail('');
     try{
       const data=await api<Result>('/auth/'+action,{...b,...extra,categories:b.interest?[b.interest]:[],
@@ -73,12 +76,18 @@ function Form({action,label,children,extra,done}:{action:string;label:string;chi
       if(data.url)location.assign(data.url);
       else if(done)done(data,b);
       else go('/account');
-    }catch(ex){fail(ex instanceof Error?ex.message:'요청을 확인해 주세요.')}
+    }catch(ex){
+      if(ex instanceof LocalError){fail(ex.message);reason(ex.code||'')}
+      else fail('연결이 끊겼어요. 메일함과 처리 상태를 확인한 뒤 다시 시도해 주세요.');
+    }
     finally{set(false)}
   }}>
     {children}
     {error&&<p role="alert">{error}</p>}
-    <button disabled={busy} className="btn btn-primary" type="submit">{busy?'처리 중…':label}</button>
+    {['DUPLICATE','VERIFY_EMAIL','DELIVERY','LINK'].includes(code)&&
+      (action==='verify'||action==='signup'||action==='login'?<a href="/login?resend=1">이메일 인증 다시 요청하기</a>:
+      action==='reset'?<a href="/forgot">새 재설정 링크 받기</a>:null)}
+    <button disabled={busy||disabled} className="btn btn-primary" type="submit">{busy?'처리 중…':label}</button>
   </form>;
 }
 function Email(){return <label>이메일<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>}
@@ -100,7 +109,7 @@ function Social({st,account}:{st:Status;account?:AccountData}){
   return <div className="auth-social">{['kakao','naver'].map(provider=>{
     const title=provider==='kakao'?'카카오':'네이버';
     const linked=account?.social.some(p=>p.provider===provider);
-    if(!linked&&!st.providers.includes(provider))return <button type="button" className="btn" key={provider} disabled>{title} · 설정 대기</button>;
+    if(!linked&&!st.providers.includes(provider))return !st.sandbox?null:<button type="button" className="btn" key={provider} disabled>{title} · 설정 대기</button>;
     return <Form key={provider} action={linked?'unlink':'social'} label={title+(linked?' 연결 해제':account?' 연결 확인':'로 로그인')}
       extra={{provider,link:!!account}} done={()=>go('/login')}>{account&&<Password current={linked}/>}</Form>;
   })}</div>;
@@ -109,6 +118,12 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
   const business=role==='business';
   const title=business?'브랜드':'체험단';
   const [sent,set]=useState('');
+  const [cooldown,tick]=useState(0);
+  useEffect(()=>{
+    if(!cooldown)return;
+    const timer=setTimeout(()=>tick(v=>v-1),1000);
+    return ()=>clearTimeout(timer);
+  },[cooldown]);
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{
     heading.current?.focus({preventScroll:true});
@@ -116,10 +131,12 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
   },[sent,role]);
   if(!st.signupEnabled)return <><h1>가입 준비 중</h1><p>공개 가입 절차를 검토하고 있어요. 기존 회원은 로그인할 수 있어요.</p></>;
   if(sent)return <>
+    <p className="auth-progress">3 / 3 이메일 인증</p>
     <h1 ref={heading} tabIndex={-1}>이메일을 확인해 주세요</h1>
     <p role="status">{title} 가입을 위한 인증 링크를 {st.sandbox?'테스트 수신함에 저장했어요.':'보냈어요.'}</p>
     <p>30분 안에 링크를 열고 가입할 때 사용한 이메일과 비밀번호를 입력해 주세요. 로그인 후 {business?'담당자와 브랜드 정보를 등록하면 돼요.':'체험단 프로필을 만들 수 있어요.'}</p>
-    <Form action="resend" label="인증 메일 다시 받기" extra={{email:sent}} done={()=>go('/login?sent=1')}/>
+    {cooldown>0&&<p role="status">메일이 보이지 않으면 스팸함을 확인해 주세요. {cooldown}초 후 다시 요청할 수 있어요.</p>}
+    <Form disabled={!!cooldown} action="resend" label="인증 메일 다시 받기" extra={{email:sent}} done={()=>tick(60)}/>
   </>;
   if(!role)return <>
     <h1 tabIndex={-1} ref={heading}>회원가입</h1>
@@ -138,6 +155,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     <p>두 유형 모두 가입은 무료예요. 브랜드는 체험단을 모집할 때 건별로 비용이 발생해요.</p>
   </>;
   return <>
+    <p className="auth-progress">유형 선택 완료 · 2 / 3 계정 입력 · 이메일 인증</p>
     <div className="signup-heading">
       <h1 tabIndex={-1} ref={heading}>{title} 회원가입</h1>
       <Link to="/signup">유형 변경</Link>
@@ -145,7 +163,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     <p className="signup-guide">{business
       ?'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
       :'가입과 체험단 신청은 무료예요. 미션을 마치고 리뷰가 승인되면 스탬프와 스티커를 받아요.'}</p>
-    <Form action="signup" label={business?'브랜드로 무료 가입하기':'체험단으로 무료 가입하기'} extra={{role,version:st.policy}} done={(_,b)=>set(b.email)}>
+    <Form action="signup" label={business?'브랜드로 무료 가입하기':'체험단으로 무료 가입하기'} extra={{role,version:st.policy}} done={(_,b)=>{set(b.email);tick(60)}}>
       {st.pending&&<><label><input name="social" type="checkbox" required/>{st.pending} 계정 연결 동의</label><p>별도 이메일 인증이 필요해요. 기존 회원은 로그인 후 계정 설정에서 연결하세요.</p></>}
       <Email/><Password create/>
       {st.sandbox&&<p>개발용 정책 초안 · 가상 정보만 입력하세요.</p>}
@@ -165,13 +183,16 @@ function Login({st,admin}:{st:Status;admin:boolean}){
     {query.has('withdraw')&&<p role="status">{query.get('withdraw')==='WITHDRAWAL_PENDING'?'탈퇴 신청이 접수되었습니다. 미해결 업무를 검토합니다.':'탈퇴 처리가 완료되었습니다.'}</p>}
     {query.has('social')&&<p role="alert">소셜 인증에 실패했어요. 연결 상태를 확인해 주세요.</p>}
     {(sent||query.has('sent'))&&<p role="status">요청을 받았어요. 메일함을 확인해 주세요.</p>}
-    {query.has('verified')&&<p role="status">인증을 마쳤어요. 로그인해 주세요.</p>}
+    {query.has('verified')&&<p role="status">가입을 완료했어요. 로그인 후 프로필을 설정해 주세요.</p>}
+    {query.has('changed')&&<p role="status">변경이 완료됐어요. 새 정보로 로그인해 주세요.</p>}
+    {query.has('pending')&&<p role="status">비밀번호를 바꿨어요. 새 인증 메일을 열어 가입을 마쳐 주세요.</p>}
     <Form action="login" label="로그인" extra={{admin}} done={data=>go(admin?'/admin-login'+location.search:data.ready?destination(data.role):'/onboarding'+location.search)}>
       <Email/><Password/>
     </Form>
     {!admin&&<>
       <div className="auth-row">{st.signupEnabled&&<Link to="/signup">무료 회원가입</Link>}<a href="/forgot">비밀번호 찾기</a></div>
-      <details><summary>인증 메일을 받지 못했어요</summary>
+      <details open={query.has('resend')}><summary>인증 메일을 받지 못했어요</summary>
+        <p>가장 최근 메일만 유효해요. 1분 이내의 중복 요청은 발송하지 않아요.</p>
         <Form action="resend" label="인증 메일 다시 받기" done={()=>set(true)}><Email/></Form>
       </details>
       <Social st={st}/>
@@ -201,7 +222,11 @@ function Onboarding({user}:{user:User}){
         <p>초대받은 담당자는 로그인한 상태로 초대 메일을 다시 여세요. 새 조직은 사업자 인증 대기로 시작합니다.</p></>:
         <><label>활동 지역 (선택)<input name="region" maxLength={80}/></label>
           <label>관심 분야 (선택)<select name="interest"><option value="">나중에 선택</option><option value="cafe">카페</option><option value="restaurant">맛집</option><option value="beauty">뷰티</option><option value="culture">문화</option><option value="living">생활</option></select></label>
-          <label>블로그 주소 (선택) · 직접 등록, 인증 전<input name="url" type="url" placeholder="https://"/></label></>}
+          <details><summary>활동 채널 등록 (선택)</summary>
+            <p>주소만 기록해요. 계정 소유가 인증되지는 않아요.</p>
+            {Object.entries({url:'네이버 블로그',instagram:'인스타그램',youtube:'유튜브'}).map(([name,title])=>
+              <label key={name}>{title}<input type="url" name={name} placeholder="https://" maxLength={1500}/></label>)}
+          </details></>}
     </Form>
     <Exit/>
   </>;
@@ -215,7 +240,8 @@ function Confirm({user}:{user:User|null}){
   if((kind==='change'||join)&&!user)return <><p>해당 계정으로 로그인한 뒤 메일 링크를 다시 열어 주세요.</p>{join&&<a href="/signup?role=business">브랜드로 가입하기</a>}</>;
   return <><h1>{admin?'운영자 초대':join?'조직 초대':reset?'비밀번호 재설정':'이메일 인증'}</h1>
     <Form action={admin?'admin-accept':join?'join':kind} label={join?'초대 수락':'확인'} extra={{token}}
-      done={()=>go(admin?'/admin-login':join?'/business':'/login?verified=1')}>
+      done={r=>go(admin?'/admin-login':join?'/business':r.status==='VERIFY_EMAIL'?'/login?pending=1':
+        kind==='verify'?'/login?verified=1':'/login?changed=1')}>
       {(kind==='verify'||reset)&&<Email/>}
       {(admin||join)&&<Nickname/>}
       {!join&&<Password create={admin||reset} current={kind==='change'}/>}
@@ -251,6 +277,17 @@ function Account({st,user}:{st:Status;user:User}){
         <Email/><label>역할<select name="role">{['OPERATIONS_MANAGER','CAMPAIGN_MANAGER','REVIEW_MANAGER','REWARD_MANAGER','SUPPORT_MANAGER','CONTENT_MANAGER','ANALYST','SUPER_ADMIN'].map(v=><option key={v}>{v}</option>)}</select></label>
       </Form>
       <Form action="suspend" label="계정 정지"><label>계정 ID<input name="id" required/></label><label>정지 사유<input name="reason" required/></label></Form>
+      <Form action="restore" label="계정 정지 해제"><label>계정 ID<input name="id" required/></label><label>복구 사유<input name="reason" required/></label></Form>
+    </details>}
+    {a.brand&&<details><summary>브랜드 정보 관리</summary>
+      <p>사업자 인증 서류와 별도로 관리하는 정보예요. 담당자 이름과 브랜드 이름만 필수예요.</p>
+      <Form action="brand-profile" label="브랜드 정보 저장">
+        <label>담당자 이름<input name="nickname" maxLength={40} required defaultValue={user.nickname}/></label>
+        <label>브랜드 또는 매장 이름<input name="organization" maxLength={80} required defaultValue={a.brand.organization}/></label>
+        {Object.entries({phone:'연락처',businessType:'사업자 유형',industry:'주요 업종',site:'홈페이지',sns:'SNS',description:'매장 또는 제품 소개'}).map(([name,label])=>
+          <label key={name}>{label} (선택)<input name={name} defaultValue={a.brand?.[name]||''}
+            type={['site','sns'].includes(name)?'url':name==='phone'?'tel':'text'}/></label>)}
+      </Form>
     </details>}
     {user.role==='business'&&<details open><summary>소속 조직</summary><a href="/business/settings">조직 설정</a>
       {a.teams.map(t=><Form key={t.id} action="switch" label={t.name+' · '+(t.state==='verified'?'인증 완료':'인증 대기')+' · 전환'} extra={{organization:t.id}}/>)}
@@ -267,7 +304,7 @@ function Account({st,user}:{st:Status;user:User}){
     </details>
     {!admin&&<>
       <details><summary>이메일 변경</summary><Form action="email" label="새 주소 인증" done={sentMail}><Email/><Password current/></Form></details>
-      <details><summary>소셜 계정 연결</summary><Social st={st} account={a}/></details>
+      {(st.sandbox||st.providers.length>0||a.social.length>0)&&<details><summary>소셜 계정 연결</summary><Social st={st} account={a}/></details>}
       <details><summary>알림과 동의 내역</summary>
         <a href={policyUrl('marketing')}>마케팅 수신 기준 확인</a>
         <Form action="preferences" label="설정 저장">

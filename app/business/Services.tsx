@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { api, channels, kinds } from '../phase02/model';
 import { ActionForm, Area, Field, Select } from '../phase02/forms';
@@ -47,7 +46,7 @@ export default function Services({publicPage=false}:{publicPage?:boolean}){
        <QuoteForm key={product.id} product={product} onResult={setEstimate}/>
      </div>
      <div className="biz-panel biz-estimate" aria-live="polite"><h3>예상 비용</h3>
-       {estimate?<><p><Status tone={estimate.total===null?'warn':'info'}>{estimate.total===null?'상담 필요':'개발용 예시 견적'}</Status> 참고용이며 계약 금액이 아니에요.</p><dl className="biz-values">
+       {estimate?<><p><Status tone={estimate.total===null?'warn':'info'}>{estimate.total===null?'상담 필요':'참고 견적'}</Status> 참고용이며 계약 금액이 아니에요.</p><dl className="biz-values">
          {estimate.lines.map(line=><div key={line.label}><dt>{line.label}</dt><dd>{money(line.amount)}</dd></div>)}
          <div className="biz-total"><dt>예상 총비용</dt><dd><strong>{money(estimate.total)}</strong></dd></div>
        </dl><p className="biz-note">{estimate.notice}</p></>:<p className="biz-note">왼쪽에서 조건을 고르고 "예상 비용 계산"을 누르면 항목별 금액이 여기에 보여요. 조건을 바꾸면 결과를 지우고 다시 계산해요.</p>}

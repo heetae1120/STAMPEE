@@ -1,3 +1,5 @@
+import {receiveMail} from './auth/receipts.mjs';
+import {authorized} from './activation.mjs';
 import {reserve} from './intents.mjs';
 import {state,consent,receive} from './measurement.mjs';
 import {publicReader,searchable,inventory,canIndex,robots,sitemap,presentation,renderPublic} from './search.mjs';
@@ -166,7 +168,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
               html=renderPublic(html,p);
             }
             res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
-            return res.end(site?html.replace('<head>',auth?'<head><meta name="stampy-auth" content="enabled">':'<head>').replaceAll('/STAMPY/assets/','/assets/'):html);
+            return res.end(site?html.replace('<head>',auth?'<head><meta name="stampy-auth" content="enabled">'+(hosted?'<meta name="stampy-managed" content="yes">':''):'<head>').replaceAll('/STAMPY/assets/','/assets/'):html);
           }
           if(/^\/(assets|vendor)\/[\w./-]+$/.test(relative)&&!relative.split('/').includes('..')){
             const file=relative==='/assets/app/phase02.css' ? resolve(root,'app/phase02/operations.css') :
@@ -185,10 +187,13 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
         return send(404,{error:{code:'NOT_FOUND',message:'페이지를 찾을 수 없어요.'},requestId});
       }
       requireThat(methods.has(req.method),'허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
+      if(auth&&hosted&&authorized(runtime,'email')&&req.method==='POST'&&url.pathname==='/api/v1/mail/resend'){
+        return send(200,{data:await receiveMail(db,process.env.RESEND_WEBHOOK_SECRET,await readBody(req,65536,true),req.headers)});
+      }
       if(auth&&req.method==='POST'&&url.pathname==='/api/v1/payments/webhook'){
         return send(200,{data:await webhook(db,runtime.gateway,await readBody(req,65536,true),req.headers,clock().toISOString())});
       }
-      if(req.method!=='GET') requireThat(req.headers.origin===origin,'같은 개발 사이트에서 요청해 주세요.',403,'ORIGIN');
+      if(req.method!=='GET') requireThat(req.headers.origin===origin,'같은 사이트에서 요청해 주세요.',403,'ORIGIN');
       const path=url.pathname.replace(/^\/api\/v1(?=\/)/,'');
       if(auth&&/\/(verification|evidence|privacy|retention|shipping)(\/|$)/.test(path))
         sensitive=path.match(/\/(verification|evidence|privacy|retention|shipping)(\/|$)/)[1];

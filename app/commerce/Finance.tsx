@@ -1,3 +1,4 @@
+import {managed} from '../auth/managed';
 import {useState} from 'react';
 import {api,LocalError} from '../phase02/model';
 import {ActionForm,Field,Area,Select} from '../phase02/forms';
@@ -16,7 +17,7 @@ export function RefundPolicy({refresh,version}:{refresh:()=>void;version:number}
  <Area name="terms" label="구매자에게 표시할 전체 기준" required/>
  <div className="p2-grid">{Object.entries(stages).map(([k,v])=><Select name={k} key={k} label={v} options={options}/>)}</div>
  <Check name="separate" text="검토 담당자와 최종 승인자도 분리"/>
- <Check name="approved" text="시험 정책 승인"/></ActionForm></details>;
+ <Check name="approved" text="정책 승인"/></ActionForm></details>;
 }
 export function Period({value}:{value:string}){
  return <><Select name="period" label="기간 (한국 시간)" value={value} options={{today:'오늘',yesterday:'어제','7d':'최근 7일','30d':'최근 30일',this_month:'이번 달',last_month:'지난달',custom:'직접 선택',all:'전체'}}/>
@@ -52,7 +53,7 @@ export function Finance(){
  return <><h1>매출과 정산 대사</h1>
  <ActionForm button="실적 조회" run={async f=>set(search(f))}><div className="p2-grid"><Period value="30d"/></div></ActionForm>
  <View<Report> path={desk+'finance?'+query}>{(d,refresh)=><>
-  <p>{d.mode} · {d.period.text} · {d.mode==='PRODUCTION'?'운영 거래':'시험 거래'}만 표시합니다. 순결제액과 공헌이익은 회계상 매출이나 순이익과 다릅니다.</p>
+  <p>{d.mode} · {d.period.text} · {d.mode==='OFF'?'거래 비활성':d.mode==='PRODUCTION'?'운영 거래':'시험 거래'} 순결제액과 공헌이익은 회계상 매출이나 순이익과 다릅니다.</p>
   <section><h2>승인·환불 시점 기준</h2><ul className="ui-rows">{Object.entries(metrics).map(([k,v])=>{
    const n=d.summary[k];return <li key={k}>{v} <strong>{n==null?'산출 불가':v.endsWith('율')||v.endsWith('률')?n+'%':['orders','free','success','failed'].includes(k)?n+'건':money(n)}</strong></li>;
   })}</ul></section>
@@ -64,7 +65,7 @@ export function Finance(){
     let rows;
     try{rows=JSON.parse(await file.text())}catch{throw new LocalError(422,'JSON 형식을 확인하세요.',{})}
     await api(desk+'statements',{rows});
-   }}><label>주문별 누적 시험 자료 (JSON 배열, 최대 100건)<input type="file" name="file" accept=".json" required/></label>
+   }}><label>주문별 누적 자료 (JSON 배열, 최대 100건)<input type="file" name="file" accept=".json" required/></label>
    <small>reference, mode, number, approved, cancelled, fee, expected, actual, due, received 순으로 필드를 확인하세요. 미입금이면 actual과 received에 null을 사용합니다.</small>
    </ActionForm>
    {d.settlements.map(x=><Settlement key={x.id} x={x} refresh={refresh}/>)}</section>}
@@ -73,8 +74,8 @@ export function Finance(){
    <p>관련 월의 공통 비용은 캠페인별로 자동 배분하지 않습니다.</p>
    {d.operating?.map(x=><p key={x.category+x.basis}>{x.category} · {x.basis} · {x.amount}원</p>)}</section>}
   <section><h2>결제 연동 진단</h2>
-  <p>{d.mode==='OFF'?'PG 미설정 또는 비활성':d.mode} · 로컬 Mock 검증 완료 · 토스 시험 연동 코드 구현</p>
-  <p>테스트 키 {d.diagnostic.testKeys?'등록':'미등록'} · 실제 PG 테스트 미검증 · 운영 심사 대기</p>
+  {!managed&&<><p>{d.mode==='OFF'?'PG 미설정 또는 비활성':d.mode} · 로컬 Mock 검증 완료 · 토스 시험 연동 코드 구현</p>
+  <p>테스트 키 {d.diagnostic.testKeys?'등록':'미등록'} · 실제 PG 테스트 미검증 · 운영 심사 대기</p></>}
   <p>운영 결제 비활성 · 운영 준비 미완료 · 운영 미검증</p></section>
  </>}</View></>;
 }

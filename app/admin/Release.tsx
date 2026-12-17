@@ -12,7 +12,7 @@ export function Marketing(){
  <label>유입 기준 <select value={model} onChange={e=>change(e.target.value)}><option value="first">최초</option><option value="last">최근</option></select></label>
  <View<Data> path={'/admin/console/marketing?period=30d&model='+model}>{(d,refresh)=><>
   <h2>최근 30일 · {d.mode} · 외부 전송 중지</h2>
-  <p>동의한 세션 중 보존 중인 기록만 집계해요. 시험 데이터의 보존 기간은 24시간이에요.</p>
+  <p>동의한 세션 중 보존 중인 기록만 집계해요.</p>
   {!d.measured?<p>유입 데이터 미수집</p>:<>
    <p>방문 {d.summary.visits} · 첫 체험 {d.summary.firstExperience}</p>
    {Object.entries({signupRate:'리뷰어 가입률',applyRate:'첫 신청률',repeatRate:'반복 체험률'}).map(([k,v])=><p key={k}>{v} {d.summary[k]==null?'계산 불가':d.summary[k]+'%'}</p>)}
@@ -37,7 +37,8 @@ export function Operations(){
    <p>마지막 작업자 실행 {d.db.worker?date(d.db.worker):'수신 기록 없음'}</p>
    <p>업무 경고 {d.db.alerts} · 대사 확인 {d.db.reconciliation} · 음수 잔액 {d.db.negative} · 재고 차이 {d.db.stock}</p>
    <h2>작업 처리</h2>
-   <p>인증 {d.auth} · 모의 메일 누적 {d.db.email} · 발송 점검 {d.db.mail_attention}건 · 결제 {d.payment} · 운영 결제 차단</p>
+   <p>인증 메일 · 발송 접수 {d.db.auth_accepted}건 · 수신 서버 도착 {d.db.auth_delivered}건 · 반송·실패·신고 {d.db.auth_rejected}건</p>
+   <p>인증 {d.auth} · 발송 점검 {d.db.mail_attention}건 · 결제 {d.payment} · 운영 결제 차단</p>
    <p>가입·파일 복구 대기 {d.db.recovery}건 · 거래 메일은 외부 발송 중지</p>
    {d.mail.map(r=><p key={r.state}>거래 메일 {r.state} · {r.count}건</p>)}
    <p>배포 대상 PDF 작업자 검증 대기</p>

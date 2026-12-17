@@ -149,7 +149,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
      {__HOSTED__?<Link to="/account">계정 설정</Link>:<Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>}
     </header>
     <main id="main" tabIndex={-1} className="biz-main">
-     <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?'수동 인증 승인 · 시험 구매만 지원':'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
+     <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?'수동 인증 승인 · 결제 준비 중':'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
      {__HOSTED__&&group==='verification'&&<Verification owner={actor.owner}/>}
      {listPage&&<>
        <div className="biz-page-heading"><div><h1>{group==='business'?'사업자 대시보드':menus[group as keyof typeof menus]}</h1>

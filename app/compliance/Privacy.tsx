@@ -1,3 +1,4 @@
+import {managed} from '../auth/managed';
 import {useState} from 'react';
 import {ActionForm,Field,Area,Select} from '../phase02/forms';
 import {api} from '../phase02/model';
@@ -87,6 +88,7 @@ function Retain({rule:r,refresh}:{rule:Rule;refresh:()=>void}){
  </details>;
 }
 export function RetentionAdmin(){
+ if(managed)return <><h1>보존 및 파기</h1><p>보존 기간과 파기 절차 승인 전에는 실행할 수 없습니다.</p></>;
  return <View<Rule[]> path={retention}>{(rules,refresh)=><>
   <h1>보존 및 파기</h1><p>기간은 법률 검토 전입니다. 격리된 시험 환경의 미첨부 증빙만 명시적으로 파기할 수 있습니다.</p>
   {rules.map(r=><Retain key={r.category} rule={r} refresh={refresh}/>)}

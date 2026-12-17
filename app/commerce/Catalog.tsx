@@ -1,3 +1,4 @@
+import {managed} from '../auth/managed';
 import {RefundPolicy} from './Finance';
 import {useState,type ReactNode} from 'react';
 import {api,channels,kinds,type ChannelKey,type Kind,localTime,asKst} from '../phase02/model';
@@ -45,7 +46,7 @@ function Editor({item,coupon,refresh}:{item?:Offer<Product&Coupon>;coupon:boolea
     <Select label="원 미만" name="rounding" options={{floor:'버림','half-up':'반올림'}} value={v?.rounding}/>
     <Area name="description" label="설명" value={v?.description} required/><Area name="features" label="기본 기능" value={v?.features} required/>
     <Area name="terms" label="이용 조건" value={v?.terms} required/>
-    <Check name="visible" text="목록 공개" checked={v?.visible}/><Check name="approved" text="시험 가격과 세금 기준 승인" checked={v?.approved}/>
+    <Check name="visible" text="목록 공개" checked={v?.visible}/><Check name="approved" text="가격과 세금 기준 승인" checked={v?.approved}/>
     {Object.entries({channels,kinds}).map(([name,items])=><fieldset key={name}><legend>{name==='channels'?'채널':'체험'}</legend>
       {Object.entries(items).map(([k,label])=><label className="policy-check" key={k}><input type="checkbox" name={name} value={k} defaultChecked={!v||(v[name as 'channels'|'kinds'] as string[]).includes(k)}/>{label}</label>)}</fieldset>)}
   </>}
@@ -63,8 +64,8 @@ function Editor({item,coupon,refresh}:{item?:Offer<Product&Coupon>;coupon:boolea
 }
 export function CatalogAdmin(){
  return <View<{versions:(Offer<Product&Coupon>&{family:string;created_at:string})[];claims:{code:string;state:string;organization_id:string}[]}> path={desk+'catalog'}>{({versions,claims},refresh)=><>
-  <h1>모집 상품과 쿠폰</h1><p>테스트 전용 · 기존 주문 조건은 유지됩니다. 판매를 중지하려면 활성을 해제해 저장하세요.</p>
-  {!versions.some(x=>x.family==='product')&&<ActionForm button="시험 상품 3개 등록" onDone={refresh} run={()=>api(desk+'samples',{})}>{null}</ActionForm>}
+  <h1>모집 상품과 쿠폰</h1><p>기존 주문 조건은 유지됩니다. 판매를 중지하려면 활성을 해제해 저장하세요.</p>
+  {!managed&&!versions.some(x=>x.family==='product')&&<ActionForm button="시험 상품 3개 등록" onDone={refresh} run={()=>api(desk+'samples',{})}>{null}</ActionForm>}
   {['product','coupon'].map(family=><section key={family}><h2>{family==='product'?'모집 상품':'할인 쿠폰'}</h2>
    <details><summary>신규 등록</summary><Editor coupon={family==='coupon'} refresh={refresh}/></details>
    {versions.filter(x=>x.family===family).map((x,i,all)=><details key={x.code+x.version}>

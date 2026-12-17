@@ -1,5 +1,7 @@
 import {reserve,consume} from '../intents.mjs';
-import {authorized} from '../activation.mjs';
+import {updateBrand} from './profile.mjs';
+import {checkIsolation} from './isolation.mjs';
+import {authorized,reviewedVersions,permittedRecipient} from '../activation.mjs';
 import {STICKERS} from '../../app/data/catalog.ts';
 import {audit} from '../records.mjs';
 import {loadAdminAccess,requirePermission} from '../admin-permissions.mjs';
@@ -27,14 +29,14 @@ function full(s,rights=false){
 export async function signupReady(tx,c,e){
   if(!c.hosted)return c.mode==='test';
   if(!authorized(c,'signup')||!authorized(c,'email')||!authorized(c,'identity')||e.PUBLIC_SIGNUP_ENABLED!=='true')return false;
-  return approvedPolicies(tx);
+  return approvedPolicies(tx,reviewedVersions(c));
 }
-export async function approvedPolicies(tx){
+export async function approvedPolicies(tx,versions){
   // Prevent an intervening publication between the readiness check and consent.
   await tx.exec('LOCK TABLE policy_versions IN SHARE MODE');
   const {docs}=await signupPolicies(tx);
   for(const {policy,version,audience} of docs){
-    if(audience!=='all'||/^(test|dev|draft)/i.test(version)||!await oneRow(tx,`SELECT 1 FROM policy_versions
+    if((versions&&versions[policy]!==version)||audience!=='all'||/^(test|dev|draft)/i.test(version)||!await oneRow(tx,`SELECT 1 FROM policy_versions
       WHERE policy=$1 AND version=$2 AND status='published' AND approved_by IS NOT NULL AND created_by IS NOT NULL
         AND effective_on<=(now() AT TIME ZONE 'Asia/Seoul')::date`,[policy,version]))return false;
   }
@@ -43,6 +45,12 @@ export async function approvedPolicies(tx){
 export async function authentication(db,c,{env=process.env,mock}={}){
   if(!db.native)throw Error('Native PostgreSQL required');
   const provider=identityProvider(c,env);
+  if(c.hosted){
+    if(c.schema!=='stampy'||env.PAYMENT_ENABLED==='true'||
+      !env.RESEND_WEBHOOK_SECRET?.startsWith('whsec_'))throw Error('Invalid membership-only runtime');
+    await db.transaction(checkIsolation);
+    await provider.checkSettings();
+  }
   const sec={...security(c,env),origin:c.origin};
   const vault={...sec,objects:evidenceStorage(c,env)};
   const lookup=registry(c,env);
@@ -61,11 +69,17 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       !await oneRow(tx,"SELECT 1 FROM auth_links WHERE purpose='admin' AND expires_at>now()"));
     forbidden(await oneRow(tx,'SELECT 1 FROM admin_roles WHERE id=$1',[role]));
     forbidden(!await findMember(tx,email));
+    const previous=await oneRow(tx,`SELECT 1 FROM auth_links WHERE purpose='admin' AND recipient=$1
+      AND issued_at>now()-interval '1 minute' AND expires_at>now()`,[email]);
+    requireThat(!previous,'잠시 후 다시 초대해 주세요.',429,'RATE_LIMIT');
     await tx.query("DELETE FROM auth_links WHERE recipient=$1 AND purpose='admin'",[email]);
     await audit(tx,by,null,'admin.invite',role,by?'운영자 초대':'최초 최고 관리자 초대');
     return issue(tx,'admin',email,by,{role});
   }
   async function bootstrap(email){
+    if(c.hosted)forbidden((env.AUTH_TEST_RECIPIENTS||'').split(',').some(v=>v.trim().toLowerCase()===address(email))&&
+      permittedRecipient(c,env,address(email))&&env.ADMIN_INVITE_EMAIL===email&&
+      env.APPROVE_OWNER_INVITE===c.mode&&address(email)!=='owner@stampy.test');
     const {mail}=await db.transaction(tx=>invite(tx,address(email),'SUPER_ADMIN'));
     await provider.deliver(mail,db);
   }
@@ -143,7 +157,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     requireThat(get?reads.includes(action):req.method==='POST'&&!reads.includes(action),'요청을 확인해 주세요.',405);
     if(!get&&!['logout','logout-all'].includes(action)){
       requireThat(['signup','admin-accept','login','resend','forgot','verify','reset','social','mfa-enroll','mfa',
-        'reconsent','onboard','join','revoke','admin-invite','suspend','password','team','switch','preferences','email','change',
+        'reconsent','onboard','join','revoke','admin-invite','suspend','restore','brand-profile','password','team','switch','preferences','email','change',
         'unlink','withdraw'].includes(action),'요청을 확인해 주세요.',404,'NOT_FOUND');
       const email=typeof b.email==='string'?b.email.trim().toLowerCase():null;
       const subject=['signup','login','forgot','resend'].includes(action)?email:
@@ -151,18 +165,23 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       await sec.limit(db,req,action,subject);
     }
     const intent=['signup','admin-accept'].includes(action)?await reserve(db,'identity'):null;
+    let externalStarted=false;
     const result=await db.transaction(async tx=>{
       if(intent){
+        tx.beforeCreate=()=>{externalStarted=true};
         await consume(tx,intent,'identity');
         tx.intent=intent;
       }
       tx.requestId=requestId;
       const s=await sec.load(tx,req);
+      tx.vault=vault;
       if(action==='status'){
-        const {docs,version}=await signupPolicies(tx);
-        return {user:status(s),signupEnabled:await signupReady(tx,c,env)&&!await paused(tx,'signup'),sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,policy:version,docs};
+        const signupEnabled=await signupReady(tx,c,env)&&!await paused(tx,'signup');
+        const {docs,version}=signupEnabled?await signupPolicies(tx):{};
+        return {user:status(s),signupEnabled,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
+          policy:signupEnabled?version:null,docs:signupEnabled?docs:[]};
       }
-      if(s&&['account','onboard','email','change','password','preferences','withdraw','unlink'].includes(action))
+      if(s&&['account','brand-profile','onboard','email','change','password','preferences','withdraw','unlink'].includes(action))
         await access(tx,s.account_id,s.account_id,'account.'+action);
       if(action==='logout'){if(s)await stopTracking(tx,s.account_id);await sec.logout(tx,req,res);return ok}
       if(action==='signup'){
@@ -176,6 +195,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
           forbidden(!await oneRow(tx,'SELECT 1 FROM social_identities WHERE provider=$1 AND subject=$2',[identity.provider,identity.subject]));
           identity.bind=(tx,id)=>oauth.link(tx,id,identity);
         }
+        if(c.hosted)requireThat(permittedRecipient(c,env,address(b.email)),'가입 대상 주소를 확인해 주세요.',403,'MAIL_SCOPE');
         const {id,email}=await register(tx,b,identity,provider);
         await bindTracking(tx,req,id);
         sec.set(res,'flow');
@@ -192,7 +212,8 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         const email=address(b.email);
         const m=await findMember(tx,email);
         if(action==='resend')return m?.status==='EMAIL_UNVERIFIED'?issue(tx,'verify',email,m.account_id):ok;
-        if(action==='forgot')return m?.status==='ACTIVE'&&m.role!=='admin'?issue(tx,'reset',email,m.account_id):ok;
+        if(action==='forgot')return ['ACTIVE','EMAIL_UNVERIFIED'].includes(m?.status)&&m.role!=='admin'?
+          issue(tx,'reset',email,m.account_id):ok;
         if(action==='login'){
           if(!m||!!b.admin!==(m.role==='admin'))deny();
           await provider.check(m,b.password);
@@ -207,9 +228,13 @@ export async function authentication(db,c,{env=process.env,mock}={}){
           await tx.query("UPDATE members SET verified_at=now(),status='ACTIVE' WHERE account_id=$1",[m.account_id]);
           await conversion(tx,m.account_id,m.role==='business'?'business_signup_complete':'sign_up_complete',{key:'verified'});
         }else{
-          forbidden(m.status==='ACTIVE');
+          forbidden(['ACTIVE','EMAIL_UNVERIFIED'].includes(m.status));
           await provider.update(m,{password:password(b)});
           await invalidate(tx,m.account_id,req,res);
+          if(m.status==='EMAIL_UNVERIFIED'){
+            await tx.query("DELETE FROM auth_links WHERE account_id=$1 AND purpose='verify'",[m.account_id]);
+            return issue(tx,'verify',email,m.account_id);
+          }
         }
         return ok;
       }
@@ -248,18 +273,21 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         return ok;
       }
       if(action==='logout-all'){await stopTracking(tx,id);await sec.logout(tx,req,res,id);return ok}
-      if(action==='admin-invite'||action==='suspend'){
+      if(action==='admin-invite'||action==='suspend'||action==='restore'){
         requirePermission(s,'admin.permission.manage');
         recent(s);
         forbidden(s.adminRoles.includes('SUPER_ADMIN'));
         if(action==='admin-invite')return invite(tx,address(b.email),text(b.role,'role',40),id);
         const target=uuid(b.id);
         forbidden(target!==id);
-        const updated=await oneRow(tx,"UPDATE members SET status='SUSPENDED' WHERE account_id=$1 AND status='ACTIVE' RETURNING account_id",[target]);
+        const restoring=action==='restore';
+        const updated=await oneRow(tx,
+          'UPDATE members SET status=$2 WHERE account_id=$1 AND status=$3 AND verified_at IS NOT NULL RETURNING account_id',
+          [target,restoring?'ACTIVE':'SUSPENDED',restoring?'SUSPENDED':'ACTIVE']);
         forbidden(updated);
         await tx.query('DELETE FROM login_sessions WHERE account_id=$1',[target]);
         await tx.query('DELETE FROM auth_links WHERE account_id=$1',[target]);
-        await audit(tx,id,null,'account.suspend',target,text(b.reason,'reason',300));
+        await audit(tx,id,null,'account.'+action,target,text(b.reason,'reason',300));
         return ok;
       }
       if(action==='password'){
@@ -270,6 +298,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         return ok;
       }
       forbidden(s.role!=='admin');
+      if(action==='brand-profile')return updateBrand(tx,s,b);
       if(action==='team'){
         forbidden(s.role==='business'&&s.owner);
         return issue(tx,'team',address(b.email),id,{organization:s.organization_id});
@@ -307,10 +336,15 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         return response;
       }
       requireThat(false,'요청을 확인해 주세요.',404,'NOT_FOUND');
+    }).catch(async error=>{
+      // Input errors must not fill the reconciliation queue. Once creation
+      // was attempted, only the reservation worker can decide the outcome.
+      if(intent&&!externalStarted)await db.query("DELETE FROM external_intents WHERE id=$1 AND kind='identity'",[intent]).catch(()=>{});
+      throw error;
     });
     if(result?.mail){
       await provider.deliver(result.mail,db);
-      return ok;
+      return {ok:true,...(action==='reset'?{status:'VERIFY_EMAIL'}:{})};
     }
     return result;
   }

@@ -93,7 +93,7 @@ export function ActivityDetail({id,revision,refresh}:{id:string;revision:number;
       <p>{a.experience_state&&progressLabel(a.experience_state)} · 배송 예정 {timeOr(a.details.delivery.expectedAt)}</p>
       <p>{a.details.delivery.options.join(' · ')||'별도 옵션 없음'} · {a.details.delivery.method}</p>
       {a.tracking&&<p>송장번호 {a.tracking}</p>}
-      {a.shipping?<p>등록 배송지 {a.shipping.name} · {a.shipping.address} · {a.shipping.phone}</p>:<p>체험 배송에만 사용합니다. 가상 정보만 입력하세요.</p>}
+      {a.shipping?<p>등록 배송지 {a.shipping.name} · {a.shipping.address} · {a.shipping.phone}</p>:<p>체험 배송에만 사용합니다.</p>}
       {__HOSTED__&&a.campaign_state==='experiencing'&&['pending','preparing'].includes(a.experience_state??'')&&<ActionForm secondary button="배송 정보 저장" onDone={refresh} run={f=>api('/me/applications/'+a.id+'/experience',{action:'shipping_info',reason:'체험 배송',shipping:Object.fromEntries(f)})}>
        <Field name="name" label="받는 분" required/><Field name="phone" label="배송 연락처" required/><Field name="address" label="체험 배송 주소" required/>
       </ActionForm>}

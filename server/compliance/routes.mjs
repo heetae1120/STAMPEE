@@ -7,7 +7,10 @@ import {secure} from './common.mjs';
 import {forbidden} from '../auth/security.mjs';
 
 export function complianceRoutes(route){
-  route('GET',/^\/policies$/,async({tx})=>({current:await policy.catalog(tx),history:await policy.archive(tx)}),false);
+  route('GET',/^\/policies$/,async({tx})=>{
+    const visible=p=>!tx.runtime?.hosted||!/^(test|draft|dev)/i.test(p.version);
+    return {current:(await policy.catalog(tx)).filter(visible),history:(await policy.archive(tx)).filter(visible)};
+  },false);
   route('GET',/^\/business\/verification$/,verification.detail);
   route('POST',/^\/business\/verification\/draft$/,verification.save);
   route('POST',/^\/business\/verification\/submit$/,verification.submit);

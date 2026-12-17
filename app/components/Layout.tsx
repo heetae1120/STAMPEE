@@ -1,3 +1,4 @@
+import {managed} from '../auth/managed';
 import {Discovery} from '../Discovery';
 import { AuthNav } from '../auth/navigation';
 import { useContext, useEffect, useState, type ReactNode } from 'react';
@@ -82,13 +83,13 @@ export function Layout({ children }: { children: ReactNode }) {
     <>
       <ArtDefs />
       <a className="sr-only" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>본문으로 건너뛰기</a>
-      <div className="demo-ribbon" role="note">
+      {!managed&&<div className="demo-ribbon" role="note">
         <div className="wrap">
           {auth?<span>인증 테스트 환경 · 가상 정보만 입력해 주세요.</span>:__HOSTED__?<span>로그인 서비스 준비 중이에요.</span>:localCampaignMode?<span><b>개발 환경</b> · 로컬 활동 데이터는 개발 DB에 저장돼요. 가상 정보를 사용해 주세요.</span>:
             <span><b>데모 버전</b> · <span className="hide-sm">브랜드·체험단·상품은 예시이고, 신청·스탬프·교환은 이 브라우저에만 저장돼요. 실제로 처리되거나 발송되지 않아요.</span><span className="show-sm">모든 데이터는 예시이며 실제로 처리되지 않아요.</span></span>}
           <Link to="/faq">자세히</Link>
         </div>
-      </div>
+      </div>}
       <header className="site-header">
         <div className="wrap">
           <Link to="/" className="brand" aria-label="STAMPY 스탬피 홈">
@@ -143,7 +144,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <div>
               <Link to="/" className="brand"><Mascot pose="joy" size={46} /><span className="brand-word"><b>STAMPY</b><small>리뷰하고 스탬프 모으는 체험단</small></span></Link>
               <p className="footer-note">스탬피는 브랜드 체험 · 솔직한 리뷰 · 스탬프 적립 · 상품 교환을 잇는 체험단 플랫폼이에요. 리뷰 보상은 평가 내용이 아니라 체험과 미션 수행에 대해서만 지급돼요.</p>
-              <p className="footer-note">운영 사업자 정보 확정 전 · {__HOSTED__?<a href="/guides">가이드</a>:<Link to="/classic.html">이전 사이트 보기</Link>}</p>
+              <p className="footer-note">{managed?<Link to="/policies">약관 및 개인정보 처리방침</Link>:'운영 사업자 정보 확정 전'} · {__HOSTED__?<a href="/guides">가이드</a>:<Link to="/classic.html">이전 사이트 보기</Link>}</p>
             </div>
             <div className="footer-cols">
               <div><h3>탐험하기</h3><Link to="/explore">보물지도</Link><Link to="/experiences">체험단 찾기</Link><Link to="/experiences?view=map">내 주변 지도</Link><Link to="/rewards">리워드샵</Link></div>

@@ -25,6 +25,8 @@ const inbox='.stampy-local/inbox';
 const page='.stampy-local/start.html';
 const owner='owner@stampy.test';
 const {digest}=security(c,process.env);
+// Membership preview must never open checkout, even in the local lab.
+Object.assign(process.env,{PAYMENT_PROVIDER:'disabled',PAYMENT_MODE:'OFF',PAYMENT_ENABLED:'false'});
 const {app,db,auth}=await import('../server/auth/local.mjs');
 const setup=process.argv.includes('--owner');
 const mailPattern=/^([a-f0-9-]{36})\.json$/;
@@ -32,8 +34,8 @@ await mkdir(inbox,{recursive:true,mode:0o700});
 
 async function refresh(){
   const {rows}=await db.query(`SELECT digest,recipient,purpose FROM auth_links
-    WHERE expires_at>now() AND (purpose='verify' OR ($1 AND purpose='admin' AND recipient=$2 AND account_id IS NULL))
-    ORDER BY expires_at DESC`,[setup,owner]);
+    WHERE expires_at>now() AND (purpose IN ('verify','reset','change','team') OR ($1 AND purpose='admin'))
+    ORDER BY expires_at DESC`,[setup]);
   const active=new Map(rows.map(row=>[row.digest,row]));
   const links=[];
   for(const file of active.size?await readdir(inbox):[]){
@@ -45,7 +47,8 @@ async function refresh(){
     const row=active.get(digest(token));
     if(!row||row.recipient!==mail.to||row.purpose!==mail.template)continue;
     if(!/^[a-z0-9_+.-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(row.recipient))continue;
-    const label=row.purpose==='admin'?'최고 관리자 비밀번호 설정':'회원 이메일 인증';
+    const label={admin:row.recipient===owner?'최고 관리자 비밀번호 설정':'운영자 초대',verify:'회원 이메일 인증',
+      reset:'비밀번호 재설정',change:'변경할 이메일 인증',team:'브랜드 담당자 초대'}[row.purpose];
     links.push(`<li><a href="${c.origin}/confirm#${row.purpose}=${token}">${label} · ${row.recipient}</a></li>`);
   }
   const temp=page+'.'+randomUUID();
@@ -57,7 +60,7 @@ async function refresh(){
 <p>이 파일은 이 PC에서만 사용하고 공유하지 마세요. 가입 후 파일을 새로고침하면 인증 링크가 표시됩니다. 다른 계정을 시험하기 전에 로그아웃하세요.</p>
 <nav><a href="${c.origin}/signup">회원가입</a><a href="${c.origin}/login">회원 로그인</a><a href="${c.origin}/admin-login">관리자 로그인</a><a href="${c.origin}/admin/members">가입 회원 보기</a></nav>
 <h2>사용할 수 있는 링크</h2>${links.length?'<ul>'+links.join('')+'</ul>':'<p>대기 중인 링크가 없습니다.</p>'}
-<p>관리자 초대는 24시간, 회원 인증은 30분 동안 유효합니다. 관리자는 비밀번호를 설정한 뒤 첫 로그인에서 인증 앱을 등록하세요.</p></html>`,{mode:0o600,flag:'wx'});
+<p>초대는 24시간, 이메일 인증·변경은 30분, 비밀번호 재설정은 15분 동안 유효합니다. 관리자는 비밀번호를 설정한 뒤 첫 로그인에서 인증 앱을 등록하세요.</p></html>`,{mode:0o600,flag:'wx'});
     await rename(temp,page);
   }finally{await rm(temp,{force:true})}
 }

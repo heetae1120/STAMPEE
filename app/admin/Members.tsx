@@ -1,6 +1,7 @@
 import { DataState, useBusinessData } from '../business/model';
 import { PageHead, StateView, Status, Tabs } from '../components/system';
-import { displayTime, LocalError } from '../phase02/model';
+import { ActionForm, Field } from '../phase02/forms';
+import { api, displayTime, LocalError } from '../phase02/model';
 import { Link } from '../router';
 import type { PageContext } from './pages';
 
@@ -51,6 +52,14 @@ export default function Members({query,revision,refresh}:PageContext) {
           <div className="ac-inbox-main">
             <p><Status tone={m.status==='ACTIVE'?'ok':'neutral'}>{states[m.status]}</Status></p>
             {m.verified&&m.status!=='WITHDRAWN'&&<p>이메일 인증 완료 · {progress(m)}</p>}
+            {(m.status==='ACTIVE'||m.status==='SUSPENDED')&&<details>
+              <summary>{m.status==='ACTIVE'?'계정 정지':'정지 해제'}</summary>
+              <ActionForm secondary button={m.status==='ACTIVE'?'모든 기기에서 로그아웃하고 정지':'정지 해제 후 재로그인 허용'}
+                run={f=>api(m.status==='ACTIVE'?'/auth/suspend':'/auth/restore',{id:m.account_id,reason:f.get('reason')})}
+                onDone={refresh}>
+                <Field name="reason" label="처리 사유 (개인정보 제외)" required/>
+              </ActionForm>
+            </details>}
           </div>
         </li>)}</ul></section>:<StateView compact title="표시할 회원이 없어요"/>}
       {(d.page>1||d.hasMore)&&<nav className="ac-head" aria-label="회원 목록 페이지">

@@ -1,3 +1,4 @@
+import {managed} from '../auth/managed';
 import {useState} from 'react';
 import {ActionForm,Area,Field,Select} from '../phase02/forms';
 import {api,displayTime,LocalError} from '../phase02/model';
@@ -78,6 +79,7 @@ function Apply({data:d,refresh}:{data:Detail;refresh:()=>void}){
  </>;
 }
 export function Verification({owner}:{owner?:boolean}){
+ if(managed)return <><h1>사업자 인증</h1><p>증빙 접수 준비 중입니다. 브랜드 정보 등록과 캠페인 초안 작성은 가능합니다.</p><Link to="/account">브랜드 정보 관리</Link></>;
  return <><h1>사업자 인증</h1>
  {!owner?<p>조직 소유자만 신청과 증빙 관리를 할 수 있어요.</p>:<View<Detail> path={base}>{(d,refresh)=><>
   <section><Status tone={d.state==='verified'?'ok':'info'}>{states[d.state]}</Status>

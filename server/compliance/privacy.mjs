@@ -36,6 +36,9 @@ export async function exportSelf({tx,actor,b}){
   const own=sql=>rows(tx,sql,[id]);
   const result={
     account:await one(tx,'SELECT a.nickname,a.created_at,m.email,m.role,m.notifications FROM accounts a JOIN members m ON a.id=m.account_id WHERE a.id=$1',[id]),
+    brand:actor.role==='business'&&actor.owner?
+      (await own('SELECT p.organization_id,p.sealed FROM brand_profiles p JOIN organization_checks o USING(organization_id) WHERE owner_id=$1'))
+        .map(r=>open(tx,'brand:'+r.organization_id,r.sealed)):undefined,
     profile:await own('SELECT preferences FROM reviewer_profiles WHERE account_id=$1'),
     consents:await own('SELECT policy,version,accepted,effective_on,recorded_at FROM consent_events WHERE account_id=$1 ORDER BY id'),
     applications:await own('SELECT status,channel,channel_url,message,plan,availability,created_at FROM applications WHERE reviewer_id=$1'),

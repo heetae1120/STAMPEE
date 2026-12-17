@@ -36,7 +36,7 @@ function ItemFacts({item}:{item:RewardItem}){
 export function RewardShop({revision,refresh}:{revision:number;refresh:()=>void}){
  const data=useBusinessData<Catalog>('/reviewer/rewards',revision);
  return <><h1>리워드샵</h1>
-  <p>모은 스탬프로 브랜드 상품을 골라 교환해요. 개발 서버의 스탬프 원장과 재고만 사용하고, 공개 데모 사이트의 기록과는 섞이지 않아요.</p>
+  <p>모은 스탬프로 브랜드 상품을 골라 교환해요. 교환 가능 여부는 보유 스탬프와 남은 재고에 따라 달라져요.</p>
   <DataState state={data} retry={refresh}>{catalog=><>
    <div className="rv-shop-head"><Stat kind="stamp" label="사용 가능 스탬프" value={catalog.balance} note="적립·사용 내역 보기" to="/my/stamps"/>
     <Link to="/my/redemptions">교환 내역과 취소</Link></div>

@@ -53,6 +53,8 @@
     "test:payment-contract": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/payment-contract.test.mjs tests/payment-gateway.test.mjs tests/rc-webhook.test.mjs",
     "test:activation-security": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/activation-security.test.mjs tests/rc-activation.test.mjs",
     "test:production-readiness": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/activation-security.test.mjs tests/notification-worker.test.mjs tests/payment-contract.test.mjs tests/render-lease.test.mjs tests/marketing-activation.test.mjs",
+    "auth:check": "node scripts/live-auth-check.mjs",
+    "test:live-auth": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/live-*.test.mjs",
     "test:auth": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/auth*.test.mjs"
   },
   "dependencies": {
@@ -66,6 +68,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.6",
+    "svix": "2.11.2",
     "three": "0.186.1"
   },
   "devDependencies": {
