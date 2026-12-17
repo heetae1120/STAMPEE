@@ -1,5 +1,23 @@
 # STAMPY 스탬피
 
+## Phase 14.5–15.5 · 내 PC에서 가입부터 리뷰 보상까지
+
+[Windows 설치·역할별 클릭 순서·다음 날 재실행](docs/JOURNEY_PREVIEW.md) · [검증 보고서와 회귀 명령](docs/PHASE_14_5_TO_15_5_REPORT.md)
+
+`feature/phase-15-5-campaign-e2e`에서 Node.js 24 LTS와 Docker Compose v2를 사용한다. Docker Desktop을 먼저 켜고 저장소 루트에서 실행한다. PowerShell에서는 `npm` 대신 `npm.cmd`를 쓸 수 있다.
+
+```sh
+npm ci
+npm run journey:preview -- --owner
+```
+
+- 실행 중인 **같은 PC**에서 [가입](http://127.0.0.1:3500/signup) · [로그인](http://127.0.0.1:3500/login) · [브랜드 센터](http://127.0.0.1:3500/business) · [마이페이지](http://127.0.0.1:3500/my) · [관리자 로그인](http://127.0.0.1:3500/admin-login)을 연다. 브라우저 프로필을 역할별로 분리한다. 실제 개인정보나 서류를 쓰지 않는다.
+- `.stampy-local/journey/start.html`을 파일로 열고 F5로 인증 링크를 확인한다. 최초 초대에서 `owner@stampy.test` 비밀번호와 인증 앱을 직접 설정한다. 비공개 폴더와 Docker 볼륨을 보존한다.
+- 브랜드가 초안을 작성하고 관리자가 사업자와 공고를 검토한다. 시험용 100% 쿠폰으로 **0원** 주문 후 별도로 공개한다. 체험단 신청부터 최종 선정·체험·리뷰·스탬프·스티커·보고서까지 같은 공고를 사용한다.
+- 다른 터미널에서 `npm run journey:time`으로 한국 시각을 확인한다. `npm run journey:time -- YYYY-MM-DDTHH:mm`은 공고 시각만 고정한다. `npm run journey:time -- live`는 실제 시각으로 복귀한다. `npm run journey:stop`으로 종료 후 같은 시작 명령으로 이어간다.
+
+**LOCAL PASS** · Linux Chromium 6개 프로필, PostgreSQL과 GoTrue 종료·재시작 및 8개 너비 확인. `npm run test:journey`와 `npm run test:journey-rules` 등 로컬 시험 집계 86건 성공, 실패·건너뜀 0건. Windows 실기기 검수는 남아 있다. 외부 가입·이메일·결제·배포는 보류했다. 공개 Pages는 정적 데모다. 아래 3400번 가입 실습은 결제가 꺼진 별도 임시 환경이다.
+
 ## Phase 14 · 이메일 회원가입과 관리자 인증
 
 `feature/phase-14-live-auth`에서 Node.js 24, PostgreSQL, Supabase Auth와 Resend 연동 코드를 준비했다. **LOCAL PASS · 외부 가입 BLOCKED**. 기존 GitHub Pages는 정적 데모다. 인터넷 회원 서버 배포, 실제 이메일 수신, 운영 관리자 초대와 공개 가입은 완료되지 않았다. 결제와 마케팅 발송은 꺼져 있다.
