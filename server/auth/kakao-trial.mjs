@@ -123,7 +123,7 @@ export function kakaoTrial(sec,client,owner,start,verify){
     res.writeHead(303,{location,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
     res.end();
   }
-  async function enroll(tx,req,s,b,link){
+  async function enroll(tx,req,s,b,link,pair){
     requireOwner(s);
     await guard(tx,'signup');
     const role=choice(b.role,'role',roles);
@@ -134,12 +134,16 @@ export function kakaoTrial(sec,client,owner,start,verify){
     await tx.exec('LOCK TABLE policy_versions IN SHARE MODE');
     await policies(tx);
     const subject=scoped(ticket.subject,role);
+    // Only a freshly consumed owner ticket can establish a pair. The other
+    // account is derived here, never supplied in a URL or by a member.
+    const otherRole=role==='business'?'reviewer':'business';
     await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',[subject]);
     const existing=await oneRow(tx,`SELECT m.* FROM social_identities i JOIN members m USING(account_id)
       WHERE i.provider='kakao' AND i.subject=$1 FOR UPDATE OF m,i`,[subject]);
     if(existing){
       forbidden(isMember(existing)&&existing.role===role);
       await audit(tx,existing.account_id,null,'kakao_trial.login','kakao','시험 계정 로그인',{role,version});
+      if(pair)await pair(tx,existing,scoped(ticket.subject,otherRole));
       return existing;
     }
     const identity={provider:'kakao',subject,socialOnly:true,bind:(tx,id)=>link(tx,id,identity)};
@@ -147,6 +151,7 @@ export function kakaoTrial(sec,client,owner,start,verify){
     await tx.query(`INSERT INTO consent_events(account_id,policy,version,effective_on,accepted)
       VALUES($1,'kakao_trial',$2,(now() AT TIME ZONE 'Asia/Seoul')::date,true)`,[member.account_id,version]);
     await audit(tx,member.account_id,null,'kakao_trial.signup','kakao','시험 계정 가입',{role,version});
+    if(pair)await pair(tx,member,scoped(ticket.subject,otherRole));
     return member;
   }
   return {enabled,sessionProviders,isMember,begin,recheck,status,callback,cancel,enroll};

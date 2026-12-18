@@ -96,3 +96,49 @@
 .auth-box :is(#kakao-signup, [data-action="kakao-enroll"]) input[type=checkbox] { flex-shrink: 0; }
 #kakao-signup .auth-social { width: 100%; }
 #kakao-signup .btn:has(.kakao-login) { width: min(100%, 17rem); justify-self: center; }
+
+/* Private owner trial. Normal campaign lists and forms are separate. */
+.trial-entryway, .trial-help {
+  padding:var(--s-4) var(--s-5); border:1px solid var(--line); border-top:4px solid var(--grape);
+  border-radius:var(--r); background:var(--ivory); color:var(--ink);
+}
+.trial-entryway, .trial-row {
+  display:flex; align-items:center; flex-wrap:wrap; gap:var(--s-3);
+}
+.trial-entryway { justify-content:space-between; margin-bottom:var(--s-4); }
+.trial-entryway strong, .trial-board h2 { font-size:var(--fs-18); font-weight:750; }
+.trial-entryway p, .trial-board p { margin:0; color:var(--ink-2); }
+.trial-entryway .btn, .trial-board .btn { min-height:44px; max-width:100%; padding:var(--s-3) var(--s-4); white-space:normal; line-height:1.35; }
+.trial-board { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--s-4); max-width:840px; padding-block:var(--s-6) var(--s-7); overflow-wrap:anywhere; }
+.trial-board .ui-head, .trial-board .ui-panel h2, .trial-row h2, .trial-help h2 { margin:0; }
+.trial-feedback { scroll-margin-top:calc(var(--header-h) + var(--s-5)); }
+.trial-feedback:empty { display:none; }
+.trial-feedback [role=status] { padding:var(--s-3) var(--s-4); color:var(--ok-ink); border:1px solid var(--ok-bd); background:var(--ok-l); }
+.trial-compose, .trial-compose label, .trial-fields { display:grid; gap:var(--s-4); min-width:0; }
+.trial-compose label { font-weight:700; gap:var(--s-1); }
+.trial-board :is(input,textarea,select) {
+  min-width:0; width:100%; min-height:44px; font:inherit; font-size:var(--fs-16); font-weight:400;
+  color:var(--ink); background:var(--ivory); border:1px solid var(--field-line); padding:var(--s-2) var(--s-3); border-radius:var(--r-sm);
+}
+.trial-board textarea { resize:vertical; }
+.trial-board :is(input,textarea)::placeholder { color:var(--ink-2); opacity:1; }
+.trial-fields { grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); }
+.trial-row h2 { flex:1 1 auto; }
+.trial-row input { flex:1 1 320px; }
+.trial-board dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--s-2) var(--s-4); padding-block:var(--s-4); margin:var(--s-3) 0; border-block:1px dashed var(--line-strong); }
+.trial-board dt, .trial-help summary { font-weight:700; }
+.trial-board dd { margin:0; white-space:pre-wrap; }
+.trial-board .trial-meta, .trial-compose p, .trial-entryway p { font-size:var(--fs-14); }
+.trial-applicants { display:grid; grid-template-columns:1fr auto; gap:var(--s-3); align-items:center; }
+.trial-applicants h3 { margin:0; font-size:var(--fs-16); }
+.trial-receipt { grid-column:1/-1; grid-row:2; line-height:1.65; }
+.trial-receipt p { white-space:pre-wrap; }
+.trial-help details { margin-top:var(--s-2); }
+.trial-help summary { cursor:pointer; min-height:44px; padding-block:var(--s-2); color:var(--grape); }
+.trial-help p { margin-bottom:var(--s-3); }
+@media(max-width:560px){
+  .trial-board { padding-block:var(--s-4) var(--s-6); }
+  .trial-entryway, .trial-board .ui-panel, .trial-help { padding:var(--s-4); }
+  .trial-row h2 { flex-basis:100%; }
+  .trial-entryway .btn, .trial-compose .btn-primary { width:100%; }
+}

@@ -3,7 +3,8 @@ import {Store} from '../commerce/Catalog';
 import {Verification} from '../compliance/Verification';
 import { Mascot } from '../art/Mascot';
 
-import { useEffect, useState } from 'react';
+import { AuthNav } from '../auth/navigation';
+import { useContext, useEffect, useState } from 'react';
 import { Link, navigate, useLocation } from '../router';
 import { ActionForm, Field, Select } from '../phase02/forms';
 import { api, channels, displayTime, label, LocalError, type Actor, type Meta, type Notice } from '../phase02/model';
@@ -112,6 +113,7 @@ function Settings({rev,refresh}:{rev:number;refresh:()=>void}){
  </Section>}</DataState></>;
 }
 function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;query:URLSearchParams;revision:number;refresh:()=>void}){
+ const trial=useContext(AuthNav)?.trialCampaigns;
  const [menu,setMenu]=useState(false);
  const group=path.split('/')[2]??'business', id=group==='campaigns'?path.split('/')[3]:undefined;
  const listPage=['business','campaigns','applicants','reviews','reports'].includes(group)&&!id;
@@ -149,11 +151,15 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
      {__HOSTED__?<Link to="/account">계정 설정</Link>:<Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>}
     </header>
     <main id="main" tabIndex={-1} className="biz-main">
+     {trial&&<aside className="trial-entryway">
+       <div><strong>비공개 모집 테스트</strong><p>내 카카오 체험단 계정으로 신청하고 여기서 신청자를 확인해 보세요. 결제는 없어요.</p></div>
+       <Link className="btn btn-primary" to="/business/trial">테스트 모집 등록 · 신청자 확인</Link>
+     </aside>}
      <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?(document.querySelector('meta[name="stampy-journey"]')?'수동 인증 승인 · 검토를 통과한 모집에 시험 쿠폰을 적용하세요.':'수동 인증 승인 · 결제 준비 중'):'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
      {__HOSTED__&&group==='verification'&&<Verification owner={actor.owner}/>}
      {listPage&&<>
        <div className="biz-page-heading"><div><h1>{group==='business'?'사업자 대시보드':menus[group as keyof typeof menus]}</h1>
-         <p>캠페인의 모집, 체험 및 콘텐츠 현황을 확인하세요.</p></div><Link className="biz-primary" to="/business/campaigns/new">새 캠페인 등록</Link></div>
+         <p>캠페인의 모집, 체험 및 콘텐츠 현황을 확인하세요.</p></div><Link className="biz-primary" to="/business/campaigns/new">{trial?'일반 캠페인 초안 작성':'새 캠페인 등록'}</Link></div>
        {group!=='business'&&<form className="biz-filters" key={query.toString()} onSubmit={e=>{
          e.preventDefault();const next=new URLSearchParams(query);for(const [key,value] of new FormData(e.currentTarget)){if(value)next.set(key,String(value));else next.delete(key);}
          navigate(path+'?'+next);

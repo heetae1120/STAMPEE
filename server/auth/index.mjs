@@ -15,6 +15,7 @@ import {access} from '../compliance/common.mjs';
 import {security,forbidden,needed,recent,oneRow,sessionProvider} from './security.mjs';
 import {identityProvider,deny} from './provider.mjs';
 import {social} from './social.mjs';
+import {trialBoard,pairTrial} from '../trial-campaigns.mjs';
 import {address,password,register,links,findMember,onboard,withdraw,preferences,details,impacts} from './accounts.mjs';
 
 const ok={ok:true};
@@ -65,6 +66,15 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
   const lookup=registry(c,env);
   const oauth=social(c,env,sec,mock,trial);
   const privateTrial=oauth.trial;
+  // Only the owner-only staging trial or its loopback fixture can opt in.
+  // Regular business verification and purchase gates stay intact.
+  const campaigns=privateTrial.enabled&&env.KAKAO_TRIAL_CAMPAIGNS==='true';
+  const boardMember=s=>campaigns&&privateTrial.isMember(s)&&!!s.onboarded_at&&!s.pending?.length&&
+    (s.role==='reviewer'||s.owner===true);
+  if(campaigns&&c.hosted){
+    await db.query('SELECT 1 FROM trial_pairs,trial_campaigns,trial_applications LIMIT 0');
+    console.info('trial_campaigns_ready');
+  }
   const sessions=privateTrial.enabled?privateTrial.sessionProviders:oauth.enabled;
   const {issue,use}=links(sec,provider);
   // A real provider in staging is restricted to invited testers. A social ticket
@@ -204,11 +214,11 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
   async function request(req,res,action,b,requestId){
     const get=req.method==='GET';
     const reads=['status','account','impact'];
-    requireThat(get?reads.includes(action):req.method==='POST'&&!reads.includes(action),'요청을 확인해 주세요.',405);
+    requireThat(get?reads.includes(action)||action==='trial-campaigns':req.method==='POST'&&!reads.includes(action),'요청을 확인해 주세요.',405);
     if(!get&&!['logout','logout-all'].includes(action)){
       requireThat(['signup','admin-accept','login','resend','forgot','verify','reset','social','social-cancel','kakao-test','kakao-trial','kakao-enroll','kakao-trial-cancel','mfa-enroll','mfa',
         'reconsent','onboard','join','revoke','admin-invite','suspend','restore','brand-profile','password','team','switch','preferences','email','change',
-        'unlink','withdraw'].includes(action),'요청을 확인해 주세요.',404,'NOT_FOUND');
+        'unlink','withdraw','trial-campaigns'].includes(action),'요청을 확인해 주세요.',404,'NOT_FOUND');
       const email=typeof b.email==='string'?b.email.trim().toLowerCase():null;
       if(c.journey&&['signup','email'].includes(action))
         requireThat(email!=='owner@stampy.test','실습 관리자 전용 주소예요. 다른 가상 주소를 사용해 주세요.',409,'DUPLICATE');
@@ -233,6 +243,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
         const {docs,version}=signupEnabled?await signupPolicies(tx):{};
         return {user:status(s),signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
           trialEntry:privateTrial.enabled&&!s&&!await paused(tx,'signup')||undefined,
+          trialCampaigns:boardMember(s)||undefined,
           trialMember:privateTrial.isMember(s)||undefined,kakaoTrial:await privateTrial.status(tx,req,s),
           kakaoTest:oauth.owner.status(req,s),policy:signupEnabled?version:null,docs:signupEnabled?docs:[]};
       }
@@ -302,10 +313,15 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
         }
         return ok;
       }
+      if(action==='trial-campaigns'){
+        full(s);
+        forbidden(boardMember(s));
+        return trialBoard(tx,s,get?undefined:b);
+      }
       if(action==='kakao-trial')return privateTrial.begin(tx,res,s,b);
       if(action==='kakao-trial-cancel')return privateTrial.cancel(tx,res,s);
       if(action==='kakao-enroll'){
-        const member=await privateTrial.enroll(tx,req,s,b,oauth.link);
+        const member=await privateTrial.enroll(tx,req,s,b,oauth.link,campaigns?pairTrial:undefined);
         return signIn(tx,req,res,member);
       }
       if(action==='social'){

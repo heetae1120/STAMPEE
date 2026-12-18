@@ -1,5 +1,6 @@
 
-import { useState } from 'react';
+import { AuthNav } from '../auth/navigation';
+import { useContext, useState } from 'react';
 import { Link } from '../router';
 import { categories, channels, displayTime, kinds, type Activity, type Notice } from '../phase02/model';
 import { DataState, percent, useBusinessData } from '../business/model';
@@ -140,9 +141,14 @@ function StampsPage({data,account}:{data:ReviewerData;account?:string}){
  </>;
 }
 export default function Workspace({path,query,revision,refresh,account}:{path:string;query:URLSearchParams;revision:number;refresh:()=>void;account?:string}){
+ const trial=useContext(AuthNav)?.trialCampaigns;
  const dashboard=useBusinessData<ReviewerData>('/reviewer/dashboard',revision);
  const id=path.startsWith('/my/experiences/')?path.split('/')[3]:null;
  return <div className="rv-workspace">
+   {trial&&<aside className="trial-entryway">
+     <div><strong>비공개 체험단 테스트</strong><p>같은 카카오로 등록한 브랜드의 모집글에 신청할 수 있어요.</p></div>
+     <Link className="btn btn-primary" to="/my/trial">테스트 모집 보기 · 신청</Link>
+   </aside>}
    <nav className="rv-nav" aria-label="나의 활동">{pages.map(([url,name])=><Link to={url} key={url} aria-current={path===url||id&&url==='/my/experiences'||url==='/rewards'&&path.startsWith('/rewards/')?'page':undefined}>{name}</Link>)}</nav>
    {id?<ActivityDetail key={id} id={id} revision={revision} refresh={refresh}/>:
    path==='/my/calendar'?<Calendar query={query} revision={revision} refresh={refresh}/>:

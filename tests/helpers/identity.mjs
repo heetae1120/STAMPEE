@@ -26,7 +26,7 @@ export async function inbox(address,template){
   assert(mail,'Missing local message');
   return {link:mail.link,token:mail.link.split('=')[1]};
 }
-export async function lab(t,mock,trial=false){
+export async function lab(t,mock,trial=false,campaigns=false){
   // node:test after hooks run in registration order. Drain HTTP queries
   // before closing the pool and taking DROP SCHEMA locks.
   let server;
@@ -47,7 +47,7 @@ export async function lab(t,mock,trial=false){
   server=createAppServer(db,{mode:'test',runtime,clock:()=>clock.now,reportError:e=>errors.push(e.code??e.name)});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin=runtime.origin='http://127.0.0.1:'+server.address().port;
-  Object.assign(runtime.auth,await authentication(db,runtime,{mock,trial}));
+  Object.assign(runtime.auth,await authentication(db,runtime,{mock,trial,env:{...process.env,KAKAO_TRIAL_CAMPAIGNS:String(campaigns)}}));
   t.after(()=>assert.deepEqual(errors,[]));
   const cookies={};
   const raw=async(who,path,body,headers={},method=body===undefined?'GET':'POST')=>{

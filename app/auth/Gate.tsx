@@ -8,13 +8,14 @@ import {Layout} from '../components/Layout';
 import {Link,useLocation} from '../router';
 import {SignupMark} from '../art/SignupMark';
 import {AuthNav,signupRole} from './navigation';
+import {TrialBoard} from './TrialBoard';
 
 type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boolean;manage:boolean;verification:string;owner:boolean;
   socialOnly?:boolean;recentSocialAuth?:boolean};
 type KakaoTest={recent:boolean;result:'success'|'cancelled'|'error'|null;cleanupFailed:boolean};
 type KakaoTrial={recent:boolean;pending:boolean;version:string;existing:('business'|'reviewer')[];docs:Doc[]};
 type Status={signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest;
-  trialEntry?:boolean;kakaoTrial?:KakaoTrial;trialMember?:boolean};
+  trialEntry?:boolean;kakaoTrial?:KakaoTrial;trialMember?:boolean;trialCampaigns?:boolean};
 const trialStart='/account#kakao-signup';
 const trialLogin='/admin-login?next='+encodeURIComponent(trialStart);
 const trialChoice='/signup?trial=kakao';
@@ -399,7 +400,7 @@ function TrialSignup({trial,role}:{trial:KakaoTrial;role:ReturnType<typeof signu
     <p className="social-notice">완료하면 이 브라우저에서 관리자가 로그아웃되고 {returning?'기존 ':''}{name} 테스트 계정으로 전환돼요.</p>
     <Form action="kakao-enroll" label={name+(role==='business'?'로':'으로')+(returning?' 로그인하기':' 테스트 가입하기')}
       extra={{role,version:trial.version}} done={data=>go(data.ready?home(data.role):'/onboarding')}>
-      <p>비공개 테스트 전용으로, 실제 결제는 진행되지 않아요. 프로필에는 가상 정보만 입력하세요.</p>
+      <p>가상 정보만 입력하세요. 비공개 모집 테스트에서는 같은 카카오의 두 유형을 연결해 모집글과 신청 닉네임·메시지를 서로 보여줘요. 결제는 없어요.</p>
       <p>카카오 회원번호에서 만든 식별값으로 유형별 계정을 구분해요. 관리자 계정에는 연결하지 않아요. 탈퇴가 완료되면 로그인용 식별값을 삭제하고 동의·운영 이력은 보관해요.</p>
       {trial.docs.filter(p=>p.policy==='service'||p.policy==='privacy').map(p=>
         <details key={p.policy}><summary>{p.title} · {p.version}</summary><p className="policy-copy">{p.body}</p></details>)}
@@ -578,11 +579,23 @@ function SessionGate({children}:{children:ReactNode}){
     }
     return ()=>document.removeEventListener('visibilitychange',check);
   },[st,required,full,path]);
-  const navigation=st?{role:st.user?.role??null,signupEnabled:st.signupEnabled}:undefined;
+  const navigation=st?{role:st.user?.role??null,signupEnabled:st.signupEnabled,trialCampaigns:st.trialCampaigns}:undefined;
   const content=<AuthNav.Provider value={navigation}>{children}</AuthNav.Provider>;
   if(!required&&!special)return content;
   if(!st||required&&!st.user)return <p role="status" className="auth-box">{error||'로그인 상태 확인 중…'}</p>;
   const u=st.user;
+  if(path==='/business/trial'||path==='/my/trial'){
+    const brand=u?.role==='business';
+    const allowed=st.trialCampaigns&&u?.ready&&!u.requiredPolicies.length&&
+      (brand?path==='/business/trial':u.role==='reviewer'&&path==='/my/trial');
+    return <AuthNav.Provider value={navigation}><Layout>{allowed?
+      <TrialBoard key={u.id} brand={brand} entry={trialStart}
+        switchForm={<Form secondary action="logout" label="로그아웃 후 최고관리자 인증하기" done={()=>go(trialLogin)}/>}/>:
+      <section className="auth-box card"><h1>계정을 확인해 주세요</h1>
+        <p>이 화면은 {path==='/business/trial'?'브랜드':'체험단'} 카카오 테스트 계정으로만 열 수 있어요.</p>
+        <Link className="btn" to={home(u?.role)}>내 화면으로 돌아가기</Link>
+        <Link className="btn" to="/account">계정 설정</Link></section>}</Layout></AuthNav.Provider>;
+  }
   if(!special&&u?.ready&&!u.requiredPolicies.length&&(((path.startsWith('/business')||path.startsWith('/checkout/'))&&u.role==='business')||(path.startsWith('/admin')&&u.role==='admin'&&u.mfa)||
       (/^\/(my|rewards)/.test(path)&&u.role==='reviewer')))return content;
   const cover=!u && (path==='/signup'||path==='/login');

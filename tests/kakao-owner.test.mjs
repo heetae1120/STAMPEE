@@ -18,7 +18,7 @@ const enrollment=role=>({...trialConsent,role,service:true,social:true});
 
 // No real identity provider, mailbox or OAuth credentials. lab() creates a
 // fresh PostgreSQL schema, and both HTTP servers listen only on loopback.
-async function fixture(t,trial=false){
+async function fixture(t,trial=false,campaigns=true){
   let app;
   const localFetch=globalThis.fetch;
   t.mock.method(globalThis,'fetch',(input,init)=>{
@@ -83,7 +83,7 @@ async function fixture(t,trial=false){
   await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
   t.after(()=>provider.close());
   const mock='http://127.0.0.1:'+provider.address().port;
-  app=await lab(t,mock,trial);
+  app=await lab(t,mock,trial,campaigns);
   const {db,cookies,request,raw,runtime}=app;
   const sec=security(runtime,process.env);
   async function user(who,adminRole='SUPER_ADMIN'){
@@ -556,6 +556,182 @@ test('Private entry routes guests to the admin gate and an owner can renew MFA a
   await fill('[name=nickname]','체험테스트');
   await click('[data-action=onboard] button[type=submit]');
   await until(()=>evaluate("location.pathname==='/my'"),'reviewer home');
+  assert(await widthFits());
+  assert.deepEqual(exceptions,[]);
+});
+
+const boardPath='/auth/trial-campaigns';
+const trialListing=()=>({
+  action:'publish',title:'성수 신메뉴 체험단',place:'성수 시험 매장',benefit:'디저트 2인 세트',
+  mission:'시식 후 사진 세 장과 후기를 올려주세요.',channel:'blog',capacity:2,
+  deadline:new Date(Date.now()+7*86400000).toISOString().slice(0,10)
+});
+// Separate cookie jars model two independent browser profiles. Each role still
+// requires its own authenticated owner session and Kakao authorization.
+async function trialBoardMember(app,role,who=role,identity=subject){
+  const {owner,session,opts,start,finish,request,cookies,status}=app;
+  await session('owner',owner);
+  opts.subject=identity;
+  assert.equal(await finish(await start()),trialDestination);
+  await request('owner','/auth/kakao-enroll',enrollment(role));
+  if(!(await status()).user.ready){
+    await request('owner',boardPath,undefined,403);
+    await request('owner','/auth/onboard',{nickname:role==='business'?'시험사장':'체험테스트',organization:'시험 브랜드',region:'서울'});
+  }
+  cookies[who]={...cookies.owner};
+  return status(who);
+}
+
+test('Trial board keeps publication and the whole application cycle private and unbilled',async t=>{
+  const app=await fixture(t,true);
+  const {db,request,raw,privateCheck,status}=app;
+  const brand=await trialBoardMember(app,'business');
+  assert.equal(brand.trialCampaigns,true);
+  assert.equal(brand.user.verification,'pending');
+  const listing=trialListing();
+  const posted=await request('business',boardPath,listing);
+  assert.equal(posted.paired,false);
+  assert.equal(posted.campaigns.length,1);
+  const [item]=posted.campaigns;
+  assert.equal(item.brand,'시험 브랜드');
+  assert.equal(item.title,listing.title);
+  assert.equal(item.deadline,listing.deadline);
+  assert.equal(item.count,0);
+  assert.equal(item.open,true);
+  const reviewer=await trialBoardMember(app,'reviewer');
+  assert.equal(reviewer.trialCampaigns,true);
+  const board=await request('reviewer',boardPath);
+  assert.equal(board.paired,true);
+  assert.equal(board.campaigns[0].id,item.id);
+  assert.equal(board.campaigns[0].applied,false);
+  assert.equal(board.campaigns[0].applicants,undefined);
+  const apply={action:'apply',campaignId:item.id,message:'사진과 함께 후기를 남기겠습니다.'};
+  const withdraw={action:'withdraw',campaignId:item.id};
+  const [first,second]=await Promise.all([raw('reviewer',boardPath,apply),raw('reviewer',boardPath,apply)]);
+  assert.deepEqual([first.status,second.status].sort(),[200,409]);
+  await Promise.all([first.json(),second.json()]);
+  const applied=await request('reviewer',boardPath);
+  assert.equal(applied.campaigns[0].applied,true);
+  assert.equal(applied.campaigns[0].applicants,undefined);
+  const inbox=await request('business',boardPath);
+  assert.equal(inbox.paired,true);
+  assert.equal(inbox.campaigns[0].count,1);
+  const {applicants}=inbox.campaigns[0];
+  assert.equal(applicants.length,1);
+  assert.equal(applicants[0].nickname,'체험테스트');
+  assert.equal(applicants[0].message,apply.message);
+  assert(Number.isFinite(Date.parse(applicants[0].appliedAt)));
+  privateCheck([inbox,applied,(await db.query('SELECT * FROM audit_events')).rows]);
+  assert(!(await db.query('SELECT 1 FROM audit_events e WHERE strpos(to_jsonb(e)::text,$1)>0',[apply.message])).rowCount);
+  assert.equal((await request('reviewer',boardPath,withdraw)).campaigns[0].applied,false);
+  assert.deepEqual((await request('business',boardPath)).campaigns[0].applicants,[]);
+  assert.equal((await request('reviewer',boardPath,apply)).campaigns[0].applied,true);
+  await request('reviewer',boardPath,withdraw);
+  const closed=await request('business',boardPath,{action:'close',campaignId:item.id});
+  assert.equal(closed.campaigns[0].open,false);
+  await request('reviewer',boardPath,apply,409);
+  assert.equal((await status('business')).user.verification,'pending');
+  assert.deepEqual((await db.query('SELECT state FROM organization_checks')).rows,[{state:'pending'}]);
+  for(const table of ['campaigns','applications','sale_orders','sale_payments','sale_rights','stamp_ledger','notifications','email_outbox']){
+    assert.equal((await db.query('SELECT 1 FROM '+table+' LIMIT 1')).rowCount,0,table);
+  }
+});
+
+test('Trial board rechecks role, Kakao pairing, CSRF, recruitment pause and session validity',async t=>{
+  const app=await fixture(t,true);
+  const {request,raw,db,user,status,cookies}=app;
+  await user('regular',null);
+  const listing=trialListing();
+  for(const who of ['guest','owner','regular']){
+    assert(!(await status(who)).trialCampaigns);
+    const denied=who==='guest'?401:403;
+    await request(who,boardPath,undefined,denied);
+    await request(who,boardPath,listing,denied);
+  }
+  await trialBoardMember(app,'business');
+  const csrf=await raw('business',boardPath,listing,{'X-Stampy':''});
+  assert.equal(csrf.status,403);
+  await csrf.body.cancel();
+  for(const invalid of [{capacity:0},{deadline:'2000-02-29'},{channel:'invalid'},{title:' '}]){
+    await request('business',boardPath,{...listing,...invalid},422);
+  }
+  const pause=value=>db.query("UPDATE platform_settings SET value=$1::jsonb WHERE key='pause.recruitment'",[value]);
+  await pause(true);
+  await request('business',boardPath,listing,503);
+  await pause(false);
+  const {campaigns}=await request('business',boardPath,listing);
+  assert.equal(campaigns.length,1);
+  const campaignId=campaigns[0].id;
+  const apply={action:'apply',campaignId,message:'테스트 신청'};
+  await request('business',boardPath,apply,403);
+  await trialBoardMember(app,'reviewer','unrelated','9007199254740992');
+  assert.deepEqual((await request('unrelated',boardPath)).campaigns,[]);
+  await request('unrelated',boardPath,apply,404);
+  await trialBoardMember(app,'reviewer');
+  await request('reviewer',boardPath,listing,403);
+  await request('reviewer',boardPath,{action:'close',campaignId},403);
+  await pause(true);
+  await request('reviewer',boardPath,apply,503);
+  await pause(false);
+  cookies.stale={...cookies.reviewer};
+  await request('reviewer','/auth/logout',{});
+  await request('stale',boardPath,undefined,401);
+  await request('stale',boardPath,apply,401);
+  assert.equal((await request('business',boardPath)).campaigns[0].count,0);
+});
+
+test('Trial board requires its own opt-in even for an enrolled trial brand',async t=>{
+  const app=await fixture(t,true,false);
+  const brand=await trialBoardMember(app,'business');
+  assert.equal(brand.trialMember,true);
+  assert(!brand.trialCampaigns);
+  await app.request('business',boardPath,undefined,403);
+  await app.request('business',boardPath,trialListing(),403);
+});
+
+test('Trial board Chromium mobile posts from brand, applies from reviewer and displays the saved message to the brand',async t=>{
+  const app=await fixture(t,true);
+  const {origin,cookies}=app;
+  const {cdp,click,waitFor,fill,evaluate,widthFits,exceptions,has}=await chromium(t,null,{origin});
+  const page=async(role,path)=>{
+    await cdp('Network.setCookie',{url:origin,name:'stampy_sid',value:cookies[role].stampy_sid,httpOnly:true,sameSite:'Lax'});
+    await cdp('Page.navigate',{url:origin+path});
+  };
+  await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:780,deviceScaleFactor:1,mobile:true});
+  await trialBoardMember(app,'business');
+  await page('business','/business');
+  await waitFor('.trial-entryway a[href="/business/trial"]');
+  await click('.trial-entryway a');
+  await waitFor('.trial-compose [name=title]');
+  assert(await widthFits());
+  await fill('[name=title]','성수동 빵집 체험');
+  await click('.trial-board .ui-panel-head button');
+  assert.equal(await evaluate('document.querySelector("[name=title]").value'),'성수동 빵집 체험');
+  await click('.trial-compose button[type=submit]');
+  await waitFor('.trial-applicants');
+  assert(await widthFits());
+  assert.equal(await evaluate('document.querySelector(".trial-help input").value'),origin+'/account#kakao-signup');
+  await trialBoardMember(app,'reviewer');
+  await page('reviewer','/my');
+  await waitFor('.trial-entryway a[href="/my/trial"]');
+  await click('.trial-entryway a');
+  await waitFor('.trial-compose textarea[name=message]');
+  assert(await widthFits());
+  assert(await evaluate('document.querySelector(".trial-board").innerText.includes("성수동 빵집 체험")'));
+  await fill('.trial-compose textarea','신메뉴 시식 후기를 쓰겠습니다.');
+  await click('.trial-compose button[type=submit]');
+  await waitFor('.trial-board .ui-status[data-tone=ok]');
+  assert.equal(await has('.trial-compose'),false);
+  assert(await widthFits());
+  await cdp('Page.reload');
+  await waitFor('.trial-board .ui-status[data-tone=ok]');
+  await page('business','/business/trial');
+  await waitFor('.trial-receipt');
+  assert(await widthFits());
+  const receipt=await evaluate('document.querySelector(".trial-receipt").innerText');
+  assert.match(receipt,/체험테스트/);
+  assert.match(receipt,/신메뉴 시식 후기를 쓰겠습니다/);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
   assert(await widthFits());
   assert.deepEqual(exceptions,[]);
 });
