@@ -22,6 +22,11 @@ const codes=new Set([
 export function failureKind(error){
   if(codes.has(error?.code))return error.code;
   const msg=String(error?.message??'');
+  if(msg==='Auth admin access unavailable')return 'auth_admin_access';
+  if(msg==='Auth configuration incomplete or policies pending')return 'auth_target';
+  if(msg==='Private STAMPY database grants and RLS required')return 'auth_isolation';
+  if(msg==='Staging sender configuration invalid')return 'auth_sender';
+  if(msg==='Invalid membership-only runtime')return 'auth_runtime';
   if(msg.startsWith('Migration checksum changed:'))return 'schema_checksum';
   if(msg.startsWith('Pending migration:'))return 'schema_incomplete';
   if(msg==='Database environment mismatch')return 'schema_environment';

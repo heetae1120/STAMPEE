@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 // Only reviewed releases can enable a capability in a particular environment.
 // A key, a database setting or a client flag never constitutes approval.
 export const approvals=Object.freeze({
@@ -8,6 +9,25 @@ export const approvals=Object.freeze({
 // Populate only in a separately approved release. References are non-secret
 // review records, never environment switches or user-provided request data.
 const releases=Object.freeze({staging:null,production:null});
+// The private staging review covers identity and the owner's single Resend inbox.
+// Pin the four exact settings together, without publishing project identifiers.
+// See the STAMPY migration records and docs/STAGING_IDENTITY.md.
+const stagingPin='92346a12eeb9532abde933f63f3f0ba6b5ad3eb534caaa75a1bddd93890c8b9d';
+function identityRelease(c){
+  if(releases[c.mode]||c.mode!=='staging'||!c.hosted||!c.target||c.ssl!=='verify-full'||
+     c.schema!=='stampy'||c.selected?.AUTH!=='supabase'||c.selected?.EMAIL!=='resend'||
+     c.selected?.PAYMENT!=='disabled'||c.origin!==c.target.origin)return releases[c.mode];
+  const {origin,project,database,sender}=c.target;
+  if(![origin,project,database,sender].every(v=>typeof v==='string'&&v.length>0)||
+     createHash('sha256').update(JSON.stringify([origin,project,database,sender])).digest('hex')!==stagingPin)return null;
+  const db=new URL(c.url);
+  if(db.username!=='stampy_runtime.'+new URL(project).hostname.split('.')[0]||
+     db.host+db.pathname+'/stampy'!==database||db.search||db.hash)return null;
+  return {mode:'staging',origin,project,database,sender,
+    identity:'stampy_staging_identity_login',isolation:'stampy_staging_identity_cutover',
+    directSignupBlocked:'stampy_staging_identity_login',domain:'stampy_staging_identity_cutover',
+    email:'STAMPY-owner-invite-20261218'};
+}
 const evidence=ref=>typeof ref==='string'&&/^[A-Za-z0-9][A-Za-z0-9._/-]{3,99}$/.test(ref);
 export function reviewedAuth(c,capability,review){
   if(!c.hosted||!['staging','production'].includes(c.mode)||!review||review.mode!==c.mode||
@@ -20,7 +40,7 @@ export function reviewedAuth(c,capability,review){
     &&['privacy','service','marketing'].every(k=>/^[\w-]{1,40}$/.test(review.versions?.[k]??''));
 }
 export function authorized(c,capability){
-  if(['identity','signup','email'].includes(capability))return reviewedAuth(c,capability,releases[c.mode]);
+  if(['identity','signup','email'].includes(capability))return reviewedAuth(c,capability,identityRelease(c));
   if(c.mode==='staging'&&['social','evidence'].includes(capability)){
     return reviewedStage(c,releases.staging)&&(capability==='evidence'
       ?evidence(releases.staging.storage):!!releases.staging.social);

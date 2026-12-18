@@ -52,6 +52,13 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       !env.RESEND_WEBHOOK_SECRET?.startsWith('whsec_'))throw Error('Invalid membership-only runtime');
     await db.transaction(checkIsolation);
     await provider.checkSettings();
+    if(c.mode==='staging'){
+      const recipient=env.RESEND_ACCOUNT_EMAIL;
+      if(!permittedRecipient(c,env,recipient)||recipient!==address(recipient)||
+         !/^re_\S+$/.test(env.RESEND_API_KEY)||!/^whsec_\S+$/.test(env.RESEND_WEBHOOK_SECRET))
+        throw Error('Staging sender configuration invalid');
+      await provider.checkAdminAccess();
+    }
   }
   const sec={...security(c,env),origin:c.origin};
   const vault={...sec,objects:evidenceStorage(c,env)};

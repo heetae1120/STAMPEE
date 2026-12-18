@@ -43,6 +43,12 @@ export function identityProvider(c,e,transport=fetch){
   const {email}=adapters(c);
   return {
     checkSettings,
+    async checkAdminAccess(){
+      // Confirm the hosted credential can access Auth administration. Discard
+      // the response immediately. No accounts, links or emails are created.
+      const {data,error}=await admin.listUsers({page:1,perPage:1});
+      if(error||!Array.isArray(data?.users))throw Error('Auth admin access unavailable');
+    },
     async matchReservations(ids){
       const matches=new Map();
       for(let page=1;;page++){
