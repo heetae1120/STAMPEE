@@ -4,20 +4,26 @@ import {connect} from './postgres.mjs';
 import {createAppServer} from './http.mjs';
 import {log} from './security.mjs';
 import {access} from 'node:fs/promises';
+import {failureKind} from './hosted-connection.mjs';
 
+let phase='config';
 async function main(){
   const runtime=config();
   if(!runtime.hosted)throw Error('Hosted configuration required');
+  phase='bundle';
   await access('dist/index.html');
+  phase='database';
   const db=await connect(runtime);
+  phase='auth';
   try{
     if(runtime.selected.AUTH==='supabase')await attachAuth(db,runtime);
   }catch(error){
     await db.close();
     throw error;
   }
+  phase='listen';
   const server=createAppServer(db,{runtime,mode:runtime.mode,reportError:(_,id)=>log('api_error',runtime.mode,id)});
   server.listen(runtime.port,'0.0.0.0');
   for(const sig of ['SIGTERM','SIGINT'])process.once(sig,()=>server.close(()=>db.close()));
 }
-main().catch(()=>{log('startup_failure','hosted');process.exitCode=1});
+main().catch(error=>{log('startup_failure_'+phase+'_'+failureKind(error),'hosted');process.exitCode=1});

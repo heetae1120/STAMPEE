@@ -1,11 +1,12 @@
 import pg from 'pg';
+import {databaseTLS} from './hosted-connection.mjs';
 import { migrate, openDatabase } from './db.mjs';
 
 // No session state or named prepared statements required between transactions.
 export function postgres({url,max,ssl,schema:configured},schema=configured??'public'){
   if(!url || !/^[a-z_][a-z0-9_]*$/.test(schema)) throw Error('Invalid database target');
   const pool=new pg.Pool({connectionString:url,max,connectionTimeoutMillis:5000,
-    ssl:ssl==='verify-full'?{rejectUnauthorized:true}:false});
+    ssl:databaseTLS(url,ssl)});
   pool.on('error',()=>console.error(JSON.stringify({event:'pool_connection_lost'})));
   async function transaction(run){
     const client=await pool.connect();
