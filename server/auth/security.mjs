@@ -56,7 +56,7 @@ export function security(c,e){
     };
     await check('ip:'+req.socket.remoteAddress,strict?30:100);
     if(subject){
-      const sessionAction=['mfa','mfa-enroll','password','change','email','social','unlink','withdraw','team','admin-invite','suspend','restore','brand-profile'].includes(action);
+      const sessionAction=['mfa','mfa-enroll','password','change','email','social','kakao-test','unlink','withdraw','team','admin-invite','suspend','restore','brand-profile'].includes(action);
       const owner=sessionAction&&await oneRow(db,'SELECT account_id FROM login_sessions WHERE digest=$1 AND expires_at>now()',[digest(subject)]);
       await check('subject:'+(owner?.account_id||subject),strict?4:10);
     }
@@ -101,6 +101,8 @@ export function security(c,e){
     await tx.query('DELETE FROM login_sessions WHERE digest=$1',[digest(read(req,'sid'))]);
     set(res,'sid');
     set(res,'flow');
+    set(res,'kakao_flow');
+    set(res,'kakao_result');
   }
   async function rotate(tx,req,res,s,org=null,mfa=false,socialReauth=false){
     await logout(tx,req,res);

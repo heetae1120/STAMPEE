@@ -62,7 +62,7 @@
     "staging:check": "node --env-file-if-exists=.stampy-local/staging.env scripts/staging-check.mjs",
     "test:phase16-17": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/social-*.test.mjs tests/checkout-*.test.mjs tests/journey-oauth.test.mjs tests/journey-card.test.mjs tests/toss-*.test.mjs tests/staging-*.test.mjs",
     "test:live-auth": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/live-*.test.mjs",
-    "test:auth": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/auth*.test.mjs"
+    "test:auth": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/auth*.test.mjs tests/kakao-owner.test.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.1",

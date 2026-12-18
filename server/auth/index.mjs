@@ -133,6 +133,8 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     return {role:s.role,ready:!!s.onboarded_at};
   }
   async function callback(req,res,url,providerName){
+    if(providerName==='kakao'&&url.searchParams.getAll('state').some(v=>v.startsWith('kt.')))
+      return oauth.owner.callback(db,req,res,url);
     let location='/login?social=error',reauth=false;
     try{
       const identity=await oauth.exchange(db,req,url,providerName);
@@ -200,7 +202,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     const reads=['status','account','impact'];
     requireThat(get?reads.includes(action):req.method==='POST'&&!reads.includes(action),'요청을 확인해 주세요.',405);
     if(!get&&!['logout','logout-all'].includes(action)){
-      requireThat(['signup','admin-accept','login','resend','forgot','verify','reset','social','social-cancel','mfa-enroll','mfa',
+      requireThat(['signup','admin-accept','login','resend','forgot','verify','reset','social','social-cancel','kakao-test','mfa-enroll','mfa',
         'reconsent','onboard','join','revoke','admin-invite','suspend','restore','brand-profile','password','team','switch','preferences','email','change',
         'unlink','withdraw'].includes(action),'요청을 확인해 주세요.',404,'NOT_FOUND');
       const email=typeof b.email==='string'?b.email.trim().toLowerCase():null;
@@ -226,7 +228,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         const signupEnabled=await signupReady(tx,c,env)&&!await paused(tx,'signup');
         const {docs,version}=signupEnabled?await signupPolicies(tx):{};
         return {user:status(s),signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
-          policy:signupEnabled?version:null,docs:signupEnabled?docs:[]};
+          kakaoTest:oauth.owner.status(req,s),policy:signupEnabled?version:null,docs:signupEnabled?docs:[]};
       }
       if(s&&['account','brand-profile','onboard','email','change','password','preferences','withdraw','unlink'].includes(action))
         await access(tx,s.account_id,s.account_id,'account.'+action);
@@ -331,6 +333,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         return ok;
       }
       full(s,rights);
+      if(action==='kakao-test')return oauth.owner.begin(tx,res,s);
       if(action==='account')return details(tx,s);
       if(action==='revoke'){
         await tx.query('DELETE FROM login_sessions WHERE id=$1 AND account_id=$2',[uuid(b.id),id]);

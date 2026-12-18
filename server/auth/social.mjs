@@ -3,6 +3,7 @@ import * as oauth from 'oauth4webapi';
 import {callbacks} from '../providers.mjs';
 import {choice,requireThat} from '../validation.mjs';
 import {random,forbidden,oneRow} from './security.mjs';
+import {kakaoOwner,ownerCheckEnabled} from './kakao-owner.mjs';
 
 const endpoints={
   kakao:['https://kauth.kakao.com','/oauth/authorize','/oauth/token','https://kapi.kakao.com/v2/user/me'],
@@ -26,26 +27,32 @@ function kakaoSubject(text){
 export function social(c,e,sec,mock){
   if(mock&&(c.hosted||c.mode!=='test'||!/^http:\/\/127\.0\.0\.1:\d+$/.test(mock)))throw Error('Invalid mock');
   const configured={};
+  let testClient;
   for(const [name,[issuer,authorize,token,profile]] of Object.entries(endpoints)){
     const prefix=name.toUpperCase();
     const id=e[prefix+'_CLIENT_ID'],secret=e[prefix+'_CLIENT_SECRET'];
-    if(mock||stagingSocialApproved(c,e,name)&&id&&secret)configured[name]={
+    const enabled=mock||stagingSocialApproved(c,e,name)&&id&&secret;
+    const diagnostic=name==='kakao'&&(mock||ownerCheckEnabled(c,e));
+    if(!enabled&&!diagnostic)continue;
+    const settings={
       as:{issuer:mock||issuer,authorization_endpoint:(mock||issuer)+authorize,token_endpoint:(mock||issuer)+token},
       client:{client_id:mock?name:id},secret:mock?random():secret,profile:mock?mock+'/'+name:profile,
       redirect:c.origin+callbacks[name],pkce:!!mock||name==='kakao'||e.NAVER_PKCE==='true'
     };
+    if(enabled)configured[name]=settings;
+    if(diagnostic)testClient=settings;
   }
   function provider(name){
     choice(name,'provider',['naver','kakao']);
     requireThat(configured[name],'소셜 로그인 설정이 필요해요.',503,'NOT_CONFIGURED');
     return configured[name];
   }
-  async function begin(tx,res,name,s){
-    const {as,client,redirect,pkce}=provider(name);
-    const state=oauth.generateRandomState(),browser=random(),verifier=oauth.generateRandomCodeVerifier();
+  async function start(tx,res,name,s,settings,diagnostic){
+    const {as,client,redirect,pkce}=settings;
+    const state=(diagnostic?'kt.':'')+oauth.generateRandomState(),browser=random(),verifier=oauth.generateRandomCodeVerifier();
     const url=new URL(as.authorization_endpoint);
     url.search=new URLSearchParams({response_type:'code',client_id:client.client_id,redirect_uri:redirect,state});
-    if(s?.social_verified_at){
+    if(diagnostic||s?.social_verified_at){
       if(name==='kakao')url.searchParams.set('prompt','login');
       else url.searchParams.set('auth_type','reauthenticate');
     }
@@ -55,18 +62,26 @@ export function social(c,e,sec,mock){
     }
     await tx.query(`INSERT INTO oauth_flows(digest,browser,provider,session_id,verifier,expires_at)
       VALUES($1,$2,$3,$4,$5,now()+interval '5 minutes')`,
-      [sec.digest(state),sec.digest(browser),name,s?.sid,pkce?sec.encrypt(state,verifier):null]);
-    sec.set(res,'flow',browser,300);
+      [sec.digest(state),sec.digest(browser),diagnostic?'kakao_test':name,s?.sid,pkce?sec.encrypt(state,verifier):null]);
+    sec.set(res,diagnostic?'kakao_flow':'flow',browser,300);
     return {url:url.href};
   }
+  const begin=(tx,res,name,s)=>start(tx,res,name,s,provider(name),false);
   async function exchange(db,req,url,name){
-    const {as,client,redirect,secret,profile}=provider(name);
-    forbidden(url.origin+url.pathname===redirect && url.searchParams.getAll('state').length===1);
+    const settings=provider(name);
+    forbidden(url.origin+url.pathname===settings.redirect && url.searchParams.getAll('state').length===1);
     const state=url.searchParams.get('state');
     // Commit deletion even on denial, malformed upstream responses or timeout.
     const flow=await oneRow(db,`DELETE FROM oauth_flows WHERE digest=$1 AND browser=$2 AND provider=$3
       AND subject IS NULL AND expires_at>now() RETURNING *`,[sec.digest(state),sec.digest(sec.read(req,'flow')),name]);
     forbidden(flow);
+    const result=await token(settings,url,name,flow);
+    const subject=await readSubject(settings,name,result);
+    return {provider:name,subject,session:flow.session_id};
+  }
+  const options=()=>({[oauth.allowInsecureRequests]:!!mock,signal:AbortSignal.timeout(7000)});
+  async function token({as,client,redirect,secret},url,name,flow){
+    const state=url.searchParams.get('state');
     // Report a cancellation only after matching state, browser and provider.
     // A mixed code/error callback or a replay remains a generic failure.
     let params;
@@ -79,11 +94,12 @@ export function social(c,e,sec,mock){
       throw error;
     }
     forbidden(params.getAll('code').length===1&&params.get('code')&&!params.has('access_token'));
-    const options=()=>({[oauth.allowInsecureRequests]:!!mock,signal:AbortSignal.timeout(7000)});
     const response=await oauth.authorizationCodeGrantRequest(as,client,oauth.ClientSecretPost(secret),params,redirect,
       flow.verifier?sec.decrypt(state,flow.verifier):oauth.nopkce,
       {...options(),additionalParameters:name==='naver'?{state}:{}});
-    const result=await oauth.processAuthorizationCodeResponse(as,client,response);
+    return oauth.processAuthorizationCodeResponse(as,client,response);
+  }
+  async function readSubject({profile},name,result){
     forbidden(result.token_type==='bearer'&&!result.id_token);
     const endpoint=new URL(profile);
     // The user ID is always returned. Do not request email, phone or profile data.
@@ -91,11 +107,33 @@ export function social(c,e,sec,mock){
     const headers=name==='kakao'?{'content-type':'application/x-www-form-urlencoded;charset=utf-8'}:undefined;
     const resource=await oauth.protectedResourceRequest(result.access_token,'GET',endpoint,headers,undefined,options());
     forbidden(resource.status===200&&resource.headers.get('content-type')?.includes('application/json'));
-    if(name==='kakao')return {provider:name,subject:kakaoSubject(await resource.text()),session:flow.session_id};
+    if(name==='kakao')return kakaoSubject(await resource.text());
     const body=await resource.json();
     forbidden(body?.resultcode==='00'&&typeof body.response?.id==='string'&&/^[\w=-]{1,255}$/.test(body.response.id));
-    return {provider:name,subject:body.response.id,session:flow.session_id};
+    return body.response.id;
   }
+  // The test client is never registered as a login provider. Its subject is
+  // checked in memory and never returned to the membership or linking code.
+  const owner=kakaoOwner(sec,testClient?.redirect,
+    (tx,res,s)=>start(tx,res,'kakao',s,testClient,true),
+    async(url,flow,report)=>{
+      const result=await token(testClient,url,'kakao',flow);
+      let subject;
+      try{
+        subject=await readSubject(testClient,'kakao',result);
+      }finally{
+        report.cleanupFailed=true;
+        try{
+          const logout=new URL('/v1/user/logout',testClient.profile);
+          const response=await oauth.protectedResourceRequest(result.access_token,'POST',logout,undefined,undefined,
+            {...options(),signal:AbortSignal.timeout(4000)});
+          if(response.status===200&&response.headers.get('content-type')?.includes('application/json')){
+            const revoked=kakaoSubject(await response.text());
+            report.cleanupFailed=!!subject&&subject!==revoked;
+          }else await response.body?.cancel();
+        }catch{ /* The result explicitly reports an unconfirmed token revocation. */ }
+      }
+    });
   async function hold(tx,res,identity){
     const ticket=random();
     await tx.query(`INSERT INTO oauth_flows(digest,browser,provider,subject,expires_at)
@@ -119,5 +157,5 @@ export function social(c,e,sec,mock){
     const added=await oneRow(tx,'INSERT INTO social_identities(provider,subject,account_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING provider',[provider,subject,id]);
     requireThat(added,'이미 연결된 계정이에요.',409,'LINKED');
   }
-  return {enabled:Object.keys(configured),begin,exchange,hold,pending,cancel,link};
+  return {enabled:Object.keys(configured),begin,exchange,hold,pending,cancel,link,owner};
 }

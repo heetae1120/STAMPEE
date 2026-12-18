@@ -6,6 +6,7 @@ import {log} from './security.mjs';
 import {access} from 'node:fs/promises';
 import {failureKind} from './hosted-connection.mjs';
 import {checkWindow,kakaoCheck} from './auth/kakao-check.mjs';
+import {ownerCheckEnabled} from './auth/kakao-owner.mjs';
 
 let phase='config';
 async function main(){
@@ -25,6 +26,9 @@ async function main(){
   phase='listen';
   const server=createAppServer(db,{runtime,mode:runtime.mode,reportError:(_,id)=>log('api_error',runtime.mode,id)});
   server.listen(runtime.port,'0.0.0.0');
+  if(runtime.mode==='staging'&&process.env.KAKAO_ADMIN_TEST==='true'){
+    log(ownerCheckEnabled(runtime,process.env)?'kakao_admin_test_ready':'kakao_admin_test_disabled',runtime.mode);
+  }
   if(checkWindow(runtime,process.env)){
     const {KAKAO_CLIENT_ID:id,KAKAO_CLIENT_SECRET:secret}=process.env;
     if(!secret?.trim()||id===secret||secret.trim()!==secret)log('kakao_preflight_check_pair',runtime.mode);

@@ -11,7 +11,8 @@ import {AuthNav,signupRole} from './navigation';
 
 type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boolean;manage:boolean;verification:string;owner:boolean;
   socialOnly?:boolean;recentSocialAuth?:boolean};
-type Status={signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string};
+type KakaoTest={recent:boolean;result:'success'|'cancelled'|'error'|null;cleanupFailed:boolean};
+type Status={signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest};
 type Fields=Record<string,string>;
 type Result={url?:string;role?:string;ready?:boolean;seed?:string;status?:string};
 type AccountData={brand?:Fields;email:string|null;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
@@ -242,7 +243,7 @@ function Login({st,admin}:{st:Status;admin:boolean}){
     </>}
   </>;
 }
-function Mfa({user}:{user:User}){
+function Mfa({user,returnToTest=false}:{user:User;returnToTest?:boolean}){
   const [seed,set]=useState('');
   return <>
     <h2>인증 앱 확인</h2>
@@ -250,7 +251,7 @@ function Mfa({user}:{user:User}){
       <p>인증 앱에 STAMPY를 추가하고 설정 키를 직접 입력하세요. 키는 안전하게 관리하세요.</p>
       {seed?<output>{seed}</output>:<Form action="mfa-enroll" label="설정 키 생성" done={d=>set(d.seed!)}/>}
     </>}
-    <Form action="mfa" label="인증 코드 확인" done={()=>go(destination('admin'))}>
+    <Form action="mfa" label="인증 코드 확인" done={()=>go(returnToTest?'/account#kakao-test':destination('admin'))}>
       <label>인증 코드<input name="code" required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}"/></label>
     </Form>
   </>;
@@ -318,6 +319,24 @@ function AccountActions({user}:{user:User}){
     </details>
   </>;
 }
+function KakaoDiagnostic({test}:{test:KakaoTest}){
+  const heading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{
+    if(location.hash==='#kakao-test')heading.current?.focus();
+  },[]);
+  return <section id="kakao-test" className="social-security" aria-labelledby="kakao-test-title">
+    <h2 id="kakao-test-title" ref={heading} tabIndex={-1}>카카오 연동 테스트</h2>
+    {test.result==='success'&&<p className="social-notice" role="status">연동 성공 · 카카오 인증과 회원번호 조회를 확인했어요.</p>}
+    {test.result==='cancelled'&&<p className="social-notice" role="status">인증을 취소했어요. 다시 테스트할 수 있어요.</p>}
+    {test.result==='error'&&<p role="alert">인증을 완료하지 못했어요. 카카오 로그인 설정과 키를 확인하고 다시 시도해 주세요.</p>}
+    {test.cleanupFailed&&<p role="alert">테스트 토큰 폐기를 확인하지 못했어요. 카카오 연결 상태를 확인해 주세요.</p>}
+    <p>최고관리자 전용입니다. 스탬피 회원을 만들거나 관리자 계정에 카카오를 연결하지 않아요.</p>
+    <p>처음 동의하면 카카오의 연결된 서비스에 STAMPY가 표시될 수 있어요. 테스트 후 토큰 폐기를 요청하며 회원번호는 저장하지 않아요.</p>
+    {test.recent?<Form secondary action="kakao-test" label="카카오 로그인 테스트 시작">
+      <small>카카오 인증을 5분 안에 마쳐 주세요. 결과는 이 기기에서 3분간 확인할 수 있어요.</small>
+    </Form>:<p className="social-notice" role="status">아래에서 인증 앱 코드를 다시 확인한 뒤 테스트를 시작해 주세요.</p>}
+  </section>;
+}
 function Account({st,user}:{st:Status;user:User}){
   const {value:a,error}=useData<AccountData>('account');
   const [sent,set]=useState(false);
@@ -333,7 +352,8 @@ function Account({st,user}:{st:Status;user:User}){
     {user.role==='reviewer'&&<a href="/my/profile">프로필 관리</a>}
     <Exit/>
     {sent&&<p role="status">메일함에서 초대 또는 인증 링크를 확인하세요.</p>}
-    {admin&&<Mfa user={user}/>}
+    {admin&&user.manage&&st.kakaoTest&&<KakaoDiagnostic test={st.kakaoTest}/>}
+    {admin&&<Mfa user={user} returnToTest={!!st.kakaoTest}/>}
     {user.manage&&<details><summary>운영자 초대 및 계정 정지</summary>
       <Form action="admin-invite" label="운영자 초대" done={sentMail}>
         <Email/><label>역할<select name="role">{['OPERATIONS_MANAGER','CAMPAIGN_MANAGER','REVIEW_MANAGER','REWARD_MANAGER','SUPPORT_MANAGER','CONTENT_MANAGER','ANALYST','SUPER_ADMIN'].map(v=><option key={v}>{v}</option>)}</select></label>
