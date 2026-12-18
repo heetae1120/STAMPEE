@@ -62,7 +62,7 @@ function useData<T>(path:string){
   },[path]);
   return state;
 }
-function Form({action,label,children,extra,done,disabled,secondary=false}:{disabled?:boolean;secondary?:boolean;action:string;label:string;children?:ReactNode;extra?:object;done?:(v:Result,b:Fields)=>void}){
+function Form({action,label,children,extra,done,disabled,secondary=false}:{disabled?:boolean;secondary?:boolean;action:string;label:ReactNode;children?:ReactNode;extra?:object;done?:(v:Result,b:Fields)=>void}){
   const [busy,set]=useState(false),[error,fail]=useState(''),[code,reason]=useState('');
   return <form data-action={action} aria-busy={busy} onSubmit={async e=>{
     e.preventDefault();
@@ -90,7 +90,7 @@ function Form({action,label,children,extra,done,disabled,secondary=false}:{disab
     {['DUPLICATE','VERIFY_EMAIL','DELIVERY','LINK'].includes(code)&&
       (action==='verify'||action==='signup'||action==='login'?<a href="/login?resend=1">이메일 인증 다시 요청하기</a>:
       action==='reset'?<a href="/forgot">새 재설정 링크 받기</a>:null)}
-    <button disabled={busy||disabled} className={secondary?'btn':'btn btn-primary'} type="submit">{busy?'처리 중…':label}</button>
+    <button disabled={busy||disabled} className={secondary?'btn':'btn btn-primary'} type="submit">{busy&&typeof label==='string'?'처리 중…':label}</button>
   </form>;
 }
 function Email(){return <label>이메일<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>}
@@ -122,7 +122,9 @@ function Social({st,account,signup=false}:{st:Status;account?:AccountData;signup
     {Object.entries(providerNames).map(([provider,title])=>{
     const linked=account?.social.some(p=>p.provider===provider);
     if(!linked&&!st.providers.includes(provider))return !st.sandbox||signup?null:<button type="button" className="btn" key={provider} disabled>{title} · 설정 대기</button>;
-    const label=title+(linked?' 연결 해제':account?' 연결 확인':signup?'로 시작하기':'로 로그인');
+    const label=provider==='kakao'&&!account
+      ?<img className="kakao-login" src="/assets/auth/kakao-login.svg" width="224" height="46" alt="카카오 로그인"/>
+      :title+(linked?' 연결 해제':account?' 연결 확인':signup?'로 시작하기':'로 로그인');
     return <div key={provider} data-provider={provider}>
       <Form secondary action={linked?'unlink':'social'} label={label}
         extra={{provider,link:!!account}} done={()=>go('/login')}>{account&&<Password current={linked}/>}</Form>

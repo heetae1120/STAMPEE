@@ -71,6 +71,13 @@
 /* The same provider names appear on sign-in, consent and account verification. */
 .auth-social { gap: var(--s-2); }
 .auth-social [data-provider] { min-width: 0; }
+/* Use Kakao's complete Korean button, preserving the symbol and label proportions. */
+.auth-social:has(.kakao-login) { width: min(100%, 17rem); justify-self: center; }
+.auth-social .btn:has(.kakao-login) {
+  padding: 0; border: 0; background: transparent; box-shadow: none; min-width: 0;
+}
+.auth-social .btn:has(.kakao-login):disabled { opacity: .65; cursor: progress; }
+.auth-social .kakao-login { display: block; width: 100%; height: auto; }
 .auth-divider { display: flex; align-items: center; gap: var(--s-3); color: var(--ink-2); font-size: var(--fs-14); }
 .auth-divider::before, .auth-divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
 .social-pending, .social-security { display: grid; gap: var(--s-3); min-width: 0; }

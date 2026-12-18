@@ -48,8 +48,10 @@ async function fixture(t){
     const token=req.headers.authorization?.split(' ')[1],flow=tokens.get(token);
     tokens.delete(token);
     if(!flow||url.pathname!=='/'+flow.name)return fail();
-    return json(flow.name==='naver'?{resultcode:'00',response:{id:flow.other?'another_member':'naver_member'}}:
-      {id:flow.other?732345:571234});
+    if(flow.name==='naver')return json({resultcode:'00',response:{id:flow.other?'another_member':'naver_member'}});
+    if(req.method!=='GET'||p.size!==1||p.get('property_keys')!=='["has_signed_up"]')return fail();
+    // Adjacent Kakao Long subjects that would collide if parsed as JS Numbers.
+    return json(opts.kakaoProfile??{id:JSON.rawJSON(flow.other?'9007199254740992':'9007199254740993')});
   });
   await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
   t.after(()=>provider.close());
@@ -77,8 +79,8 @@ async function fixture(t){
 }
 
 const body=(provider,role)=>({social:true,socialOnly:true,provider,role,service:true,privacy:true,marketing:false,version:'test-09b'});
-for(const [provider,role,home] of [['kakao','reviewer','/my'],['naver','business','/business']]){
-  test(provider+' social signup binds only the verified subject, records consent and requires fresh matching reauthentication',async t=>{
+for(const provider of ['kakao','naver'])for(const [role,home] of [['reviewer','/my'],['business','/business']]){
+  test(provider+' '+role+' social signup binds only the verified subject, records consent and requires fresh matching reauthentication',async t=>{
     const {authorize,opts,request,denied,db}=await fixture(t);
     const signup=body(provider,role);
     const status=()=>request('member','/auth/status');
@@ -110,6 +112,8 @@ for(const [provider,role,home] of [['kakao','reviewer','/my'],['naver','business
     assert.equal(account.email,null);
     assert.equal(account.history.find(x=>x.policy==='marketing').accepted,false);
     assert.deepEqual(account.social,[{provider}]);
+    assert.deepEqual((await db.query('SELECT provider,subject FROM social_identities WHERE account_id=$1',[user.id])).rows,
+      [{provider,subject:provider==='kakao'?'9007199254740993':'naver_member'}]);
     assert.equal((await db.query('SELECT 1 FROM members WHERE email IS NULL AND verified_at IS NULL AND social_verified_at IS NOT NULL')).rowCount,1);
     assert.equal((await db.query('SELECT 1 FROM auth_links')).rowCount,0);
     await denied('member','/auth/unlink',{provider});
@@ -138,6 +142,21 @@ for(const [provider,role,home] of [['kakao','reviewer','/my'],['naver','business
   });
 }
 
+test('kakao social signup binds only eligible accounts with a positive signed Long id',async t=>{
+  const {authorize,opts,request,db}=await fixture(t);
+  for(const profile of [{id:42,has_signed_up:false},{id:42,has_signed_up:'true'},{},{id:0},{id:-1},{id:1.5},
+    {id:'9007199254740993'},{id:JSON.rawJSON('9223372036854775808')}]){
+    opts.kakaoProfile=profile;
+    assert.equal(await authorize('member','kakao'),'/login?social=error',JSON.stringify(profile));
+    assert.equal((await request('member','/auth/status')).pending,undefined);
+  }
+  assert.equal((await db.query('SELECT 1 FROM oauth_flows')).rowCount,0);
+  assert.equal((await db.query('SELECT 1 FROM members')).rowCount,0);
+  opts.kakaoProfile={id:JSON.rawJSON('9223372036854775807'),has_signed_up:true};
+  assert.equal(await authorize('member','kakao'),'/signup');
+  assert.deepEqual((await db.query('SELECT subject FROM oauth_flows')).rows,[{subject:'9223372036854775807'}]);
+});
+
 test('Disabling social sign-in removes social-only sessions and preserves password access',async t=>{
   const {authorize,request,member,db,runtime}=await fixture(t);
   await member('email');
@@ -161,10 +180,16 @@ test('Chromium follows provider → role → consent → onboarding and confirms
     await waitFor(selector);
   };
   const start='[data-provider=kakao] button[type=submit]';
+  const kakaoImage=()=>until(()=>evaluate(`(()=>{
+    const img=document.querySelector('${start} img');
+    return img?.complete&&img.naturalWidth>0&&img.checkVisibility({opacityProperty:true,visibilityProperty:true})&&
+      img.currentSrc===location.origin+'/assets/auth/kakao-login.svg'&&img.alt==='카카오 로그인';
+  })()`),'Kakao login image');
   await cdp('Emulation.setDeviceMetricsOverride',{width:320,height:690,deviceScaleFactor:1,mobile:true});
   await visit('/admin-login','[data-action=login]');
   assert.equal(await has('[data-provider]'),false);
   await visit('/login',start);
+  await kakaoImage();
   opts.denied=true;
   await click(start);
   await waitFor('.social-notice');
@@ -174,6 +199,7 @@ test('Chromium follows provider → role → consent → onboarding and confirms
   await waitFor('[data-action=social-cancel]');
   await click('[data-action=social-cancel] button');
   await waitFor('.auth-box:has(.signup-options) [data-provider=kakao] button');
+  await kakaoImage();
   await click(start);
   await waitFor('.social-pending');
   await click('.signup-options a[href$=reviewer]');

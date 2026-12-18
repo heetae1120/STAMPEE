@@ -67,10 +67,11 @@
 
 ### 카카오 로그인
 
-1. [카카오 Developers](https://developers.kakao.com/)에서 승인된 환경의 앱을 등록하고 앱 이름, 운영 주체, 웹 플랫폼 도메인과 서비스 정보를 설정한다. 카카오 로그인을 활성화하고 REST API 키를 KAKAO_CLIENT_ID로 저장한다. Client Secret을 발급·활성화하고 KAKAO_CLIENT_SECRET에 저장한다. JavaScript 키와 구분한다.
-2. 웹 Redirect URI를 SITE/api/v1/auth/callback/kakao로 정확히 등록한다. 예를 들어 https://staging.example.invalid/api/v1/auth/callback/kakao 형식이다. 카카오 계정의 앱별 고유 ID만 사용한다. 이메일·프로필·전화번호를 필수 동의로 요청하지 않는다. OIDC는 사용하지 않는다. 추가 정보가 필요해지면 비즈 앱 전환, 사업자 등록, 동의 항목 심사와 개인정보 처리방침 요건을 먼저 확인한다.
+1. [카카오디벨로퍼스](https://developers.kakao.com/console/app)에 STAMPY 웹 서비스를 등록한다. 앱 대표 도메인은 해당 환경의 SITE다. [카카오 로그인 설정](https://developers.kakao.com/docs/ko/kakaologin/prerequisite)에서 사용 설정과 자동 연결을 켜고 OpenID Connect는 끈다. 이메일·프로필·전화번호 동의 항목은 사용하지 않는다.
+2. [앱 → 플랫폼 키 → REST API 키](https://developers.kakao.com/docs/ko/app-setting/app)에서 카카오 로그인 리다이렉트 URI로 `SITE/api/v1/auth/callback/kakao`를 정확히 등록한다. 시험용 주소는 `node scripts/staging-check.mjs https://stampy-staging.onrender.com`으로 확인한다. 같은 REST API 키를 서버의 `KAKAO_CLIENT_ID`에, 해당 키의 활성화된 카카오 로그인 클라이언트 시크릿을 `KAKAO_CLIENT_SECRET`에 저장한다. 관리자 키나 JavaScript 키를 사용하지 않는다.
 3. Supabase 기본 Kakao Provider도 검토했다. 중개 방식은 Supabase의 provider 설정에 REST API 키·secret과 대시보드가 제시하는 callback을 사용한다. 이번 방식은 [자동 계정 연결](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/auth/auth-identity-linking.mdx)을 피하기 위해 중개를 끄고 STAMPY 서버 한 곳에서만 키를 관리한다.
-4. S256 PKCE를 포함한 승인, 승인 취소, 코드 교환, /v2/user/me의 id, 이메일 미제공, 중복 연결과 재로그인을 테스트 멤버로 확인한다. 웹 REST에서 PKCE와 필수 매개변수 동작, 공식 버튼 에셋·간격과 심사 요건을 확인한 뒤 공개한다. 현재 화면은 설정 대기 및 텍스트 버튼이다.
+4. 키 저장만으로 로그인이나 가입이 열리지는 않는다. 시험 서버의 가입 정책, 카카오 앱과 콜백, 정보 수집 범위 검토 및 별도 시험 참여 코드가 필요하다. 승인된 설정에서만 일반 로그인과 가입 화면에 [카카오 공식 버튼](https://developers.kakao.com/tool/images/resource/preview/login-complete-ko.svg)을 표시한다. 관리자 로그인에는 표시하지 않는다.
+5. [사용자 정보 조회](https://developers.kakao.com/docs/ko/kakaologin/rest-api) 시 `property_keys=["has_signed_up"]`으로 범위를 제한한다. 자동 연결이면 이 필드가 생략될 수 있다. 수동 연결 대기 상태는 거부하고 앱별 회원번호를 반올림 없이 저장한다. 로컬 모의 검증과 별도로 실제 시험 계정으로 인증 취소, S256 PKCE 코드 교환, 브랜드·체험단 선택, 약관 동의, 프로필 등록, 재로그인 및 재인증을 확인한다. 토큰, 회원번호, 참여 코드, 인가 코드가 붙은 URL을 기록하지 않는다.
 
 ### 네이버 로그인
 

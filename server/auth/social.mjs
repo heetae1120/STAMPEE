@@ -9,6 +9,20 @@ const endpoints={
   naver:['https://nid.naver.com','/oauth2.0/authorize','/oauth2.0/token','https://openapi.naver.com/v1/nid/me']
 };
 
+// Kakao's member number is a JSON Long. Use the original digits so two
+// adjacent IDs above Number.MAX_SAFE_INTEGER can never resolve to one account.
+function kakaoSubject(text){
+  const profile=JSON.parse(text,(key,value,context)=>{
+    if(key==='id'&&typeof value==='number'&&/^[1-9]\d{0,18}$/.test(context.source))
+      return BigInt(context.source);
+    return value;
+  });
+  forbidden(typeof profile?.id==='bigint'&&profile.id<=9223372036854775807n);
+  // Automatic linking omits this field. Manual linking may still be pending.
+  forbidden(!Object.hasOwn(profile,'has_signed_up')||profile.has_signed_up===true);
+  return String(profile.id);
+}
+
 export function social(c,e,sec,mock){
   if(mock&&(c.hosted||c.mode!=='test'||!/^http:\/\/127\.0\.0\.1:\d+$/.test(mock)))throw Error('Invalid mock');
   const configured={};
@@ -59,7 +73,7 @@ export function social(c,e,sec,mock){
     try{
       params=oauth.validateAuthResponse(as,client,url,state);
     }catch(error){
-      if(error instanceof oauth.AuthorizationResponseError&&error.error==='access_denied'&&
+      if(error instanceof oauth.AuthorizationResponseError&&error.error==='access_denied'&&url.searchParams.getAll('error').length===1&&
          !['code','access_token','id_token','token'].some(k=>url.searchParams.has(k)))
         throw Object.assign(new Error('OAuth cancelled'),{code:'SOCIAL_CANCELLED'});
       throw error;
@@ -71,12 +85,16 @@ export function social(c,e,sec,mock){
       {...options(),additionalParameters:name==='naver'?{state}:{}});
     const result=await oauth.processAuthorizationCodeResponse(as,client,response);
     forbidden(result.token_type==='bearer'&&!result.id_token);
-    const resource=await oauth.protectedResourceRequest(result.access_token,'GET',new URL(profile),undefined,undefined,options());
+    const endpoint=new URL(profile);
+    // The user ID is always returned. Do not request email, phone or profile data.
+    if(name==='kakao')endpoint.searchParams.set('property_keys',JSON.stringify(['has_signed_up']));
+    const headers=name==='kakao'?{'content-type':'application/x-www-form-urlencoded;charset=utf-8'}:undefined;
+    const resource=await oauth.protectedResourceRequest(result.access_token,'GET',endpoint,headers,undefined,options());
     forbidden(resource.status===200&&resource.headers.get('content-type')?.includes('application/json'));
+    if(name==='kakao')return {provider:name,subject:kakaoSubject(await resource.text()),session:flow.session_id};
     const body=await resource.json();
-    if(name==='kakao')forbidden(Number.isSafeInteger(body?.id)&&body.id>0);
-    else forbidden(body?.resultcode==='00'&&typeof body.response?.id==='string'&&/^[\w=-]{1,255}$/.test(body.response.id));
-    return {provider:name,subject:name==='kakao'?String(body.id):body.response.id,session:flow.session_id};
+    forbidden(body?.resultcode==='00'&&typeof body.response?.id==='string'&&/^[\w=-]{1,255}$/.test(body.response.id));
+    return {provider:name,subject:body.response.id,session:flow.session_id};
   }
   async function hold(tx,res,identity){
     const ticket=random();
