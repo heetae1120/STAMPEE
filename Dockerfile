@@ -12,7 +12,7 @@ USER node
 ENV NODE_ENV=production PORT=3000
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s CMD ["node","scripts/health.mjs"]
-CMD ["node","server/hosted.mjs"]
+CMD ["sh","-c","if [ \"$APP_ENV\" = staging ] && [ \"$APPROVE_OWNER_INVITE\" = staging ]; then ADMIN_INVITE_EMAIL=\"$RESEND_ACCOUNT_EMAIL\" node scripts/admin-invite.mjs; fi; unset ADMIN_INVITE_EMAIL APPROVE_OWNER_INVITE; exec node server/hosted.mjs"]
 
 FROM node:24-bookworm-slim AS browser
 RUN apt-get update && apt-get install -y --no-install-recommends chromium chromium-sandbox fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
