@@ -12,6 +12,11 @@ export function ownerCheckEnabled(c,e){
     /^[A-Za-z0-9_-]{16,128}$/.test(id||'')&&!!secret?.trim()&&secret.trim()===secret&&id!==secret;
 }
 
+export function ownerTrialEnabled(c,e){
+  return ownerCheckEnabled(c,e)&&e.KAKAO_OWNER_SIGNUP==='true'&&
+    e.PUBLIC_SIGNUP_ENABLED==='false'&&e.PAYMENT_ENABLED==='false';
+}
+
 export function kakaoOwner(sec,redirect,start,verify){
   const eligible=s=>!!redirect&&s?.role==='admin'&&s.mfa_at&&s.onboarded_at&&
     !s.pending?.length&&s.adminRoles.includes('SUPER_ADMIN')&&s.permissions.includes('admin.permission.manage');
@@ -74,5 +79,5 @@ export function kakaoOwner(sec,redirect,start,verify){
     res.writeHead(303,{location,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
     res.end();
   }
-  return {begin,callback,status};
+  return {begin,callback,status,eligible,requireOwner};
 }

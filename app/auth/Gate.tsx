@@ -12,7 +12,12 @@ import {AuthNav,signupRole} from './navigation';
 type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boolean;manage:boolean;verification:string;owner:boolean;
   socialOnly?:boolean;recentSocialAuth?:boolean};
 type KakaoTest={recent:boolean;result:'success'|'cancelled'|'error'|null;cleanupFailed:boolean};
-type Status={signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest};
+type KakaoTrial={recent:boolean;pending:boolean;version:string;existing:('business'|'reviewer')[];docs:Doc[]};
+type Status={signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest;
+  trialEntry?:boolean;kakaoTrial?:KakaoTrial;trialMember?:boolean};
+const trialStart='/account#kakao-signup';
+const trialLogin='/admin-login?next='+encodeURIComponent(trialStart);
+const trialChoice='/signup?trial=kakao';
 type Fields=Record<string,string>;
 type Result={url?:string;role?:string;ready?:boolean;seed?:string;status?:string};
 type AccountData={brand?:Fields;email:string|null;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
@@ -30,6 +35,13 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 function go(path:string){
   clearMarkers();
   channel?.postMessage('refresh');
+  // A fragment-only navigation does not reload the account's old MFA state.
+  const target=new URL(path,location.href);
+  if(target.origin===location.origin&&target.pathname===location.pathname&&target.search===location.search&&target.hash){
+    history.replaceState(null,'',target.href);
+    location.reload();
+    return;
+  }
   location.replace(path);
 }
 function home(role?:string){return role==='business'?'/business':role==='admin'?'/admin':'/my'}
@@ -81,12 +93,14 @@ function Form({action,label,children,extra,done,disabled,secondary=false}:{disab
       else go('/account');
     }catch(ex){
       if(ex instanceof LocalError){fail(ex.message);reason(ex.code||'')}
-      else fail('연결이 끊겼어요. 메일함과 처리 상태를 확인한 뒤 다시 시도해 주세요.');
+      else fail(action.startsWith('kakao-')?'연결이 끊겼어요. 페이지를 새로고침해 진행 상태를 확인해 주세요.':'연결이 끊겼어요. 메일함과 처리 상태를 확인한 뒤 다시 시도해 주세요.');
     }
     finally{set(false)}
   }}>
     {children}
     {error&&<p role="alert">{error}</p>}
+    {['kakao-trial','kakao-enroll','kakao-trial-cancel'].includes(action)&&error&&
+      <a href={trialStart} onClick={event=>{event.preventDefault();go(trialStart)}}>인증 상태 확인하고 다시 시작하기</a>}
     {action==='signup'&&code==='FORBIDDEN'&&<a href="/login">인증 시간이나 참여 코드를 확인하고 다시 로그인하기</a>}
     {['DUPLICATE','VERIFY_EMAIL','DELIVERY','LINK'].includes(code)&&
       (action==='verify'||action==='signup'||action==='login'?<a href="/login?resend=1">이메일 인증 다시 요청하기</a>:
@@ -138,6 +152,20 @@ function PendingSocial({provider}:{provider:string}){
     <Form secondary action="social-cancel" label="다른 방법으로 가입" done={()=>go('/signup')}/>
   </div>;
 }
+function RoleChoices({trial}:{trial?:KakaoTrial}){
+  return <nav className="signup-options" aria-label="회원 유형 선택">
+    {(['business','reviewer'] as const).map(type=>{
+      const brand=type==='business';
+      const returning=trial?.existing.includes(type);
+      return <Link key={type} to={(trial?trialChoice+'&':'/signup?')+'role='+type}>
+        <SignupMark business={brand}/>
+        <span><b className="signup-title"><strong>{brand?'브랜드':'체험단'}</strong>{brand?'로':'으로'} {returning?'로그인':'가입'}</b>
+          {brand?'체험단을 모집하고 신청자와 리뷰를 관리해요.':'마음에 드는 체험에 신청하고 리뷰를 남겨요.'}</span>
+        <span aria-hidden="true">→</span>
+      </Link>;
+    })}
+  </nav>;
+}
 function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
   const business=role==='business';
   const title=business?'브랜드':'체험단';
@@ -171,17 +199,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
       <div className="auth-divider">또는 이메일로 가입</div>
     </>}
     <p className="signup-question">스탬피에서 어떤 활동을 하고 싶으세요?</p>
-    <nav className="signup-options" aria-label="회원 유형 선택">
-      {(['business','reviewer'] as const).map(type=>{
-        const brand=type==='business';
-        return <Link key={type} to={'/signup?role='+type}>
-          <SignupMark business={brand}/>
-          <span><b className="signup-title"><strong>{brand?'브랜드':'체험단'}</strong>{brand?'로':'으로'} 가입</b>
-            {brand?'체험단을 모집하고 신청자와 리뷰를 관리해요.':'마음에 드는 체험에 신청하고 리뷰를 남겨요.'}</span>
-          <span aria-hidden="true">→</span>
-        </Link>;
-      })}
-    </nav>
+    <RoleChoices/>
     <p>두 유형 모두 가입은 무료예요. 체험단 신청도 무료이며 브랜드 모집은 건별 과금 예정이에요. {lab&&'이 실습에서는 비용이 들지 않아요.'}</p>
   </>;
   return <>
@@ -219,7 +237,12 @@ function Login({st,admin}:{st:Status;admin:boolean}){
   const [sent,set]=useState(false);
   return <>
     <h1>{admin?'운영자 로그인':'다시 만나 반가워요!'}</h1>
-    {admin&&<p>초대받은 계정과 인증 앱이 필요합니다.</p>}
+    {admin&&<p>{st.trialEntry&&query.get('next')===trialStart?
+      '카카오 테스트 가입을 위해 최고관리자 이메일로 로그인하고 인증 앱 코드를 입력해 주세요.':'초대받은 계정과 인증 앱이 필요합니다.'}</p>}
+    {!admin&&st.trialEntry&&<div className="trial-entry">
+      <a className="btn" href={trialLogin}>카카오 테스트 가입 · 최고관리자 전용</a>
+      <p>관리자 인증을 마친 뒤 카카오로 브랜드와 체험단 가입을 시험할 수 있어요.</p>
+    </div>}
     {query.has('withdraw')&&<p role="status">{query.get('withdraw')==='WITHDRAWAL_PENDING'?'탈퇴 신청이 접수되었습니다. 미해결 업무를 검토합니다.':'탈퇴 처리가 완료되었습니다.'}</p>}
     {!admin&&<SocialResult/>}
     {(sent||query.has('sent'))&&<p role="status">요청을 받았어요. 메일함을 확인해 주세요.</p>}
@@ -243,7 +266,7 @@ function Login({st,admin}:{st:Status;admin:boolean}){
     </>}
   </>;
 }
-function Mfa({user,returnToTest=false}:{user:User;returnToTest?:boolean}){
+function Mfa({user,returnTo}:{user:User;returnTo?:string}){
   const [seed,set]=useState('');
   return <>
     <h2>인증 앱 확인</h2>
@@ -251,15 +274,16 @@ function Mfa({user,returnToTest=false}:{user:User;returnToTest?:boolean}){
       <p>인증 앱에 STAMPY를 추가하고 설정 키를 직접 입력하세요. 키는 안전하게 관리하세요.</p>
       {seed?<output>{seed}</output>:<Form action="mfa-enroll" label="설정 키 생성" done={d=>set(d.seed!)}/>}
     </>}
-    <Form action="mfa" label="인증 코드 확인" done={()=>go(returnToTest?'/account#kakao-test':destination('admin'))}>
+    <Form action="mfa" label="인증 코드 확인" done={()=>go(returnTo??destination('admin'))}>
       <label>인증 코드<input name="code" required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}"/></label>
     </Form>
   </>;
 }
-function Onboarding({user}:{user:User}){
+function Onboarding({user,trial}:{user:User;trial?:boolean}){
   const business=user.role==='business';
   return <>
     <h1>{business?'브랜드 정보 등록':'체험단 프로필'}</h1>
+    {trial&&<p className="social-notice" role="status">{business?'브랜드':'체험단'} 테스트 계정으로 로그인했어요. 프로필에는 가상 정보만 입력해 주세요.</p>}
     <Form action="onboard" label={business?'브랜드 센터 열기':'체험단 활동 시작하기'} done={()=>go(destination(user.role))}>
       <Nickname label={business?'담당자 이름':'닉네임'}/>
       {business?<><label>브랜드 또는 매장 이름<input name="organization" autoComplete="organization" maxLength={80} required/></label>
@@ -299,7 +323,7 @@ function SocialSecurity({user,account,st}:{user:User;account:AccountData;st:Stat
     <h2>소셜 계정 확인</h2>
     <p>내 정보 내려받기, 삭제 요청, 탈퇴 신청 전에는 가입한 계정으로 다시 인증하세요.</p>
     {user.recentSocialAuth&&<p className="social-notice" role="status">본인 확인을 마쳤어요. 인증 후 5분 안에 진행해 주세요.</p>}
-    {provider&&st.providers.includes(provider)?
+    {provider&&(st.providers.includes(provider)||(st.trialMember&&provider==='kakao'))?
       <Form secondary action="social" label={providerNames[provider]+'로 다시 인증하기'} extra={{provider,reauth:true}}/>:
       <p role="alert">지금은 소셜 인증을 이용할 수 없어요. 잠시 후 다시 시도해 주세요.</p>}
   </section>;
@@ -319,6 +343,73 @@ function AccountActions({user}:{user:User}){
     </details>
   </>;
 }
+function TrialCancel(){
+  return <Form secondary action="kakao-trial-cancel" label="취소하고 계정 설정으로" done={()=>go(trialStart)}/>;
+}
+function TrialStart({trial,user}:{trial:KakaoTrial;user:User}){
+  const {query}=useLocation();
+  const result=query.get('trial');
+  const heading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{
+    if(location.hash==='#kakao-signup')heading.current?.focus();
+  },[]);
+  return <section id="kakao-signup" className="social-security" aria-labelledby="trial-title">
+    <h2 id="trial-title" ref={heading} tabIndex={-1}>카카오로 테스트 가입</h2>
+    {result==='cancelled'&&<p role="status" className="social-notice">카카오 인증을 취소했어요. 다시 시작할 수 있어요.</p>}
+    {result==='error'&&<p role="alert">카카오 인증을 마치지 못했어요. 처음 사용한 브라우저에서 다시 시도해 주세요.</p>}
+    {result==='cleanup'&&<p role="alert">테스트 토큰 폐기를 확인하지 못했어요. 카카오에서 연결된 서비스를 확인해 주세요.</p>}
+    {!trial.recent?<><p className="social-notice">최고관리자 확인이 필요해요. 인증 앱에 표시된 6자리 코드를 입력하면 카카오 가입을 시작할 수 있어요.</p>
+      <Mfa user={user} returnTo={trialStart}/></>:trial.pending?<><p>카카오 인증을 마쳤어요. 테스트할 회원 유형을 선택해 주세요.</p>
+      <a className="btn" href={trialChoice}>브랜드·체험단 선택하기</a><TrialCancel/></>:<>
+      <p>카카오 로그인 후 브랜드 또는 체험단을 선택하세요. 관리자 계정에는 카카오를 연결하지 않아요.</p>
+      <p>다시 로그인할 때 계정을 찾기 위해 카카오 회원번호를 식별값으로 변환해요. 회원번호 원문과 카카오 이메일, 프로필, 토큰은 저장하지 않아요. 탈퇴가 완료되면 로그인용 식별값을 삭제해요. 동의·운영 이력은 남아요.</p>
+      <div className="auth-social">
+        <Form secondary action="kakao-trial" extra={{version:trial.version}}
+          label={<img className="kakao-login" src="/assets/auth/kakao-login.svg" width="224" height="46" alt="카카오 로그인으로 테스트 가입 시작"/>}>
+          <label><input type="checkbox" name="privacy" required/>[필수] 테스트용 회원번호 처리에 동의합니다.</label>
+        </Form>
+      </div>
+      <small>프로필에는 가상 정보만 입력하세요. 실제 결제는 진행되지 않아요.</small>
+    </>}
+  </section>;
+}
+function TrialSignup({trial,role}:{trial:KakaoTrial;role:ReturnType<typeof signupRole>}){
+  const heading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{heading.current?.focus({preventScroll:true})},[role]);
+  if(!trial.pending||!trial.recent)return <>
+    <h1 ref={heading} tabIndex={-1}>카카오 인증이 필요해요</h1>
+    <p>계정 설정에서 인증을 다시 진행해 주세요.</p>
+    <a className="btn" href={trialStart}>테스트 가입으로 돌아가기</a>
+  </>;
+  if(!role)return <>
+    <p className="auth-progress">카카오 인증 완료 · 회원 유형 선택</p>
+    <h1 ref={heading} tabIndex={-1}>어떤 유형으로 테스트할까요?</h1>
+    <RoleChoices trial={trial}/>
+    <p>카카오 계정 하나로 유형별 테스트 계정을 하나씩 만들 수 있어요. 이미 가입한 유형을 선택하면 해당 계정으로 로그인해요.</p>
+    <TrialCancel/>
+  </>;
+  const name=role==='business'?'브랜드':'체험단';
+  const returning=trial.existing.includes(role);
+  return <>
+    <p className="auth-progress">카카오 인증 완료 · 테스트 이용 동의</p>
+    <div className="signup-heading">
+      <h1 ref={heading} tabIndex={-1}>{name} 테스트 {returning?'로그인':'가입'}</h1>
+      <Link to={trialChoice}>유형 변경</Link>
+    </div>
+    <p className="social-notice">완료하면 이 브라우저에서 관리자가 로그아웃되고 {returning?'기존 ':''}{name} 테스트 계정으로 전환돼요.</p>
+    <Form action="kakao-enroll" label={name+(role==='business'?'로':'으로')+(returning?' 로그인하기':' 테스트 가입하기')}
+      extra={{role,version:trial.version}} done={data=>go(data.ready?home(data.role):'/onboarding')}>
+      <p>비공개 테스트 전용으로, 실제 결제는 진행되지 않아요. 프로필에는 가상 정보만 입력하세요.</p>
+      <p>카카오 회원번호에서 만든 식별값으로 유형별 계정을 구분해요. 관리자 계정에는 연결하지 않아요. 탈퇴가 완료되면 로그인용 식별값을 삭제하고 동의·운영 이력은 보관해요.</p>
+      {trial.docs.filter(p=>p.policy==='service'||p.policy==='privacy').map(p=>
+        <details key={p.policy}><summary>{p.title} · {p.version}</summary><p className="policy-copy">{p.body}</p></details>)}
+      <label><input name="social" type="checkbox" required/>[필수] 카카오로 {name} 테스트 계정 이용</label>
+      <label><input name="service" type="checkbox" required/>[필수] 테스트 서비스 이용약관 동의</label>
+      <label><input name="privacy" type="checkbox" required/>[필수] 테스트용 개인정보 수집·이용 동의</label>
+    </Form>
+    <TrialCancel/>
+  </>;
+}
 function KakaoDiagnostic({test}:{test:KakaoTest}){
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{
@@ -334,8 +425,12 @@ function KakaoDiagnostic({test}:{test:KakaoTest}){
     <p>처음 동의하면 카카오의 연결된 서비스에 STAMPY가 표시될 수 있어요. 테스트 후 토큰 폐기를 요청하며 회원번호는 저장하지 않아요.</p>
     {test.recent?<Form secondary action="kakao-test" label="카카오 로그인 테스트 시작">
       <small>카카오 인증을 5분 안에 마쳐 주세요. 결과는 이 기기에서 3분간 확인할 수 있어요.</small>
-    </Form>:<p className="social-notice" role="status">아래에서 인증 앱 코드를 다시 확인한 뒤 테스트를 시작해 주세요.</p>}
+    </Form>:<p className="social-notice" role="status">인증 앱 코드를 다시 확인한 뒤 테스트를 시작해 주세요.</p>}
   </section>;
+}
+function ConsentVersion({item}:{item:AccountData['history'][number]}){
+  if(item.policy==='kakao_trial')return <>카카오 시험 가입 · {item.version}</>;
+  return <>{({service:'서비스',privacy:'개인정보',marketing:'마케팅'} as Fields)[item.policy]??item.policy} · <a href={policyUrl(item.policy,item.version)}>{item.version}</a></>;
 }
 function Account({st,user}:{st:Status;user:User}){
   const {value:a,error}=useData<AccountData>('account');
@@ -346,6 +441,8 @@ function Account({st,user}:{st:Status;user:User}){
   return <>
     <h1>계정 설정</h1>
     <p>{user.nickname} · {user.socialOnly?(providerNames[a.social[0]?.provider]||'소셜')+' 계정':a.email}</p>
+    {admin&&user.manage&&st.kakaoTrial&&<TrialStart trial={st.kakaoTrial} user={user}/>}
+    {st.trialMember&&<p className="social-notice">카카오 테스트 계정이에요. 다른 유형을 시험하려면 로그아웃 후 ‘카카오 테스트 가입’에서 최고관리자로 다시 인증하세요.</p>}
     {!admin&&<SocialResult/>}
     <SocialSecurity st={st} user={user} account={a}/>
     <a href={home(user.role)}>내 서비스로 돌아가기</a>
@@ -353,7 +450,7 @@ function Account({st,user}:{st:Status;user:User}){
     <Exit/>
     {sent&&<p role="status">메일함에서 초대 또는 인증 링크를 확인하세요.</p>}
     {admin&&user.manage&&st.kakaoTest&&<KakaoDiagnostic test={st.kakaoTest}/>}
-    {admin&&<Mfa user={user} returnToTest={!!st.kakaoTest}/>}
+    {admin&&(!st.kakaoTrial||st.kakaoTrial.recent)&&<Mfa user={user} returnTo={st.kakaoTest?'/account#kakao-test':undefined}/>}
     {user.manage&&<details><summary>운영자 초대 및 계정 정지</summary>
       <Form action="admin-invite" label="운영자 초대" done={sentMail}>
         <Email/><label>역할<select name="role">{['OPERATIONS_MANAGER','CAMPAIGN_MANAGER','REVIEW_MANAGER','REWARD_MANAGER','SUPPORT_MANAGER','CONTENT_MANAGER','ANALYST','SUPER_ADMIN'].map(v=><option key={v}>{v}</option>)}</select></label>
@@ -395,7 +492,7 @@ function Account({st,user}:{st:Status;user:User}){
           <label><input type="checkbox" name="notifications" defaultChecked={a.notifications}/>활동 알림</label>
           <label><input type="checkbox" name="marketing" defaultChecked={a.history.find(r=>r.policy==='marketing')?.accepted}/>마케팅 수신</label>
         </Form>
-        {a.history.map((h,i)=><p key={i}>{({service:'서비스',privacy:'개인정보',marketing:'마케팅'} as Fields)[h.policy]??h.policy} · <a href={policyUrl(h.policy,h.version)}>{h.version}</a> · {h.accepted?'동의':'미동의 또는 철회'} · {new Date(h.recorded_at).toLocaleDateString('ko-KR')}</p>)}
+        {a.history.map((h,i)=><p key={i}><ConsentVersion item={h}/> · {h.accepted?'동의':'미동의 또는 철회'} · {new Date(h.recorded_at).toLocaleDateString('ko-KR')}</p>)}
       </details>
       <AccountActions user={user}/>
     </>}
@@ -408,7 +505,7 @@ function AccountRights({user,st}:{user:User;st:Status}){
   <SocialResult/>
   <SocialSecurity st={st} user={user} account={a}/>
   {a.email&&<p>{a.email}</p>}
-  {a.history.map((e,i)=><p key={i}><a href={policyUrl(e.policy,e.version)}>{e.policy} · {e.version}</a> · {e.accepted?'동의':'미동의 또는 철회'}</p>)}
+  {a.history.map((e,i)=><p key={i}><ConsentVersion item={e}/> · {e.accepted?'동의':'미동의 또는 철회'}</p>)}
   <Form action="preferences" label="마케팅 수신 거부">{a.notifications&&<input type="hidden" name="notifications" value="on"/>}</Form>
  </>;
 }
@@ -417,7 +514,7 @@ function Screen({path,st}:{path:string;st:Status}){
   const user=st.user,admin=path==='/admin-login';
   if(path==='/confirm')return <Confirm user={user}/>;
   if(user){
-    if(user.role==='admin'&&!user.mfa)return <><Mfa user={user}/><Exit/></>;
+    if(user.role==='admin'&&!user.mfa)return <><Mfa user={user} returnTo={path==='/account'&&location.hash==='#kakao-signup'?trialStart:undefined}/><Exit/></>;
     if(user.requiredPolicies.length&&path==='/account'&&user.ready)return <>
       <h1>계정 및 개인정보 관리</h1><AccountRights user={user} st={st}/><AccountActions user={user}/><a href={home(user.role)}>개정 정책 확인</a><Exit/>
     </>;
@@ -426,7 +523,12 @@ function Screen({path,st}:{path:string;st:Status}){
        {user.requiredPolicies.map(p=><section key={p.policy}><h2>{p.title}</h2><p>{p.effective_on} 시행</p><p className="policy-copy">{p.body}</p>
        <label><input type="checkbox" required name={'consent-'+p.policy}/>[필수] {p.title} · {p.version} 동의</label></section>)}
       </Form>{user.ready&&<a href="/account">동의하지 않고 개인정보 관리 또는 탈퇴</a>}<Exit/></>;
-    if(!user.ready)return <Onboarding user={user}/>;
+    if(!user.ready)return <Onboarding user={user} trial={st.trialMember}/>;
+    if(path==='/signup'&&query.get('trial')==='kakao'&&user.role==='admin'&&user.manage&&st.kakaoTrial){
+      const role=signupRole(query);
+      return <TrialSignup key={role} trial={st.kakaoTrial} role={role}/>;
+    }
+    if(admin&&st.kakaoTrial&&query.get('next')===trialStart)return <a className="btn" href={trialStart}>카카오 테스트 가입 계속하기</a>;
     if(path==='/account')return <Account st={st} user={user}/>;
     return <>{!admin&&<SocialResult/>}<p>현재 계정으로 이용할 수 있는 서비스를 확인하세요.</p><a href={home(user.role)}>내 서비스</a><a href="/account">계정 설정</a><Exit/></>;
   }
@@ -470,7 +572,10 @@ function SessionGate({children}:{children:ReactNode}){
       }).catch(()=>{if(required)location.reload()});
     };
     document.addEventListener('visibilitychange',check);
-    if(!st.user&&required)location.replace((path.startsWith('/admin')?'/admin-login':'/login')+'?next='+encodeURIComponent(path.startsWith('/checkout/')?'/business/orders':full));
+    if(!st.user&&required){
+      if(st.trialEntry&&path==='/account'&&location.hash==='#kakao-signup')location.replace(trialLogin);
+      else location.replace((path.startsWith('/admin')?'/admin-login':'/login')+'?next='+encodeURIComponent(path.startsWith('/checkout/')?'/business/orders':full));
+    }
     return ()=>document.removeEventListener('visibilitychange',check);
   },[st,required,full,path]);
   const navigation=st?{role:st.user?.role??null,signupEnabled:st.signupEnabled}:undefined;

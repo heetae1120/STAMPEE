@@ -1,19 +1,24 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
+import {Secret,TOTP} from 'otpauth';
 import {createHash,randomUUID} from 'node:crypto';
 import {security,random,consent} from '../server/auth/security.mjs';
+import {authentication} from '../server/auth/index.mjs';
 import {lab} from './helpers/identity.mjs';
 import {chromium,until} from './helpers/chromium.mjs';
-import {ownerCheckEnabled} from '../server/auth/kakao-owner.mjs';
+import {ownerCheckEnabled,ownerTrialEnabled} from '../server/auth/kakao-owner.mjs';
 
 const subject='9007199254740993';
 const callbackPath='/api/v1/auth/callback/kakao';
 const destination='/account#kakao-test';
+const trialDestination='/signup?trial=kakao';
+const trialConsent={privacy:true,version:'owner-v1'};
+const enrollment=role=>({...trialConsent,role,service:true,social:true});
 
 // No real identity provider, mailbox or OAuth credentials. lab() creates a
 // fresh PostgreSQL schema, and both HTTP servers listen only on loopback.
-async function fixture(t){
+async function fixture(t,trial=false){
   let app;
   const localFetch=globalThis.fetch;
   t.mock.method(globalThis,'fetch',(input,init)=>{
@@ -22,7 +27,7 @@ async function fixture(t){
     return localFetch(input,init);
   });
   const codes=new Map(),tokens=new Set(),privateValues=new Set([subject]);
-  const opts={outcome:'success',profiles:0,logouts:0};
+  const opts={outcome:'success',profiles:0,logouts:0,subject};
   const provider=createServer(async(req,res)=>{
     const url=new URL(req.url,'http://127.0.0.1'),p=url.searchParams;
     const json=(body,status=200)=>{
@@ -65,19 +70,20 @@ async function fixture(t){
     const token=/^Bearer (\S+)$/i.exec(req.headers.authorization??'')?.[1];
     if(req.method==='GET'&&url.pathname==='/kakao'&&p.size===1&&p.get('property_keys')==='["has_signed_up"]'&&tokens.has(token)){
       opts.profiles++;
-      return json({id:JSON.rawJSON(subject),has_signed_up:opts.outcome!=='error'});
+      privateValues.add(opts.subject);
+      return json({id:JSON.rawJSON(opts.subject),has_signed_up:opts.outcome!=='error'});
     }
     if(req.method==='POST'&&url.pathname==='/v1/user/logout'&&!url.search&&!req.headers.cookie&&tokens.delete(token)){
       opts.logouts++;
       if(opts.failCleanup)return json({code:-1},503);
-      return json({id:JSON.rawJSON(subject)});
+      return json({id:JSON.rawJSON(opts.subject)});
     }
     fail();
   });
   await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
   t.after(()=>provider.close());
   const mock='http://127.0.0.1:'+provider.address().port;
-  app=await lab(t,mock);
+  app=await lab(t,mock,trial);
   const {db,cookies,request,raw,runtime}=app;
   const sec=security(runtime,process.env);
   async function user(who,adminRole='SUPER_ADMIN'){
@@ -106,18 +112,29 @@ async function fixture(t){
     const data=await request(who,'/auth/status');
     privateCheck(data);
     assert.equal(data.pending,undefined);
+    if(trial){
+      assert.equal(data.signupEnabled,false);
+      assert.equal(data.socialSignupEnabled,false);
+      assert.deepEqual(data.providers,[]);
+    }
     return data;
   }
-  async function start(){
-    const response=await request('owner','/auth/kakao-test',{});
+  async function start(mode=trial?'enroll':'diagnostic'){
+    const [action,body,provider,prefix,cookie]={
+      diagnostic:['kakao-test',{},'kakao_test','kt.','stampy_kakao_flow'],
+      enroll:['kakao-trial',trialConsent,'kakao_trial','ks.','stampy_kakao_trial'],
+      reauth:['social',{provider:'kakao',reauth:true},'kakao_reauth','kr.','stampy_kakao_trial']
+    }[mode];
+    const response=await request('owner','/auth/'+action,body);
     assert.deepEqual(Object.keys(response),['url']);
     const url=new URL(response.url);
     assert.equal(url.origin,mock);
     assert.equal(url.searchParams.get('redirect_uri'),app.origin+callbackPath);
     const {rows}=await db.query("SELECT provider,session_id IS NOT NULL AS bound,subject IS NULL AS empty FROM oauth_flows WHERE digest=$1",
       [sec.digest(url.searchParams.get('state'))]);
-    assert.deepEqual(rows,[{provider:'kakao_test',bound:true,empty:true}]);
-    assert(cookies.owner.stampy_kakao_flow&&!cookies.owner.stampy_flow);
+    assert.deepEqual(rows,[{provider,bound:true,empty:true}]);
+    assert(url.searchParams.get('state').startsWith(prefix));
+    assert(cookies.owner[cookie]&&!cookies.owner.stampy_flow);
     const result=await fetch(url,{redirect:'manual'});
     assert.equal(result.status,302);
     const cb=new URL(result.headers.get('location'));
@@ -132,14 +149,16 @@ async function fixture(t){
     privateCheck([[...result.headers],await result.text()]);
     return result.headers.get('location');
   }
-  return {...app,owner,user,session,start,finish,status,opts,privateCheck};
+  return {...app,mock,owner,user,session,start,finish,status,opts,privateCheck};
 }
 
 const diagnostic=(result=null,cleanupFailed=false,recent=true)=>({result,cleanupFailed,recent});
 test('Kakao diagnostic cannot be enabled on production or an unreviewed site with keys and a flag',()=>{
   const e={KAKAO_ADMIN_TEST:'true',KAKAO_CLIENT_ID:random(),KAKAO_CLIENT_SECRET:random()};
   for(const mode of ['staging','production','test']){
-    assert.equal(ownerCheckEnabled({mode,hosted:true,selected:{PAYMENT:'disabled'}},e),false);
+    const runtime={mode,hosted:true,selected:{PAYMENT:'disabled'}};
+    assert.equal(ownerCheckEnabled(runtime,e),false);
+    assert.equal(ownerTrialEnabled(runtime,{...e,PUBLIC_SIGNUP_ENABLED:'false',PAYMENT_ENABLED:'false',KAKAO_OWNER_SIGNUP:'true'}),false);
   }
 });
 test('Kakao diagnostic requires a verified SUPER_ADMIN with recent MFA',async t=>{
@@ -157,6 +176,9 @@ test('Kakao diagnostic requires a verified SUPER_ADMIN with recent MFA',async t=
   }
   assert.equal((await status('analyst')).user.manage,true);
   assert.deepEqual((await status()).kakaoTest,diagnostic());
+  assert.equal((await status()).kakaoTrial,undefined);
+  await request('owner','/auth/kakao-trial',trialConsent,403);
+  await request('owner','/auth/kakao-enroll',enrollment('business'),403);
   await request('owner','/auth/social',{provider:'kakao'},403);
   await db.query("UPDATE login_sessions SET mfa_at=now()-interval '11 minutes' WHERE account_id=$1",[owner]);
   assert.deepEqual((await status()).kakaoTest,diagnostic(null,false,false));
@@ -267,6 +289,273 @@ test('Chromium shows the Kakao diagnostic result on the owner account page',asyn
   privateCheck(await evaluate('[location.href,document.body.innerText,localStorage,sessionStorage]'));
   assert.equal(opts.profiles,1);
   assert.equal(opts.logouts,1);
+  assert(await widthFits());
+  assert.deepEqual(exceptions,[]);
+});
+
+test('Private Kakao trial keeps public login and signup closed and requires a consenting, recently verified owner',async t=>{
+  const {owner,user,session,status,request,raw,db}=await fixture(t,true);
+  await user('analyst','ANALYST');
+  await user('reviewer',null);
+  await session('beforeMfa',owner,false);
+  const decline=async(who,path,body,allowed)=>{
+    const response=await raw(who,'/auth/'+path,body);
+    assert(allowed.includes(response.status),path+' returned '+response.status);
+    await response.body.cancel();
+  };
+  for(const who of ['guest','reviewer','analyst','beforeMfa']){
+    assert.equal((await status(who)).kakaoTrial,undefined);
+    const allowed=who==='guest'?[401,403]:[403];
+    await decline(who,'kakao-trial',trialConsent,allowed);
+    await decline(who,'kakao-enroll',enrollment('reviewer'),allowed);
+  }
+  for(const provider of ['kakao','naver']){
+    await decline('guest','social',{provider},[403,503]);
+    await decline('guest','signup',{...enrollment('reviewer'),socialOnly:true,provider},[403]);
+  }
+  const {kakaoTrial}=await status();
+  assert.equal(kakaoTrial.version,trialConsent.version);
+  assert.equal(kakaoTrial.recent,true);
+  assert.equal(kakaoTrial.pending,false);
+  await request('owner','/auth/kakao-trial',{...trialConsent,privacy:false},422);
+  await request('owner','/auth/kakao-trial',{...trialConsent,version:'outdated'},422);
+  await request('owner','/auth/kakao-enroll',enrollment('business'),403);
+  await db.query("UPDATE login_sessions SET mfa_at=now()-interval '11 minutes' WHERE account_id=$1",[owner]);
+  assert.equal((await status()).kakaoTrial.recent,false);
+  await request('owner','/auth/kakao-trial',trialConsent,403);
+  assert.equal((await db.query('SELECT 1 FROM oauth_flows')).rowCount,0);
+});
+
+test('Private Kakao authorization rejects cancellation, failed profiles, another session and expired MFA',async t=>{
+  const {owner,session,cookies,status,start,finish,opts,db,request}=await fixture(t,true);
+  await session('second',owner);
+  for(const outcome of ['cancelled','error']){
+    opts.outcome=outcome;
+    assert.notEqual(await finish(await start()),trialDestination);
+    assert.equal((await status()).kakaoTrial.pending,false);
+  }
+  opts.outcome='success';
+  const wrong=await start();
+  cookies.second={...cookies.owner,stampy_sid:cookies.second.stampy_sid};
+  assert.notEqual(await finish(wrong,'second'),trialDestination);
+  assert.equal((await status('second')).kakaoTrial.pending,false);
+  const expired=await start();
+  await db.exec("UPDATE oauth_flows SET expires_at=now()-interval '1 second'");
+  assert.notEqual(await finish(expired),trialDestination);
+  const stale=await start();
+  await db.exec("UPDATE login_sessions SET mfa_at=now()-interval '11 minutes'");
+  assert.notEqual(await finish(stale),trialDestination);
+  await request('owner','/auth/kakao-enroll',enrollment('reviewer'),403);
+  assert.equal(opts.profiles,1);
+  assert.equal((await db.query('SELECT 1 FROM members')).rowCount,1);
+  assert.equal((await db.query('SELECT 1 FROM social_identities')).rowCount,0);
+});
+
+test('Owner trial ticket is isolated from the diagnostic, tied to the original session, and checked again at enrollment',async t=>{
+  const {owner,session,cookies,status,start,finish,request,db,privateCheck}=await fixture(t,true);
+  const enroll=who=>request(who,'/auth/kakao-enroll',enrollment('business'),403);
+  assert.equal(await finish(await start('diagnostic')),destination);
+  await enroll('owner');
+  await session('second',owner);
+  assert.equal(await finish(await start()),trialDestination);
+  assert.equal((await status()).kakaoTrial.pending,true);
+  cookies.second={...cookies.owner,stampy_sid:cookies.second.stampy_sid};
+  assert.equal((await status('second')).kakaoTrial.pending,false);
+  await enroll('second');
+  const body=enrollment('business');
+  for(const override of [{role:'admin'},{service:false},{privacy:false},{social:false},{version:'stale'}]){
+    await request('owner','/auth/kakao-enroll',{...body,...override},422);
+  }
+  assert.equal((await status()).kakaoTrial.pending,true);
+  await db.exec("UPDATE oauth_flows SET expires_at=now()-interval '1 second'");
+  await enroll('owner');
+  assert.equal((await status()).kakaoTrial.pending,false);
+  assert.equal(await finish(await start()),trialDestination);
+  await db.query("UPDATE admin_role_assignments SET role_id='ANALYST' WHERE account_id=$1",[owner]);
+  await enroll('owner');
+  assert.equal((await status()).kakaoTrial,undefined);
+  assert.equal((await db.query('SELECT 1 FROM members')).rowCount,1);
+  privateCheck((await db.query('SELECT * FROM audit_events')).rows);
+});
+
+test('One Kakao identity can enter separate brand and reviewer trials without modifying the owner or public identity',async t=>{
+  const {owner,user,session,cookies,status,start,finish,request,db,privateCheck,opts}=await fixture(t,true);
+  const existing=await user('regular',null);
+  await db.query("INSERT INTO social_identities(provider,subject,account_id) VALUES('kakao',$1,$2)",[subject,existing]);
+  const profiles=new Map();
+  for(const role of ['business','reviewer','business','reviewer']){
+    if(profiles.size)await session('owner',owner);
+    assert.equal(await finish(await start()),trialDestination);
+    const data=await status();
+    assert.equal(data.user.id,owner);
+    assert.equal(data.kakaoTrial.pending,true);
+    cookies.replay={...cookies.owner};
+    privateCheck(await request('owner','/auth/kakao-enroll',enrollment(role)));
+    const {user:member,kakaoTrial}=await status();
+    assert.equal(kakaoTrial,undefined);
+    assert.equal(member.role,role);
+    assert.equal(member.socialOnly,true);
+    assert.equal(member.ready,profiles.has(role));
+    assert(!member.manage&&!member.mfa);
+    assert(![existing,owner].includes(member.id));
+    assert.equal((await status('replay')).user,null);
+    await request('replay','/auth/kakao-enroll',enrollment(role),403);
+    assert(!cookies.owner.stampy_kakao_trial);
+    if(profiles.has(role))assert.equal(member.id,profiles.get(role));
+    else{
+      assert(![...profiles.values()].includes(member.id));
+      profiles.set(role,member.id);
+      await request('owner','/auth/onboard',{nickname:'시험계정',organization:'브랜드 시험',region:'서울'});
+    }
+    assert.equal((await status()).user.ready,true);
+    await request('owner','/admin/console/inbox',undefined,403);
+    const account=await request('owner','/auth/account');
+    privateCheck(account);
+    assert.equal(account.email,null);
+    assert.equal(account.teams.length,role==='business'?1:0);
+    for(const policy of ['service','privacy'])assert(account.history.some(p=>p.policy===policy&&p.accepted));
+    assert(!account.history.some(p=>p.policy==='marketing'&&p.accepted));
+    await request('owner','/auth/logout',{});
+  }
+  assert.equal(opts.profiles,4);
+  assert.equal(opts.logouts,4);
+  assert.equal((await db.query('SELECT 1 FROM members')).rowCount,4);
+  assert.equal((await db.query('SELECT 1 FROM oauth_flows')).rowCount,0);
+  assert.equal((await db.query('SELECT 1 FROM social_identities WHERE account_id=$1',[owner])).rowCount,0);
+  const identities=(await db.query('SELECT subject FROM social_identities WHERE account_id<>$1',[existing])).rows;
+  privateCheck(identities);
+  assert.equal(new Set(identities.map(row=>row.subject)).size,2);
+  privateCheck((await db.query('SELECT * FROM audit_events')).rows);
+  await session('owner',owner);
+  assert.equal((await status()).user.role,'admin');
+});
+
+test('Signup pause blocks each private signup stage and disabling trial mode invalidates only the trial session',async t=>{
+  const {db,runtime,mock,owner,session,start,finish,status,request,opts}=await fixture(t,true);
+  const pause=value=>db.query("UPDATE platform_settings SET value=$1::jsonb WHERE key='pause.signup'",[value]);
+  const callback=await start();
+  await pause(true);
+  assert.equal((await status()).kakaoTrial,undefined);
+  assert.equal((await status('guest')).trialEntry,undefined);
+  await request('owner','/auth/kakao-trial',trialConsent,503);
+  assert.notEqual(await finish(callback),trialDestination);
+  assert.equal(opts.profiles,0);
+  await pause(false);
+  assert.equal(await finish(await start()),trialDestination);
+  const body=enrollment('reviewer');
+  await pause(true);
+  await request('owner','/auth/kakao-enroll',body,503);
+  assert.equal((await db.query('SELECT 1 FROM members')).rowCount,1);
+  await pause(false);
+  await request('owner','/auth/kakao-enroll',body);
+  assert.equal((await status()).user.role,'reviewer');
+  await session('another',owner);
+  // Simulate startup after the separate public Kakao provider becomes available.
+  await authentication(db,runtime,{mock,trial:false});
+  assert.equal((await status()).user,null);
+  assert.equal((await status('another')).user.id,owner);
+  assert.equal((await db.query('SELECT 1 FROM social_identities')).rowCount,1);
+});
+
+test('Trial fails closed on unconfirmed revocation, cancellation and replay, and rechecks the enrolled Kakao identity',async t=>{
+  const {cookies,start,finish,request,db,privateCheck,opts,status}=await fixture(t,true);
+  opts.failCleanup=true;
+  assert.notEqual(await finish(await start()),trialDestination);
+  assert.equal((await status()).kakaoTrial.pending,false);
+  opts.failCleanup=false;
+  const callback=await start();
+  const before={...cookies.owner};
+  assert.equal(await finish(callback),trialDestination);
+  privateCheck((await db.query('SELECT * FROM oauth_flows')).rows);
+  await request('owner','/auth/kakao-trial-cancel',{});
+  assert.equal((await status()).kakaoTrial.pending,false);
+  cookies.owner=before;
+  assert.notEqual(await finish(callback),trialDestination);
+  const body=enrollment('reviewer');
+  await request('owner','/auth/kakao-enroll',body,403);
+  assert.equal(await finish(await start()),trialDestination);
+  await request('owner','/auth/kakao-enroll',body);
+  await request('owner','/auth/onboard',{nickname:'인증시험',region:'서울'});
+  const member=(await status()).user.id;
+  opts.subject='9007199254740992';
+  assert.equal(await finish(await start('reauth')),'/account?social=error');
+  assert.equal((await status()).user.recentSocialAuth,false);
+  opts.subject=subject;
+  assert.equal(await finish(await start('reauth')),'/account?reauth=1');
+  const {user}=await status();
+  assert.equal(user.id,member);
+  assert.equal(user.recentSocialAuth,true);
+  assert.equal((await db.query('SELECT 1 FROM social_identities')).rowCount,1);
+  privateCheck((await db.query('SELECT * FROM audit_events')).rows);
+  const withdrawn=await request('owner','/auth/withdraw',{confirm:true});
+  assert.equal(withdrawn.status,'WITHDRAWN');
+  assert.equal((await db.query('SELECT 1 FROM social_identities')).rowCount,0);
+  assert.equal((await status()).user,null);
+});
+
+test('Chromium 360px enters private Kakao signup, chooses a brand and reaches the new member profile',async t=>{
+  const {origin,cookies,privateCheck,opts}=await fixture(t,true);
+  const {cdp,click,waitFor,has,evaluate,widthFits,exceptions}=await chromium(t,null,{origin});
+  await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:760,deviceScaleFactor:1,mobile:true});
+  await cdp('Network.setCookie',{url:origin,name:'stampy_sid',value:cookies.owner.stampy_sid,httpOnly:true,sameSite:'Lax'});
+  await cdp('Page.navigate',{url:origin+'/account'});
+  const trial='form[data-action=kakao-trial]',enroll='form[data-action=kakao-enroll]';
+  await waitFor(trial+' [name=privacy]');
+  assert.equal(await has(trial+' [name=privacy]:checked'),false);
+  await click(trial+' [name=privacy]');
+  await click(trial+' button[type=submit]');
+  await until(()=>evaluate("location.pathname+location.search==='/signup?trial=kakao'"),'private role choice');
+  await waitFor('a[href*="role=business"]');
+  assert(await has('a[href*="role=reviewer"]'));
+  assert(await widthFits());
+  await click('a[href*="role=business"]');
+  await waitFor(enroll+' [name=service]');
+  assert.equal(await has(enroll+' input:checked, input[type=email], input[type=password]'),false);
+  for(const name of ['service','privacy','social'])await click(enroll+' [name='+name+']');
+  assert(await widthFits());
+  await click(enroll+' button[type=submit]');
+  await waitFor('[data-action=onboard] [name=organization]');
+  assert.equal(await evaluate('location.pathname'),'/onboarding');
+  privateCheck(await evaluate('[location.href,document.body.innerText,localStorage,sessionStorage]'));
+  assert.equal(opts.profiles,1);
+  assert.equal(opts.logouts,1);
+  assert(await widthFits());
+  assert.deepEqual(exceptions,[]);
+});
+
+test('Private entry routes guests to the admin gate and an owner can renew MFA and join as reviewer',async t=>{
+  const {origin,cookies,db,owner,runtime}=await fixture(t,true);
+  const {cdp,click,waitFor,has,fill,evaluate,widthFits,exceptions}=await chromium(t,null,{origin});
+  const start='/account#kakao-signup';
+  const admin='/admin-login?next='+encodeURIComponent(start);
+  await cdp('Page.navigate',{url:origin+start});
+  await waitFor('form[data-action=login]');
+  assert.equal(await evaluate('location.pathname+location.search'),admin);
+  assert.equal(await has('[data-action=kakao-trial]'),false);
+  const seed=new Secret({size:20}).base32;
+  await db.query('UPDATE members SET factor=$2 WHERE account_id=$1',[owner,security(runtime,process.env).encrypt(owner,seed)]);
+  await db.query("UPDATE login_sessions SET mfa_at=now()-interval '12 minutes' WHERE account_id=$1",[owner]);
+  await cdp('Network.setCookie',{url:origin,name:'stampy_sid',value:cookies.owner.stampy_sid,httpOnly:true,sameSite:'Lax'});
+  await cdp('Page.navigate',{url:origin+start});
+  const mfa='#kakao-signup [data-action=mfa]';
+  await waitFor(mfa+' [name=code]');
+  await fill(mfa+' [name=code]',new TOTP({secret:seed}).generate());
+  await click(mfa+' button[type=submit]');
+  const trial='form[data-action=kakao-trial]',enroll='form[data-action=kakao-enroll]';
+  await waitFor(trial+' [name=privacy]');
+  assert.equal(await evaluate('location.pathname+location.hash'),start);
+  await click(trial+' [name=privacy]');
+  await click(trial+' button[type=submit]');
+  await waitFor('a[href*="role=reviewer"]');
+  await click('a[href*="role=reviewer"]');
+  await waitFor(enroll+' [name=service]');
+  for(const name of ['service','privacy','social'])await click(enroll+' [name='+name+']');
+  await click(enroll+' button[type=submit]');
+  await waitFor('[data-action=onboard] [name=nickname]');
+  assert.equal(await has('[name=organization]'),false);
+  await fill('[name=nickname]','체험테스트');
+  await click('[data-action=onboard] button[type=submit]');
+  await until(()=>evaluate("location.pathname==='/my'"),'reviewer home');
   assert(await widthFits());
   assert.deepEqual(exceptions,[]);
 });

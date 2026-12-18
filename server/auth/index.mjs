@@ -12,7 +12,7 @@ import {registry} from '../compliance/provider.mjs';
 import {conversion,stopTracking,guard,bindTracking,paused} from '../measurement.mjs';
 import {signupPolicies,reaccept} from '../compliance/policies.mjs';
 import {access} from '../compliance/common.mjs';
-import {security,forbidden,needed,recent,oneRow} from './security.mjs';
+import {security,forbidden,needed,recent,oneRow,sessionProvider} from './security.mjs';
 import {identityProvider,deny} from './provider.mjs';
 import {social} from './social.mjs';
 import {address,password,register,links,findMember,onboard,withdraw,preferences,details,impacts} from './accounts.mjs';
@@ -43,7 +43,7 @@ export async function approvedPolicies(tx,versions){
   }
   return true;
 }
-export async function authentication(db,c,{env=process.env,mock}={}){
+export async function authentication(db,c,{env=process.env,mock,trial=false}={}){
   if(!db.native)throw Error('Native PostgreSQL required');
   const provider=identityProvider(c,env);
   if(c.hosted){
@@ -63,7 +63,9 @@ export async function authentication(db,c,{env=process.env,mock}={}){
   const sec={...security(c,env),origin:c.origin};
   const vault={...sec,objects:evidenceStorage(c,env)};
   const lookup=registry(c,env);
-  const oauth=social(c,env,sec,mock);
+  const oauth=social(c,env,sec,mock,trial);
+  const privateTrial=oauth.trial;
+  const sessions=privateTrial.enabled?privateTrial.sessionProviders:oauth.enabled;
   const {issue,use}=links(sec,provider);
   // A real provider in staging is restricted to invited testers. A social ticket
   // proves the provider identity only, never ownership of an email address.
@@ -89,8 +91,8 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     // Do not resurrect social-only sessions when a disabled provider returns.
     await tx.query(`DELETE FROM login_sessions l USING members m WHERE m.account_id=l.account_id
       AND m.social_verified_at IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM social_identities i WHERE i.account_id=l.account_id AND i.provider=ANY($1::text[])
-      )`,[oauth.enabled]);
+        SELECT 1 FROM social_identities i WHERE i.account_id=l.account_id AND ${sessionProvider}=ANY($1::text[])
+      )`,[sessions]);
     for(const {id} of STICKERS)await tx.query('INSERT INTO sticker_defs VALUES($1) ON CONFLICT DO NOTHING',[id]);
   });
 
@@ -133,13 +135,15 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     return {role:s.role,ready:!!s.onboarded_at};
   }
   async function callback(req,res,url,providerName){
+    if(providerName==='kakao'&&url.searchParams.getAll('state').some(v=>v.startsWith('ks.')||v.startsWith('kr.')))
+      return privateTrial.callback(db,req,res,url);
     if(providerName==='kakao'&&url.searchParams.getAll('state').some(v=>v.startsWith('kt.')))
       return oauth.owner.callback(db,req,res,url);
     let location='/login?social=error',reauth=false;
     try{
       const identity=await oauth.exchange(db,req,url,providerName);
       location=await db.transaction(async tx=>{
-        const s=await sec.load(tx,req,false,oauth.enabled);
+        const s=await sec.load(tx,req,false,sessions);
         if(identity.session){
           full(s,!!s?.social_verified_at);
           forbidden(identity.session===s.sid&&s.role!=='admin');
@@ -177,7 +181,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     res.end();
   }
   async function actor(tx,req,path,required){
-    const s=await sec.load(tx,req,req.method==='GET'&&path==='/admin/console/dashboard',oauth.enabled);
+    const s=await sec.load(tx,req,req.method==='GET'&&path==='/admin/console/dashboard',sessions);
     tx.vault=vault;
     tx.registry=lookup;
     tx.member=s;
@@ -202,7 +206,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
     const reads=['status','account','impact'];
     requireThat(get?reads.includes(action):req.method==='POST'&&!reads.includes(action),'요청을 확인해 주세요.',405);
     if(!get&&!['logout','logout-all'].includes(action)){
-      requireThat(['signup','admin-accept','login','resend','forgot','verify','reset','social','social-cancel','kakao-test','mfa-enroll','mfa',
+      requireThat(['signup','admin-accept','login','resend','forgot','verify','reset','social','social-cancel','kakao-test','kakao-trial','kakao-enroll','kakao-trial-cancel','mfa-enroll','mfa',
         'reconsent','onboard','join','revoke','admin-invite','suspend','restore','brand-profile','password','team','switch','preferences','email','change',
         'unlink','withdraw'].includes(action),'요청을 확인해 주세요.',404,'NOT_FOUND');
       const email=typeof b.email==='string'?b.email.trim().toLowerCase():null;
@@ -222,12 +226,14 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         tx.intent=intent;
       }
       tx.requestId=requestId;
-      const s=await sec.load(tx,req,false,oauth.enabled);
+      const s=await sec.load(tx,req,false,sessions);
       tx.vault=vault;
       if(action==='status'){
-        const signupEnabled=await signupReady(tx,c,env)&&!await paused(tx,'signup');
+        const signupEnabled=!privateTrial.enabled&&await signupReady(tx,c,env)&&!await paused(tx,'signup');
         const {docs,version}=signupEnabled?await signupPolicies(tx):{};
         return {user:status(s),signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
+          trialEntry:privateTrial.enabled&&!s&&!await paused(tx,'signup')||undefined,
+          trialMember:privateTrial.isMember(s)||undefined,kakaoTrial:await privateTrial.status(tx,req,s),
           kakaoTest:oauth.owner.status(req,s),policy:signupEnabled?version:null,docs:signupEnabled?docs:[]};
       }
       if(s&&['account','brand-profile','onboard','email','change','password','preferences','withdraw','unlink'].includes(action))
@@ -236,7 +242,7 @@ export async function authentication(db,c,{env=process.env,mock}={}){
       if(action==='social-cancel')return oauth.cancel(tx,req,res);
       if(action==='signup'){
         await guard(tx,'signup');
-        requireThat(await signupReady(tx,c,env),'필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
+        requireThat(!privateTrial.enabled&&await signupReady(tx,c,env),'필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
         forbidden(!s);
         const identity=b.social===true&&await oauth.pending(tx,req,true);
         if(b.social===true)forbidden(identity&&(!c.hosted||socialOnly));
@@ -296,6 +302,12 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         }
         return ok;
       }
+      if(action==='kakao-trial')return privateTrial.begin(tx,res,s,b);
+      if(action==='kakao-trial-cancel')return privateTrial.cancel(tx,res,s);
+      if(action==='kakao-enroll'){
+        const member=await privateTrial.enroll(tx,req,s,b,oauth.link);
+        return signIn(tx,req,res,member);
+      }
       if(action==='social'){
         if(s){
           full(s,!!s.social_verified_at);
@@ -304,6 +316,10 @@ export async function authentication(db,c,{env=process.env,mock}={}){
             forbidden(b.reauth===true&&!b.link&&await oneRow(tx,
               'SELECT 1 FROM social_identities WHERE account_id=$1 AND provider=$2',[s.account_id,b.provider]));
             await tx.query('UPDATE login_sessions SET social_reauth_at=NULL WHERE id=$1',[s.sid]);
+            if(privateTrial.isMember(s)){
+              forbidden(b.provider==='kakao');
+              return privateTrial.recheck(tx,res,s);
+            }
           }else{
             forbidden(b.link===true&&!b.reauth);
             await provider.check(s,b.password);
@@ -399,6 +415,8 @@ export async function authentication(db,c,{env=process.env,mock}={}){
         if(action==='withdraw')forbidden(b.confirm===true);
         if(action==='withdraw')await stopTracking(tx,id);
         const response=action==='withdraw'?await withdraw(tx,id):ok;
+        if(response.status==='WITHDRAWN'&&privateTrial.isMember(s))
+          await tx.query("DELETE FROM social_identities WHERE account_id=$1 AND provider='kakao' AND subject LIKE 'trial:%'",[id]);
         await invalidate(tx,id,req,res);
         return response;
       }

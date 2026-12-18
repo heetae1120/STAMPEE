@@ -10,6 +10,10 @@ export const needed=ok=>requireThat(ok,'다시 로그인해 주세요.',401,'AUT
 export const recent=s=>requireThat(s.recent,'계정 설정에서 인증 앱 코드를 다시 확인해 주세요.',403,'MFA_REQUIRED');
 export const oneRow=async(tx,sql,params)=>(await tx.query(sql,params)).rows[0];
 export const consent=recordConsent;
+// A trial identity is accepted only in the private trial. A public Kakao
+// release must not revive a session backed by an owner trial identifier.
+export const sessionProvider=`CASE WHEN i.provider='kakao' AND i.subject LIKE 'trial:%'
+  THEN 'kakao_trial' ELSE i.provider END`;
 export function security(c,e){
   const secret=e.SESSION_SECRET,key=e.ENCRYPTION_KEY;
   if(![secret,key].every(v=>/^[a-f0-9]{64}$/i.test(v))||secret.toLowerCase()===key.toLowerCase())throw Error('Require independent 32-byte keys');
@@ -56,7 +60,7 @@ export function security(c,e){
     };
     await check('ip:'+req.socket.remoteAddress,strict?30:100);
     if(subject){
-      const sessionAction=['mfa','mfa-enroll','password','change','email','social','kakao-test','unlink','withdraw','team','admin-invite','suspend','restore','brand-profile'].includes(action);
+      const sessionAction=['mfa','mfa-enroll','password','change','email','social','kakao-test','kakao-trial','kakao-trial-cancel','kakao-enroll','unlink','withdraw','team','admin-invite','suspend','restore','brand-profile'].includes(action);
       const owner=sessionAction&&await oneRow(db,'SELECT account_id FROM login_sessions WHERE digest=$1 AND expires_at>now()',[digest(subject)]);
       await check('subject:'+(owner?.account_id||subject),strict?4:10);
     }
@@ -83,7 +87,7 @@ export function security(c,e){
       CASE WHEN m.role='admin' THEN interval '30 minutes' ELSE interval '7 days' END
       AND m.status='ACTIVE' AND (m.verified_at IS NOT NULL OR
         (m.social_verified_at IS NOT NULL AND a.auth_subject IS NULL AND
-          EXISTS(SELECT 1 FROM social_identities i WHERE i.account_id=m.account_id AND i.provider=ANY($2::text[]))))
+          EXISTS(SELECT 1 FROM social_identities i WHERE i.account_id=m.account_id AND ${sessionProvider}=ANY($2::text[]))))
       AND (m.role<>'business' OR m.onboarded_at IS NULL OR (o.state IN ('pending','verified')
         AND EXISTS(SELECT 1 FROM memberships WHERE organization_id=l.organization_id AND account_id=m.account_id)))
       ${locks}`,[digest(token),providers]);
@@ -103,6 +107,7 @@ export function security(c,e){
     set(res,'flow');
     set(res,'kakao_flow');
     set(res,'kakao_result');
+    set(res,'kakao_trial');
   }
   async function rotate(tx,req,res,s,org=null,mfa=false,socialReauth=false){
     await logout(tx,req,res);

@@ -87,3 +87,12 @@
   padding: var(--s-3); border-radius: var(--r-sm); color: var(--info-ink); background: var(--info-l);
 }
 .auth-box [role=alert] { background: var(--bad-l); }
+
+.trial-entry { display: grid; gap: var(--s-2); min-width: 0; padding-bottom: var(--s-4); border-bottom: 1px dashed var(--line-strong); }
+.trial-entry .btn { white-space: normal; padding: var(--s-3); line-height: 1.5; text-align: center; }
+.trial-entry p, .auth-box [data-action="kakao-enroll"] p { margin: 0; }
+.auth-box #kakao-signup { border-top: 2px solid var(--ink); }
+#trial-title { scroll-margin-top: calc(var(--s-7) + var(--s-7)); }
+.auth-box :is(#kakao-signup, [data-action="kakao-enroll"]) input[type=checkbox] { flex-shrink: 0; }
+#kakao-signup .auth-social { width: 100%; }
+#kakao-signup .btn:has(.kakao-login) { width: min(100%, 17rem); justify-self: center; }

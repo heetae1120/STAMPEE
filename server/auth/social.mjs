@@ -3,7 +3,8 @@ import * as oauth from 'oauth4webapi';
 import {callbacks} from '../providers.mjs';
 import {choice,requireThat} from '../validation.mjs';
 import {random,forbidden,oneRow} from './security.mjs';
-import {kakaoOwner,ownerCheckEnabled} from './kakao-owner.mjs';
+import {kakaoOwner,ownerCheckEnabled,ownerTrialEnabled} from './kakao-owner.mjs';
+import {kakaoTrial} from './kakao-trial.mjs';
 
 const endpoints={
   kakao:['https://kauth.kakao.com','/oauth/authorize','/oauth/token','https://kapi.kakao.com/v2/user/me'],
@@ -24,14 +25,16 @@ function kakaoSubject(text){
   return String(profile.id);
 }
 
-export function social(c,e,sec,mock){
+export function social(c,e,sec,mock,trialMock=false){
   if(mock&&(c.hosted||c.mode!=='test'||!/^http:\/\/127\.0\.0\.1:\d+$/.test(mock)))throw Error('Invalid mock');
+  if(trialMock&&!mock)throw Error('Private fixture requires loopback OAuth');
+  const trialEnabled=mock?trialMock:ownerTrialEnabled(c,e);
   const configured={};
   let testClient;
   for(const [name,[issuer,authorize,token,profile]] of Object.entries(endpoints)){
     const prefix=name.toUpperCase();
     const id=e[prefix+'_CLIENT_ID'],secret=e[prefix+'_CLIENT_SECRET'];
-    const enabled=mock||stagingSocialApproved(c,e,name)&&id&&secret;
+    const enabled=!trialEnabled&&(mock||stagingSocialApproved(c,e,name)&&id&&secret);
     const diagnostic=name==='kakao'&&(mock||ownerCheckEnabled(c,e));
     if(!enabled&&!diagnostic)continue;
     const settings={
@@ -47,12 +50,12 @@ export function social(c,e,sec,mock){
     requireThat(configured[name],'소셜 로그인 설정이 필요해요.',503,'NOT_CONFIGURED');
     return configured[name];
   }
-  async function start(tx,res,name,s,settings,diagnostic){
+  async function start(tx,res,name,s,settings,flow){
     const {as,client,redirect,pkce}=settings;
-    const state=(diagnostic?'kt.':'')+oauth.generateRandomState(),browser=random(),verifier=oauth.generateRandomCodeVerifier();
+    const state=(flow?.prefix??'')+oauth.generateRandomState(),browser=random(),verifier=oauth.generateRandomCodeVerifier();
     const url=new URL(as.authorization_endpoint);
     url.search=new URLSearchParams({response_type:'code',client_id:client.client_id,redirect_uri:redirect,state});
-    if(diagnostic||s?.social_verified_at){
+    if(flow||s?.social_verified_at){
       if(name==='kakao')url.searchParams.set('prompt','login');
       else url.searchParams.set('auth_type','reauthenticate');
     }
@@ -62,11 +65,11 @@ export function social(c,e,sec,mock){
     }
     await tx.query(`INSERT INTO oauth_flows(digest,browser,provider,session_id,verifier,expires_at)
       VALUES($1,$2,$3,$4,$5,now()+interval '5 minutes')`,
-      [sec.digest(state),sec.digest(browser),diagnostic?'kakao_test':name,s?.sid,pkce?sec.encrypt(state,verifier):null]);
-    sec.set(res,diagnostic?'kakao_flow':'flow',browser,300);
+      [sec.digest(state),sec.digest(browser),flow?.provider??name,s?.sid,pkce?sec.encrypt(state,verifier):null]);
+    sec.set(res,flow?.cookie??'flow',browser,300);
     return {url:url.href};
   }
-  const begin=(tx,res,name,s)=>start(tx,res,name,s,provider(name),false);
+  const begin=(tx,res,name,s)=>start(tx,res,name,s,provider(name));
   async function exchange(db,req,url,name){
     const settings=provider(name);
     forbidden(url.origin+url.pathname===settings.redirect && url.searchParams.getAll('state').length===1);
@@ -112,28 +115,31 @@ export function social(c,e,sec,mock){
     forbidden(body?.resultcode==='00'&&typeof body.response?.id==='string'&&/^[\w=-]{1,255}$/.test(body.response.id));
     return body.response.id;
   }
-  // The test client is never registered as a login provider. Its subject is
-  // checked in memory and never returned to the membership or linking code.
-  const owner=kakaoOwner(sec,testClient?.redirect,
-    (tx,res,s)=>start(tx,res,'kakao',s,testClient,true),
-    async(url,flow,report)=>{
-      const result=await token(testClient,url,'kakao',flow);
-      let subject;
+  // Isolated client, never available to anonymous login or account linking.
+  // The diagnostic ignores the result. The trial retains only a keyed value.
+  async function verifyPrivate(url,flow,report){
+    const result=await token(testClient,url,'kakao',flow);
+    let subject;
+    try{
+      subject=await readSubject(testClient,'kakao',result);
+    }finally{
+      report.cleanupFailed=true;
       try{
-        subject=await readSubject(testClient,'kakao',result);
-      }finally{
-        report.cleanupFailed=true;
-        try{
-          const logout=new URL('/v1/user/logout',testClient.profile);
-          const response=await oauth.protectedResourceRequest(result.access_token,'POST',logout,undefined,undefined,
-            {...options(),signal:AbortSignal.timeout(4000)});
-          if(response.status===200&&response.headers.get('content-type')?.includes('application/json')){
-            const revoked=kakaoSubject(await response.text());
-            report.cleanupFailed=!!subject&&subject!==revoked;
-          }else await response.body?.cancel();
-        }catch{ /* The result explicitly reports an unconfirmed token revocation. */ }
-      }
-    });
+        const logout=new URL('/v1/user/logout',testClient.profile);
+        const response=await oauth.protectedResourceRequest(result.access_token,'POST',logout,undefined,undefined,
+          {...options(),signal:AbortSignal.timeout(4000)});
+        if(response.status===200&&response.headers.get('content-type')?.includes('application/json')){
+          const revoked=kakaoSubject(await response.text());
+          report.cleanupFailed=!!subject&&subject!==revoked;
+        }else await response.body?.cancel();
+      }catch{ /* The result explicitly reports an unconfirmed token revocation. */ }
+    }
+    return subject;
+  }
+  const privateStart=(tx,res,s,flow)=>start(tx,res,'kakao',s,testClient,flow);
+  const owner=kakaoOwner(sec,testClient?.redirect,
+    (tx,res,s)=>privateStart(tx,res,s,{prefix:'kt.',provider:'kakao_test',cookie:'kakao_flow'}),verifyPrivate);
+  const trial=kakaoTrial(sec,trialEnabled?testClient:undefined,owner,privateStart,verifyPrivate);
   async function hold(tx,res,identity){
     const ticket=random();
     await tx.query(`INSERT INTO oauth_flows(digest,browser,provider,subject,expires_at)
@@ -157,5 +163,5 @@ export function social(c,e,sec,mock){
     const added=await oneRow(tx,'INSERT INTO social_identities(provider,subject,account_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING provider',[provider,subject,id]);
     requireThat(added,'이미 연결된 계정이에요.',409,'LINKED');
   }
-  return {enabled:Object.keys(configured),begin,exchange,hold,pending,cancel,link,owner};
+  return {enabled:Object.keys(configured),begin,exchange,hold,pending,cancel,link,owner,trial};
 }
