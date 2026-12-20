@@ -31,7 +31,7 @@ function full(s,rights=false){
 }
 export async function signupReady(tx,c,e){
   if(!c.hosted)return c.mode==='test';
-  if(!authorized(c,'signup')||!authorized(c,'email')||!authorized(c,'identity')||e.PUBLIC_SIGNUP_ENABLED!=='true')return false;
+  if(!authorized(c,'signup')||!authorized(c,'email')||!authorized(c,'identity')||(!c.privateBeta&&e.PUBLIC_SIGNUP_ENABLED!=='true'))return false;
   return approvedPolicies(tx,reviewedVersions(c));
 }
 export async function approvedPolicies(tx,versions){
@@ -70,6 +70,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
     await db.query('SELECT 1 FROM trial_pairs,trial_campaigns,trial_applications LIMIT 0');
     console.info('trial_campaigns_ready');
   }
+  if(c.privateBeta&&(privateTrial.enabled||oauth.enabled.length))throw Error('Separate invitation beta required');
   const sessions=privateTrial.enabled?privateTrial.sessionProviders:oauth.enabled;
   const {issue,use}=links(sec,provider);
   // A real provider in staging is restricted to invited testers. A social ticket
@@ -121,7 +122,14 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
     const {mail}=await db.transaction(tx=>invite(tx,address(email),'SUPER_ADMIN'));
     await provider.deliver(mail,db);
   }
+  async function participant(tx,s){
+    if(c.privateBeta&&s&&s.role!=='admin'){
+      forbidden(await oneRow(tx,`SELECT 1 FROM audit_events WHERE actor_id=$1 AND action='beta.signup'
+        AND changes->>'privateBeta'='true' AND changes->>'role'=$2`,[s.account_id,s.role]));
+    }
+  }
   async function signIn(tx,req,res,s){
+    await participant(tx,s);
     if((!s.verified_at&&!s.social_verified_at)||s.status!=='ACTIVE')deny();
     if(s.role!=='admin'&&!await sec.accepted(tx,s.account_id))deny();
     if(s.role==='admin'&&!(await loadAdminAccess(tx,s.account_id)).adminRoles.length)deny();
@@ -188,7 +196,9 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
   async function actor(tx,req,path,required){
     const s=await sec.load(tx,req,req.method==='GET'&&path==='/admin/console/dashboard',sessions);
     tx.vault=vault;
+    if(c.privateBeta)tx.betaRecipient=email=>permittedRecipient(c,env,email);
     tx.registry=lookup;
+    await participant(tx,s);
     tx.member=s;
     tx.identify?.(s?.account_id??null);
     tx.reauthenticate=current=>reauthenticate(s,current);
@@ -236,7 +246,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
       if(action==='status'){
         const signupEnabled=!privateTrial.enabled&&await signupReady(tx,c,env)&&!await paused(tx,'signup');
         const {docs,version}=signupEnabled?await signupPolicies(tx):{};
-        return {user:status(s),localBeta:localBeta(c)||undefined,signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
+        return {user:status(s),privateBeta:c.privateBeta||undefined,localBeta:localBeta(c)||undefined,signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
           trialEntry:privateTrial.enabled&&!s&&!await paused(tx,'signup')||undefined,
           trialCampaigns:boardMember(s)||undefined,
           trialMember:privateTrial.isMember(s)||undefined,kakaoTrial:await privateTrial.status(tx,req,s),
@@ -250,7 +260,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
         await guard(tx,'signup');
         requireThat(!privateTrial.enabled&&await signupReady(tx,c,env),'필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
         forbidden(!s);
-        const grant=localBeta(c)?await useGrant(tx,b):null;
+        const grant=localBeta(c)||c.privateBeta?await useGrant(tx,b,!!c.privateBeta):null;
         const identity=b.social===true&&await oauth.pending(tx,req,true);
         if(b.social===true)forbidden(identity&&(!c.hosted||socialOnly));
         if(identity){
@@ -268,7 +278,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
         }
         if(c.hosted)requireThat(permittedRecipient(c,env,address(b.email)),'가입 대상 주소를 확인해 주세요.',403,'MAIL_SCOPE');
         const {id,email}=await register(tx,b,identity,provider);
-        if(grant)await audit(tx,id,null,'beta.signup',grant,'제한 가입 신청',{role:b.role});
+        if(grant)await audit(tx,id,null,'beta.signup',grant,'제한 가입 신청',{role:b.role,privateBeta:!!c.privateBeta});
         await bindTracking(tx,req,id);
         sec.set(res,'flow');
         return issue(tx,'verify',email,id);

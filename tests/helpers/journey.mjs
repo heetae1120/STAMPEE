@@ -6,7 +6,7 @@ import {TOTP} from 'otpauth';
 import {chromium,until} from './chromium.mjs';
 
 const q=JSON.stringify;
-export const widths=[320,375,390,430,768,1024,1440,1920];
+export const widths=[320,360,375,390,412,430,768,1024,1440,1920];
 export async function profile(t,lab,id,width=1440,password=randomUUID()){
   const {origin}=lab;
   // Six profiles share one loopback address. Respect the server's unmodified 300/minute budget.
@@ -166,7 +166,7 @@ export async function profile(t,lab,id,width=1440,password=randomUUID()){
     await waitForIdle();
     await submit('logout');await has('[data-action=login]');
   }
-  async function signup(business,nickname,full=false){
+  async function signup(business,nickname,full=false,code){
     await open('/signup');
     await has('.signup-options');
     const role=business?'business':'reviewer';
@@ -175,7 +175,7 @@ export async function profile(t,lab,id,width=1440,password=randomUUID()){
     await click(option);
     await has('[name=confirm]');
     if(full)await sweep('signup','[data-action=signup] [type=submit]');
-    const values={email,password,confirm:password,privacy:true,service:true,marketing:full};
+    const values={...(code?{code}:{}),email,password,confirm:password,privacy:true,service:true,marketing:full};
     if(full){
       await submit('signup',{...values,confirm:randomUUID()});
       await text('비밀번호 확인이 일치하지 않아요.');

@@ -71,13 +71,14 @@ async function settings(j,name){
   return {env,compose};
 }
 
-export async function journey({qa=false,owner=false,social=false,mockCard=false,members=false,beta=false}={}){
+export async function journey({qa=false,owner=false,social=false,mockCard=false,members=false,beta=false,privateBeta=false}={}){
+  if(privateBeta&&(members||social||mockCard||beta))throw Error('초대 전용 환경 옵션을 확인하세요.');
   if(beta&&(members||social||mockCard))throw Error('제한 가입 실습은 이메일과 0원 주문으로만 운영합니다.');
   if(members&&(owner||social||mockCard))throw Error('회원 서버에서는 이메일 가입만 사용할 수 있습니다.');
   if(qa&&(social||mockCard))throw Error('소셜·모의 카드 실습은 수동 환경 전용입니다.');
   checkHost(process.env);
   localDocker();
-  const name=qa?(members?'members-qa-':'qa-')+key().slice(0,16):members?'members':'journey';
+  const name=qa?(members?'members-qa-':'qa-')+key().slice(0,16):privateBeta?'beta':members?'members':'journey';
   const j=journeyTarget(name);
   if(qa){
     await mkdir('.stampy-local',{mode:0o700,recursive:true});
@@ -90,6 +91,7 @@ export async function journey({qa=false,owner=false,social=false,mockCard=false,
     const args=owner?['--owner']:[];
     if(script==='scripts/journey-server.mjs'){
       if(beta)args.push('--beta');
+      if(privateBeta)args.push('--private-beta');
       if(social)args.push('--social');
       if(mockCard)args.push('--mock-card');
     }
@@ -157,9 +159,11 @@ async function main([action,...args]){
     if(args.length)throw Error('회원 서버에는 추가 옵션을 사용할 수 없습니다.');
     action=action.slice('members-'.length);
   }
-  const name=members?'members':'journey';
+  const privateBeta=action.startsWith('beta-');
+  if(privateBeta)action=action.slice(5);
+  const name=privateBeta?'beta':members?'members':'journey';
   const local=journeyTarget(name);
-  const stopCommand=members?'npm run members:stop':'npm run journey:stop';
+  const stopCommand=privateBeta?'npm run beta:stop':members?'npm run members:stop':'npm run journey:stop';
   const [arg]=args;
   checkHost(process.env);
   const file=local.dir+'/running',signal=local.dir+'/stop';
@@ -195,7 +199,7 @@ async function main([action,...args]){
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{exit=true});
   try{
     await rm(signal,{force:true});
-    lab=await journey({members,beta:args.includes('--beta'),owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
+    lab=await journey({members,privateBeta,beta:args.includes('--beta'),owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
     lab.build();
     await lab.start();
     if(args.includes('--beta'))console.log('제한 가입 실습 · 최고 관리자가 시스템·연동 상태에서 허용한 주소와 회원 유형만 새로 가입할 수 있습니다.');

@@ -70,6 +70,7 @@ export async function expire(tx,now,org=null){
 // The persistent journey may contain a pending order from an earlier run.
 // Recheck the server's opt-in during both checkout and approval.
 function allowedAmount(tx,total){
+ if(tx.runtime?.privateBeta)return total===0;
  const j=tx.runtime?.journey;
  return !j||total===0||j.mockCard===true&&j.namespace==='journey_'&&tx.mode==='test'&&
    tx.runtime.mode==='test'&&!tx.runtime.hosted&&tx.gateway?.mode==='MOCK';

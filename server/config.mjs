@@ -58,7 +58,14 @@ export function config(e=process.env) {
   if(!['public','stampy'].includes(schema))throw Error('Invalid database schema');
   const target=hosted?Object.freeze({origin,project:e.SUPABASE_URL,sender:e.EMAIL_FROM,
     database:new URL(url).host+new URL(url).pathname+'/'+schema}):null;
-  return {journey:localJourney(e),mode,hosted,origin,port,max,ssl,url,selected,schema,target,
+  if(e.PRIVATE_BETA_ENABLED && !['true','false'].includes(e.PRIVATE_BETA_ENABLED))throw Error('Invalid private beta mode');
+  const privateBeta=e.PRIVATE_BETA_ENABLED==='true';
+  if(privateBeta&&(mode!=='staging'||selected.AUTH!=='supabase'||selected.EMAIL!=='resend'||
+      e.PUBLIC_SIGNUP_ENABLED!=='false'||e.PAYMENT_ENABLED!=='false'||selected.PAYMENT!=='disabled'||
+      e.KAKAO_OWNER_SIGNUP==='true'||e.SEARCH_INDEXING==='enabled'||e.APPROVE_OWNER_INVITE||
+      e.EMAIL_FROM==='onboarding@resend.dev'||e.AUTH_SEND_ENABLED!=='true'||!e.AUTH_TEST_RECIPIENTS))
+    throw Error('Dedicated private beta configuration required');
+  return {privateBeta,journey:localJourney(e),mode,hosted,origin,port,max,ssl,url,selected,schema,target,
     mapKey:selected.MAP==='naver'?e.NAVER_MAP_CLIENT_ID||'':'',
     location:mode==='test'?'memory://':e.STAMPY_DB_DIR||'.stampy-local/pgdata'};
 }

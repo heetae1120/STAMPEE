@@ -14,7 +14,7 @@ type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boole
   socialOnly?:boolean;recentSocialAuth?:boolean};
 type KakaoTest={recent:boolean;result:'success'|'cancelled'|'error'|null;cleanupFailed:boolean};
 type KakaoTrial={recent:boolean;pending:boolean;version:string;existing:('business'|'reviewer')[];docs:Doc[]};
-type Status={localBeta?:boolean;signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest;
+type Status={privateBeta?:boolean;localBeta?:boolean;signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest;
   trialEntry?:boolean;kakaoTrial?:KakaoTrial;trialMember?:boolean;trialCampaigns?:boolean};
 const trialStart='/account#kakao-signup';
 const trialLogin='/admin-login?next='+encodeURIComponent(trialStart);
@@ -190,7 +190,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     <p className="auth-progress">3 / 3 이메일 인증</p>
     <h1 ref={heading} tabIndex={-1}>이메일을 확인해 주세요</h1>
     <p role="status">{title} 가입을 위한 인증 링크를 {st.sandbox?'테스트 수신함에 저장했어요.':'보냈어요.'}</p>
-    {(lab||members)&&<p>이 PC의 <code>.stampy-local/{members?'members':'journey'}/start.html</code> 파일을 새로고침하세요. 같은 브라우저 프로필에서 링크를 여세요.</p>}
+    {(lab||members)&&<p>이 PC의 <code>.stampy-local/{members?'members':st.privateBeta?'beta':'journey'}/start.html</code> 파일을 새로고침하세요. 같은 브라우저 프로필에서 링크를 여세요.</p>}
     <p>30분 안에 링크를 열고 가입할 때 사용한 이메일과 비밀번호를 입력해 주세요. 로그인 후 {business?'담당자와 브랜드 정보를 등록하면 돼요.':'체험단 프로필을 만들 수 있어요.'}</p>
     {cooldown>0&&<p role="status">메일이 보이지 않으면 {lab||members?'수신함 파일을 새로고침하세요.':'스팸함을 확인해 주세요.'} {cooldown}초 후 다시 요청할 수 있어요.</p>}
     <Form disabled={!!cooldown} action="resend" label="인증 메일 다시 받기" extra={{email:sent}} done={()=>tick(60)}/>
@@ -203,6 +203,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     </>}
     {st.localBeta&&<p className="notice">제한 가입 실습 중이에요. 관리자가 허용한 이메일과 회원 유형으로 진행해 주세요.</p>}
     <p className="signup-question">스탬피에서 어떤 활동을 하고 싶으세요?</p>
+    {st.privateBeta&&<p className="notice">비공개 베타는 초대받은 이메일과 일회용 코드가 필요해요. 초대받은 유형을 선택하세요.</p>}
     <RoleChoices/>
     <p>두 유형 모두 가입은 무료예요. 체험단 신청도 무료이며 브랜드 모집은 건별 과금 예정이에요. {(members||lab)&&'이 실습에서는 비용이 들지 않아요.'}</p>
   </>;
@@ -227,6 +228,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
         <label><input name="social" type="checkbox" required/>[필수] {providerNames[st.pending]} 계정 연결 동의</label>
         <p>{socialOnly?'이 계정으로 다음에도 로그인하세요.':'이메일 인증이 필요해요.'} 기존 회원은 로그인 후 계정 설정에서 연결하세요.</p>
       </>}
+      {st.privateBeta&&<label>초대 코드<input name="code" type="password" autoComplete="off" pattern="[0-9a-f]{32}" title="초대받은 코드 32자리를 입력하세요" required/></label>}
       {!socialOnly&&<><Email/><Password create/></>}
       {socialOnly&&!st.sandbox&&st.inviteRequired&&<label>시험 참여 코드<input name="invite" type="password" required autoComplete="off"/></label>}
       {st.sandbox&&<p>개발용 정책 초안 · 가상 정보만 입력하세요.</p>}
@@ -585,7 +587,7 @@ function SessionGate({children}:{children:ReactNode}){
     }
     return ()=>document.removeEventListener('visibilitychange',check);
   },[st,required,full,path]);
-  const navigation=st?{role:st.user?.role??null,signupEnabled:st.signupEnabled,trialCampaigns:st.trialCampaigns}:undefined;
+  const navigation=st?{privateBeta:st.privateBeta,role:st.user?.role??null,signupEnabled:st.signupEnabled,trialCampaigns:st.trialCampaigns}:undefined;
   const content=<AuthNav.Provider value={navigation}>{children}</AuthNav.Provider>;
   if(!required&&!special)return content;
   if(!st||required&&!st.user)return <p role="status" className="auth-box">{error||'로그인 상태 확인 중…'}</p>;

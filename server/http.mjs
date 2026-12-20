@@ -161,7 +161,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           const pagePath=url.pathname.replace(/\/+$/,'')||'/';
           const isPublic=site&&searchable(pagePath);
           if(site&&['/robots.txt','/sitemap.xml'].includes(relative)){
-            const xml=relative==='/sitemap.xml',enabled=canIndex(runtime);
+            const xml=relative==='/sitemap.xml',enabled=!runtime.privateBeta&&canIndex(runtime);
             const body=xml?sitemap(enabled?await readPublic():[],origin,enabled):robots(origin,enabled);
             res.writeHead(200,{'content-type':(xml?'application/xml':'text/plain')+'; charset=utf-8','cache-control':'no-store'});
             return res.end(body);
@@ -173,7 +173,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
               const card=lab.mockCard===true&&runtime.gateway?.mode==='MOCK'?' data-mock-card="true"':'';
               html=html.replace('<head>',`<head><meta name="stampy-journey" content="${campaignTime(lab,clock().toISOString())}"${card}>`);
             }
-            if(isPublic){
+            if(isPublic&&!runtime?.privateBeta){
               const page=(await readPublic()).get(pagePath);
               requireThat(page,'페이지를 찾을 수 없어요.',404,'NOT_FOUND');
               const p=presentation(page,origin,canIndex(runtime)&&!url.search&&pagePath===url.pathname);
@@ -243,6 +243,10 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           JOIN accounts u ON u.id=s.account_id JOIN account_roles r ON r.account_id=u.id
           LEFT JOIN memberships m ON m.account_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(token)])).rows[0]:null;
         subject=actor?.id??null;
+        if(runtime?.privateBeta&&!actor&&path.startsWith('/campaigns')){
+          if(path==='/campaigns'&&req.method==='GET')return [];
+          throw new HttpError(404,'NOT_FOUND','초대 회원으로 로그인해 주세요.');
+        }
         if(/^(?:\/admin\/console|\/business)\/commerce\//.test(path))requireThat(auth,'회원 인증 환경이 필요합니다.',403);
         if(path.startsWith('/tracking'))requireThat(auth,'인증 환경에서만 사용할 수 있어요.',403);
         if(item.auth)requireThat(actor,'개발 계정을 선택해 주세요.',401,'AUTH_REQUIRED');

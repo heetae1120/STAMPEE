@@ -41,10 +41,10 @@ export async function launchStatus(tx,actor){
   const pulse=await workerPulse(tx);
   const policies=await signupReview(tx,reviewedVersions(c));
   const list=await decisions(tx);
-  const beta=localBeta(c);
+  const beta=localBeta(c)||!!c.privateBeta;
   const grants=beta?(await rows(tx,`SELECT count(*)::int AS n FROM auth_links
-    WHERE purpose='local-beta' AND expires_at>now()`))[0].n:0;
-  return {...signals,worker:pulse.state,seenAt:pulse.seen_at,...await controls(tx),policies,canStop:owner(actor),beta,grants,
+    WHERE purpose=$1 AND expires_at>now()`,[c.privateBeta?'private-beta':'local-beta']))[0].n:0;
+  return {...signals,worker:pulse.state,seenAt:pulse.seen_at,...await controls(tx),policies,canStop:owner(actor),beta,grants,privateBeta:!!c.privateBeta,
     decisions:{total:list.length,approved:list.filter(x=>['approved','planned','active'].includes(x.state)).length},
     approvals:{signup:authorized(c,'signup'),transactions:authorized(c,'transactions'),
       payment:paymentApproved(c),indexing:authorized(c,'indexing')}};
