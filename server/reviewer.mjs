@@ -5,7 +5,7 @@ import { applicationDetail, calendar, reviewerDashboard, saveDraft, suggestVisit
 import { bookmarkReminders, bookmarks, recommendations, setBookmark } from './reviewer-discovery.mjs';
 import { announceReviewers, createCase, directory, listCases, policy, replyCase, updateException, updatePolicy, updateRestriction } from './reviewer-admin.mjs';
 import { reminders } from './workflow.mjs';
-import { list, choice } from './validation.mjs';
+import { list, choice, requireThat } from './validation.mjs';
 
 async function runForReviewer(tx,actor,now){
   await reminders(tx,actor,now);
@@ -20,8 +20,17 @@ export function runReviewerReminders(db,now=new Date().toISOString()){
 }
 
 export function registerReviewerRoutes(route){
-  route('GET',/^\/reviewer\/profile$/,({tx,actor})=>ownProfile(tx,actor));
-  route('PATCH',/^\/reviewer\/profile$/,({tx,actor,b})=>saveProfile(tx,actor,b));
+  const profile=({tx,actor,b,query,req})=>{
+    // A member's profile can only be addressed by the signed-in session.
+    if(tx.member){
+      const targets=['id','account_id','accountId','memberId','userId','user_id','reviewer_id','role'];
+      requireThat(!targets.some(k=>query.has(k)||Object.hasOwn(b,k)),
+        '본인 프로필만 조회하고 수정할 수 있어요.',403,'PROFILE_SCOPE');
+    }
+    return req.method==='GET'?ownProfile(tx,actor):saveProfile(tx,actor,b);
+  };
+  route('GET',/^\/reviewer\/profile$/,profile);
+  route('PATCH',/^\/reviewer\/profile$/,profile);
   route('GET',/^\/reviewer\/dashboard$/,({tx,actor})=>reviewerDashboard(tx,actor));
   route('GET',/^\/reviewer\/calendar$/,({tx,actor})=>calendar(tx,actor));
   route('GET',/^\/reviewer\/recommendations$/,({tx,actor,query,now})=>recommendations(tx,actor,query,now));

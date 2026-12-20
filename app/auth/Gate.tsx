@@ -24,6 +24,7 @@ type Result={url?:string;role?:string;ready?:boolean;seed?:string;status?:string
 type AccountData={brand?:Fields;email:string|null;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
   teams:{id:string;name:string;state:string}[];social:{provider:string}[];
   history:{policy:string;version:string;accepted:boolean;recorded_at:string}[]};
+const members=!!document.querySelector('meta[name="stampy-members"]');
 const lab=document.querySelector<HTMLMetaElement>('meta[name="stampy-journey"]');
 const channel=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel('stampy-session');
 function clearMarkers(){
@@ -100,6 +101,7 @@ function Form({action,label,children,extra,done,disabled,secondary=false}:{disab
   }}>
     {children}
     {error&&<p role="alert">{error}</p>}
+    {code==='PROFILE_CHANGED'&&<a href="/account">최신 정보 다시 불러오기</a>}
     {['kakao-trial','kakao-enroll','kakao-trial-cancel'].includes(action)&&error&&
       <a href={trialStart} onClick={event=>{event.preventDefault();go(trialStart)}}>인증 상태 확인하고 다시 시작하기</a>}
     {action==='signup'&&code==='FORBIDDEN'&&<a href="/login">인증 시간이나 참여 코드를 확인하고 다시 로그인하기</a>}
@@ -188,9 +190,9 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     <p className="auth-progress">3 / 3 이메일 인증</p>
     <h1 ref={heading} tabIndex={-1}>이메일을 확인해 주세요</h1>
     <p role="status">{title} 가입을 위한 인증 링크를 {st.sandbox?'테스트 수신함에 저장했어요.':'보냈어요.'}</p>
-    {lab&&<p>이 PC의 <code>.stampy-local/journey/start.html</code> 파일을 새로고침하세요. 같은 브라우저 프로필에서 링크를 여세요.</p>}
+    {(lab||members)&&<p>이 PC의 <code>.stampy-local/{members?'members':'journey'}/start.html</code> 파일을 새로고침하세요. 같은 브라우저 프로필에서 링크를 여세요.</p>}
     <p>30분 안에 링크를 열고 가입할 때 사용한 이메일과 비밀번호를 입력해 주세요. 로그인 후 {business?'담당자와 브랜드 정보를 등록하면 돼요.':'체험단 프로필을 만들 수 있어요.'}</p>
-    {cooldown>0&&<p role="status">메일이 보이지 않으면 {lab?'수신함 파일을 새로고침하세요.':'스팸함을 확인해 주세요.'} {cooldown}초 후 다시 요청할 수 있어요.</p>}
+    {cooldown>0&&<p role="status">메일이 보이지 않으면 {lab||members?'수신함 파일을 새로고침하세요.':'스팸함을 확인해 주세요.'} {cooldown}초 후 다시 요청할 수 있어요.</p>}
     <Form disabled={!!cooldown} action="resend" label="인증 메일 다시 받기" extra={{email:sent}} done={()=>tick(60)}/>
   </>;
   if(!role)return <>
@@ -201,7 +203,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     </>}
     <p className="signup-question">스탬피에서 어떤 활동을 하고 싶으세요?</p>
     <RoleChoices/>
-    <p>두 유형 모두 가입은 무료예요. 체험단 신청도 무료이며 브랜드 모집은 건별 과금 예정이에요. {lab&&'이 실습에서는 비용이 들지 않아요.'}</p>
+    <p>두 유형 모두 가입은 무료예요. 체험단 신청도 무료이며 브랜드 모집은 건별 과금 예정이에요. {(members||lab)&&'이 실습에서는 비용이 들지 않아요.'}</p>
   </>;
   return <>
     <p className="auth-progress">{socialOnly?'유형 선택 완료 · 2 / 3 약관 동의 · 프로필 설정':'유형 선택 완료 · 2 / 3 계정 입력 · 이메일 인증'}</p>
@@ -210,7 +212,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
       <Link to="/signup">유형 변경</Link>
     </div>
     <p className="signup-guide">{business
-      ?lab?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
+      ?(members||lab)?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
       :'가입과 체험단 신청은 무료예요. 미션을 마치고 리뷰가 승인되면 스탬프와 스티커를 받아요.'}</p>
     {st.pending&&<PendingSocial provider={st.pending}/>}
     <Form action="signup" label={business?'브랜드로 무료 가입하기':'체험단으로 무료 가입하기'}
@@ -263,7 +265,7 @@ function Login({st,admin}:{st:Status;admin:boolean}){
         <p>가장 최근 메일만 유효해요. 1분 이내의 중복 요청은 발송하지 않아요.</p>
         <Form action="resend" label="인증 메일 다시 받기" done={()=>set(true)}><Email/></Form>
       </details>
-      {st.providers.length===0&&st.sandbox&&<Social st={st}/>}
+      {!members&&st.providers.length===0&&st.sandbox&&<Social st={st}/>}
     </>}
   </>;
 }
@@ -461,7 +463,7 @@ function Account({st,user}:{st:Status;user:User}){
     </details>}
     {a.brand&&<details><summary>브랜드 정보 관리</summary>
       <p>사업자 인증 서류와 별도로 관리하는 정보예요. 담당자 이름과 브랜드 이름만 필수예요.</p>
-      <Form action="brand-profile" label="브랜드 정보 저장">
+      <Form action="brand-profile" label="브랜드 정보 저장" extra={{revision:a.brand.revision}}>
         <label>담당자 이름<input name="nickname" maxLength={40} required defaultValue={user.nickname}/></label>
         <label>브랜드 또는 매장 이름<input name="organization" maxLength={80} required defaultValue={a.brand.organization}/></label>
         {Object.entries({phone:'연락처',businessType:'사업자 유형',industry:'주요 업종',site:'홈페이지',sns:'SNS',description:'매장 또는 제품 소개'}).map(([name,label])=>
@@ -484,7 +486,7 @@ function Account({st,user}:{st:Status;user:User}){
     </details>}
     {!admin&&!user.socialOnly&&<>
       <details><summary>이메일 변경</summary><Form action="email" label="새 주소 인증" done={sentMail}><Email/><Password current/></Form></details>
-      {(st.sandbox||st.providers.length>0||a.social.length>0)&&<details><summary>소셜 계정 연결</summary><Social st={st} account={a}/></details>}
+      {(!members&&st.sandbox||st.providers.length>0||a.social.length>0)&&<details><summary>소셜 계정 연결</summary><Social st={st} account={a}/></details>}
     </>}
     {!admin&&<>
       <details><summary>알림과 동의 내역</summary>
@@ -542,7 +544,9 @@ function Screen({path,st}:{path:string;st:Status}){
 }
 
 export default function Gate({children}:{children:ReactNode}){
-  return <>{lab&&<aside className="journey-info" aria-label="통합 실습 안내">
+  return <>{members&&<aside className="journey-info" aria-label="회원 서버 안내">
+    <b>로컬 회원 서버</b> · 가상 정보만 사용하세요. 인증 링크는 이 PC의 <code>.stampy-local/members/start.html</code>에서 확인하세요.
+  </aside>}{lab&&<aside className="journey-info" aria-label="통합 실습 안내">
     <b>로컬 실습</b> · 합성 정보 전용 · 실제 결제 및 발송 없음
     <details><summary>공고 시각 {new Date(lab.content).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST</summary>
       페이지를 연 시각 기준입니다. 이 PC의 모든 공고에 적용되며 인증과 결제 시각은 유지돼요.

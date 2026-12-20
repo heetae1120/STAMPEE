@@ -1,6 +1,7 @@
 import { displayTime, label, type Activity, type Application, type Campaign, type Kind } from '../phase02/model';
 
 export interface ReviewerProfile {
+ revision:string|null;
  nickname:string; avatar:string; bio:string; region:string; categories:string[]; kinds:string[]; channels:string[];
  weekdays:number[]; links:{type:string;name:string;url:string}[]; share:boolean; muted:string[]; restricted:boolean;
 }

@@ -11,7 +11,6 @@ import {campaignTime,journeyTarget} from '../server/journey.mjs';
 
 const key=()=>randomBytes(32).toString('hex');
 const privateFile={flag:'wx',mode:0o600};
-const local=journeyTarget('journey');
 const kst=iso=>new Date(Date.parse(iso)+9*3600000).toISOString().slice(0,16);
 
 export function checkHost(env){
@@ -63,7 +62,8 @@ async function settings(j,name){
     DATABASE_URL:`postgresql://postgres:${password}@127.0.0.1:${j.pg}/stampy_test_journey`,
     SESSION_SECRET:session,ENCRYPTION_KEY:encryption,AUTH_PROVIDER:'supabase',SUPABASE_AUTH_URL:j.authUrl,
     EMAIL_PROVIDER:'outbox',SUPABASE_PUBLISHABLE_KEY:await sign('anon'),SUPABASE_SERVER_SECRET_KEY:await sign('service_role'),
-    PAYMENT_PROVIDER:'mock',PAYMENT_MODE:'MOCK',PAYMENT_ENABLED:'true'};
+    ...(j.members?{PAYMENT_PROVIDER:'disabled',PAYMENT_MODE:'OFF',PAYMENT_ENABLED:'false'}:
+      {PAYMENT_PROVIDER:'mock',PAYMENT_MODE:'MOCK',PAYMENT_ENABLED:'true'})};
   config(env);
   const compose=(...args)=>docker(['compose','-f','compose.journey.yaml','-p',project,...args],
     {...process.env,COMPOSE_DISABLE_ENV_FILE:'1',JOURNEY_PORT:String(j.port),JOURNEY_AUTH_PORT:String(j.auth),
@@ -71,11 +71,12 @@ async function settings(j,name){
   return {env,compose};
 }
 
-export async function journey({qa=false,owner=false,social=false,mockCard=false}={}){
+export async function journey({qa=false,owner=false,social=false,mockCard=false,members=false}={}){
+  if(members&&(owner||social||mockCard))throw Error('회원 서버에서는 이메일 가입만 사용할 수 있습니다.');
   if(qa&&(social||mockCard))throw Error('소셜·모의 카드 실습은 수동 환경 전용입니다.');
   checkHost(process.env);
   localDocker();
-  const name=qa?'qa-'+key().slice(0,16):'journey';
+  const name=qa?(members?'members-qa-':'qa-')+key().slice(0,16):members?'members':'journey';
   const j=journeyTarget(name);
   if(qa){
     await mkdir('.stampy-local',{mode:0o700,recursive:true});
@@ -110,7 +111,7 @@ export async function journey({qa=false,owner=false,social=false,mockCard=false}
     }
     // A generated test pattern lets a new owner exercise the evidence path without any real document.
     const png=j.dir+'/sample.png';
-    if(!existsSync(png)){
+    if(!j.members&&!existsSync(png)){
       const {default:sharp}=await import('sharp');
       const pattern=await sharp({create:{width:360,height:240,channels:3,background:'#f5ecce'}})
         .composite([{input:{create:{width:260,height:22,channels:3,background:'#e13c24'}},top:55,left:40},
@@ -149,6 +150,14 @@ function build(name){
   execFileSync(process.execPath,['scripts/build-app.mjs','--production','--journey='+name],{stdio:'inherit'});
 }
 async function main([action,...args]){
+  const members=action==='members-start'||action==='members-stop';
+  if(members){
+    if(args.length)throw Error('회원 서버에는 추가 옵션을 사용할 수 없습니다.');
+    action=action.slice('members-'.length);
+  }
+  const name=members?'members':'journey';
+  const local=journeyTarget(name);
+  const stopCommand=members?'npm run members:stop':'npm run journey:stop';
   const [arg]=args;
   checkHost(process.env);
   const file=local.dir+'/running',signal=local.dir+'/stop';
@@ -173,7 +182,7 @@ async function main([action,...args]){
       }
     }
     localDocker();
-    (await settings(local,'journey')).compose('stop');
+    (await settings(local,name)).compose('stop');
     await rm(file,{force:true});
     return;
   }
@@ -184,12 +193,13 @@ async function main([action,...args]){
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{exit=true});
   try{
     await rm(signal,{force:true});
-    lab=await journey({owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
+    lab=await journey({members,owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
     lab.build();
     await lab.start();
     if(args.includes('--social'))console.log('소셜 로그인 실습 · 이 PC의 가상 계정만 사용합니다. 외부 로그인과 연동되지 않습니다.');
     if(args.includes('--mock-card'))console.log('모의 카드 결제 실습 · 카드 정보 입력과 실제 청구 없이 모집 1건의 주문·승인 절차를 확인합니다.');
-    console.log('STAMPY 로컬 실습 · 외부 발송과 실결제 없음\n'+lab.origin+'/signup\n비공개 수신함 파일 '+lab.dir+'/start.html\n종료는 npm run journey:stop');
+    console.log((members?'STAMPY 회원 서버 · 이메일 인증은 비공개 파일로 전달합니다.':'STAMPY 로컬 실습 · 외부 발송과 실결제 없음')+
+      '\n'+lab.origin+'/signup\n'+lab.origin+'/login\n비공개 수신함 파일 '+lab.dir+'/start.html\n종료는 '+stopCommand);
     while(!exit&&!existsSync(signal)){
       if(lab.stopped())throw Error('실습 서비스가 종료되었습니다.');
       await wait(300);
@@ -199,7 +209,7 @@ async function main([action,...args]){
   }
 }
 if(import.meta.main)main(process.argv.slice(2)).catch(e=>{
-  console.error(e.code==='EEXIST'?'실습 실행 상태를 확인하고 npm run journey:stop 을 먼저 실행하세요.':
+  console.error(e.code==='EEXIST'?'실행 상태를 확인하고 해당 환경의 종료 명령을 사용하세요.':
     /^[가-힣D]/.test(e.message)&&!e.message.includes('\n')?e.message:'실습 설정과 Docker 상태를 확인하세요.');
   process.exitCode=1;
 });

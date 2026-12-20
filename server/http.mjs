@@ -168,7 +168,8 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           }
           if((isPublic||shellPaths.test(relative))&&!(site&&/^\/(styleguide|campaign-ops)\/?$/.test(relative))){
             let html=(await readFile(resolve(root,site?siteDir+'/index.html':'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
-            if(lab){
+            if(lab?.members)html=html.replace('<head>','<head><meta name="stampy-members" content="local">');
+            else if(lab){
               const card=lab.mockCard===true&&runtime.gateway?.mode==='MOCK'?' data-mock-card="true"':'';
               html=html.replace('<head>',`<head><meta name="stampy-journey" content="${campaignTime(lab,clock().toISOString())}"${card}>`);
             }
