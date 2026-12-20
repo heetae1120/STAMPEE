@@ -14,8 +14,13 @@ test('국내 7 · 네 프로필의 공개 화면과 회원 업무를 열 가지 
  if(stage)await mkdir(folder,{recursive:true});
  const [guest,brand,reviewer,admin]=await Promise.all(['visitor','studio','paper','owner'].map(k=>profile(t,lab,k)));
  const view=async(p,path,key,selector='h1')=>{
+   // Sample a stable phone viewport separately from the responsive resize sweep.
+   await p.resize(390,844);
    await p.open(path);await p.has(selector);
    await p.js("document.fonts.ready.then(()=>true)");
+   await p.js('new Promise(resolve=>setTimeout(()=>resolve(true),500))');
+   const perf=await p.js(`({load:Math.round(performance.getEntriesByType("navigation")[0].loadEventEnd),cls:window.uxShift||0})`);
+   console.log('page',key,perf);
    for(const w of [320,360,375,390,412,430,768,1024,1440,1920]){
      await p.resize(w,w<768?844:900);
      await p.js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
@@ -33,8 +38,6 @@ test('국내 7 · 네 프로필의 공개 화면과 회원 업무를 열 가지 
        await writeFile(folder+'/'+key+'-'+w+'.webp',Buffer.from(data,'base64'));
      }
    }
-   const perf=await p.js(`({load:Math.round(performance.getEntriesByType("navigation")[0].loadEventEnd),cls:window.uxShift||0})`);
-   console.log('page',key,perf);
  };
  for(const p of [guest,brand,reviewer,admin])await p.cdp('Page.addScriptToEvaluateOnNewDocument',{source:`new PerformanceObserver(l=>{for(const e of l.getEntries())if(!e.hadRecentInput)window.uxShift=(window.uxShift||0)+e.value}).observe({type:'layout-shift',buffered:true})`});
  await view(guest,'/','home','#hero-title');
