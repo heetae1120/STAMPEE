@@ -186,6 +186,7 @@ export async function profile(t,lab,id,width=1440,password=randomUUID()){
       await resize(width);
     }else await submit('signup',values);
     await has('[data-action=resend] button[disabled]');
+    if(code||full){await open('/signup');await text('가입 신청을 마치셨나요?')}
     await mail('verify');
     await submit('verify',{email,password});
     await text('가입을 완료했어요.');

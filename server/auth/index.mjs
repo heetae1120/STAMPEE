@@ -246,7 +246,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
       if(action==='status'){
         const signupEnabled=!privateTrial.enabled&&await signupReady(tx,c,env)&&!await paused(tx,'signup');
         const {docs,version}=signupEnabled?await signupPolicies(tx):{};
-        return {user:status(s),privateBeta:c.privateBeta||undefined,localBeta:localBeta(c)||undefined,signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
+        return {user:status(s),resumeSignup:!s&&signupEnabled&&sec.read(req,'joining')==='verify'||undefined,privateBeta:c.privateBeta||undefined,localBeta:localBeta(c)||undefined,signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
           trialEntry:privateTrial.enabled&&!s&&!await paused(tx,'signup')||undefined,
           trialCampaigns:boardMember(s)||undefined,
           trialMember:privateTrial.isMember(s)||undefined,kakaoTrial:await privateTrial.status(tx,req,s),
@@ -450,6 +450,9 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
       if(intent&&!externalStarted)await db.query("DELETE FROM external_intents WHERE id=$1 AND kind='identity'",[intent]).catch(()=>{});
       throw error;
     });
+    // A non-identifying navigation hint. It never authorizes signup or resend.
+    if(action==='signup'&&result?.mail)sec.set(res,'joining','verify',1800);
+    if(['verify','login','logout','logout-all'].includes(action)&&sec.read(req,'joining'))sec.set(res,'joining');
     if(result?.mail){
       await provider.deliver(result.mail,db);
       return {ok:true,...(action==='reset'?{status:'VERIFY_EMAIL'}:{})};

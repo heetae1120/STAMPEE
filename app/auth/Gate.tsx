@@ -14,7 +14,7 @@ type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boole
   socialOnly?:boolean;recentSocialAuth?:boolean};
 type KakaoTest={recent:boolean;result:'success'|'cancelled'|'error'|null;cleanupFailed:boolean};
 type KakaoTrial={recent:boolean;pending:boolean;version:string;existing:('business'|'reviewer')[];docs:Doc[]};
-type Status={privateBeta?:boolean;localBeta?:boolean;signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest;
+type Status={resumeSignup?:boolean;privateBeta?:boolean;localBeta?:boolean;signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest;
   trialEntry?:boolean;kakaoTrial?:KakaoTrial;trialMember?:boolean;trialCampaigns?:boolean};
 const trialStart='/account#kakao-signup';
 const trialLogin='/admin-login?next='+encodeURIComponent(trialStart);
@@ -104,6 +104,7 @@ function Form({action,label,children,extra,done,disabled,secondary=false}:{disab
     {code==='PROFILE_CHANGED'&&<a href="/account">최신 정보 다시 불러오기</a>}
     {['kakao-trial','kakao-enroll','kakao-trial-cancel'].includes(action)&&error&&
       <a href={trialStart} onClick={event=>{event.preventDefault();go(trialStart)}}>인증 상태 확인하고 다시 시작하기</a>}
+    {code==='BETA_REQUIRED'&&<a href="/login?resend=1">이미 신청했다면 이메일 인증 이어가기</a>}
     {action==='signup'&&code==='FORBIDDEN'&&<a href="/login">인증 시간이나 참여 코드를 확인하고 다시 로그인하기</a>}
     {['DUPLICATE','VERIFY_EMAIL','DELIVERY','LINK'].includes(code)&&
       (action==='verify'||action==='signup'||action==='login'?<a href="/login?resend=1">이메일 인증 다시 요청하기</a>:
@@ -196,13 +197,15 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     <Form disabled={!!cooldown} action="resend" label="인증 메일 다시 받기" extra={{email:sent}} done={()=>tick(60)}/>
   </>;
   if(!role)return <>
+    <p className="auth-progress">1 / 3 · 회원 유형 선택</p>
     <h1 tabIndex={-1} ref={heading}>회원가입</h1>
+    {st.resumeSignup&&<p className="notice">가입 신청을 마치셨나요? 받은 메일의 링크로 인증을 이어가세요.<a href="/login?resend=1">인증 메일 다시 요청하기</a></p>}
     {st.pending?<PendingSocial provider={st.pending}/>:st.providers.length>0&&<>
       <Social st={st} signup/>
       <div className="auth-divider">또는 이메일로 가입</div>
     </>}
     {st.localBeta&&<p className="notice">제한 가입 실습 중이에요. 관리자가 허용한 이메일과 회원 유형으로 진행해 주세요.</p>}
-    <p className="signup-question">스탬피에서 어떤 활동을 하고 싶으세요?</p>
+    <p className="signup-question">어떤 활동을 하고 싶으세요?</p>
     {st.privateBeta&&<p className="notice">비공개 베타는 초대받은 이메일과 일회용 코드가 필요해요. 초대받은 유형을 선택하세요.</p>}
     <RoleChoices/>
     <p>두 유형 모두 가입은 무료예요. 체험단 신청도 무료이며 브랜드 모집은 건별 과금 예정이에요. {(members||lab)&&'이 실습에서는 비용이 들지 않아요.'}</p>
@@ -214,7 +217,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
       <Link to="/signup">유형 변경</Link>
     </div>
     <p className="signup-guide">{business
-      ?(members||lab)?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
+      ?st.privateBeta?'가입은 무료예요. 사업자 인증과 모집 검수를 거쳐 0원 주문으로 모집할 수 있어요.':(members||lab)?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
       :'가입과 체험단 신청은 무료예요. 미션을 마치고 리뷰가 승인되면 스탬프와 스티커를 받아요.'}</p>
     {st.pending&&<PendingSocial provider={st.pending}/>}
     {st.localBeta&&<p className="notice">관리자가 허용한 @stampy.test 주소로 가입해 주세요. 가입 신청 후 이메일 인증이 필요해요.</p>}
@@ -260,6 +263,8 @@ function Login({st,admin}:{st:Status;admin:boolean}){
       <Social st={st}/>
       <div className="auth-divider">또는 이메일로 로그인</div>
     </>}
+    {!admin&&st.resumeSignup&&<a href="/login?resend=1">진행 중인 이메일 인증 이어가기</a>}
+    {!admin&&!st.providers.length&&!st.trialEntry&&<p className="auth-method">이메일로 로그인해 주세요. 카카오·네이버 로그인은 준비 중이에요.</p>}
     <Form action="login" label="로그인" extra={{admin}} done={data=>go(admin?'/admin-login'+location.search:data.ready?destination(data.role):'/onboarding'+location.search)}>
       <Email/><Password/>
     </Form>
