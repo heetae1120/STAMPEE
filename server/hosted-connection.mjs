@@ -28,6 +28,7 @@ export function failureKind(error){
   if(msg==='Staging sender configuration invalid')return 'auth_sender';
   if(msg==='Invalid membership-only runtime')return 'auth_runtime';
   if(msg.startsWith('Migration checksum changed:'))return 'schema_checksum';
+  if(msg==='Unexpected migration in database')return 'schema_unexpected';
   if(msg.startsWith('Pending migration:'))return 'schema_incomplete';
   if(msg==='Database environment mismatch')return 'schema_environment';
   if(msg==='HTTPS same-origin required')return 'origin';
