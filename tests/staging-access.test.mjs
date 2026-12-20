@@ -104,6 +104,13 @@ test('비공개 초대 승인은 전용 DB와 발신 도메인에 한정하고, 
   }
   for(const patch of [{EMAIL_FROM:env.EMAIL_FROM},{PUBLIC_SIGNUP_ENABLED:'true'},{PAYMENT_MODE:'PRODUCTION'},
     {PAYMENT_TEST_APPROVED:'false'},{KAKAO_OWNER_SIGNUP:'true'}])assert.throws(()=>config({...e,...patch}));
+  const setup={...e,PAYMENT_ENABLED:'false',PAYMENT_PROVIDER:'disabled',PAYMENT_MODE:'OFF',
+    PAYMENT_TEST_APPROVED:'false',APPROVE_OWNER_INVITE:'staging',ADMIN_INVITE_EMAIL:e.RESEND_ACCOUNT_EMAIL};
+  assert.throws(()=>config(setup));
+  assert.throws(()=>config({...setup,ADMIN_INVITE_EMAIL:'other@example.org'},{ownerInvite:true}));
+  assert.throws(()=>config(e,{ownerInvite:true}));
+  const cli=config(setup,{ownerInvite:true});
+  assert(cli.privateBeta&&!authorized(cli,'identity')&&!authorized(cli,'signup'));
   assert(!privateBetaApproved(c));
   assert(!authorized(c,'signup'));
   assert(!stagingPaymentApproved(c,e));

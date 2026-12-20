@@ -4,7 +4,7 @@ import {attachAuth} from '../server/providers.mjs';
 
 let db;
 try{
-  const c=config();
+  const c=config(process.env,{ownerInvite:true});
   db=await connect(c);
   const auth=await attachAuth(db,c);
   await auth.bootstrap(process.env.ADMIN_INVITE_EMAIL);

@@ -9,11 +9,15 @@ export const approvals=Object.freeze({
 // Populate only in a separately approved release. References are non-secret
 // review records, never environment switches or user-provided request data.
 const releases=Object.freeze({staging:null,production:null});
+// A future invitation release must not replace the pinned owner-only staging review.
+const invitationRelease=null;
+const stageReview=c=>c.privateBeta?invitationRelease:releases.staging;
 // The private staging review covers identity and the owner's single Resend inbox.
 // Pin the four exact settings together, without publishing project identifiers.
 // See the STAMPY migration records and docs/STAGING_IDENTITY.md.
 const stagingPin='92346a12eeb9532abde933f63f3f0ba6b5ad3eb534caaa75a1bddd93890c8b9d';
 function identityRelease(c){
+  if(c.privateBeta)return stageReview(c);
   if(releases[c.mode]||c.mode!=='staging'||!c.hosted||!c.target||c.ssl!=='verify-full'||
      c.schema!=='stampy'||c.selected?.AUTH!=='supabase'||c.selected?.EMAIL!=='resend'||
      c.selected?.PAYMENT!=='disabled'||c.origin!==c.target.origin)return releases[c.mode];
@@ -48,13 +52,14 @@ export function reviewedAuth(c,capability,review){
 export function authorized(c,capability){
   if(['identity','signup','email'].includes(capability))return reviewedAuth(c,capability,identityRelease(c));
   if(c.mode==='staging'&&['social','evidence'].includes(capability)){
-    return reviewedStage(c,releases.staging)&&(capability==='evidence'
-      ?evidence(releases.staging.storage):!!releases.staging.social);
+    const review=stageReview(c);
+    return reviewedStage(c,review)&&(capability==='evidence'
+      ?evidence(review.storage):!c.privateBeta&&!!review.social);
   }
   return c.hosted && Object.hasOwn(approvals,capability) && approvals[capability]===c.mode;
 }
 export function reviewedVersions(c){
-  return authorized(c,'signup')?releases[c.mode].versions:null;
+  return authorized(c,'signup')?identityRelease(c).versions:null;
 }
 // Pre-publication tests and all staging mail must be explicitly addressed.
 export function trialRecipient(c,e,address){
@@ -85,7 +90,7 @@ export function paymentApproved(c){
     &&paymentReview.domain===c.origin&&Object.values(paymentReview).every(v=>typeof v==='string'&&v.trim().length>0);
 }
 export function stagingPaymentApproved(c,e){
-  return reviewedStagePayment(c,e,releases.staging);
+  return reviewedStagePayment(c,e,stageReview(c));
 }
 export function stagingSocialApproved(c,e,name){
   return reviewedSocial(c,e,name,releases.staging);
@@ -100,7 +105,7 @@ function reviewedStage(c,review){
     (c.privateBeta===true||c.target.sender==='onboarding@resend.dev');
 }
 export function privateBetaApproved(c){
-  return c.privateBeta===true&&c.selected?.STORAGE==='supabase'&&reviewedStage(c,releases.staging);
+  return c.privateBeta===true&&c.selected?.STORAGE==='supabase'&&reviewedStage(c,stageReview(c));
 }
 export function reviewedSocial(c,e,name,review){
   if(c.privateBeta||!['kakao','naver'].includes(name)||!reviewedStage(c,review))return false;

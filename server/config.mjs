@@ -21,7 +21,7 @@ export function hostedOrigin(e){
   if(typeof host==='string'&&/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.onrender\.com$/.test(host)&&
      e.RENDER_EXTERNAL_URL==='https://'+host)return e.RENDER_EXTERNAL_URL;
 }
-export function config(e=process.env) {
+export function config(e=process.env,{ownerInvite=false}={}) {
   const mode=e.APP_ENV || e.STAMPY_ENV || 'development';
   const hosted=['staging','production'].includes(mode);
   if ((!hosted && !['test','development'].includes(mode)) ||
@@ -63,9 +63,15 @@ export function config(e=process.env) {
   // Even a zero-total order needs a fully reviewed TEST gateway. OFF is signup-only.
   const betaOrders=selected.PAYMENT==='toss'&&e.PAYMENT_ENABLED==='true'&&
     e.PAYMENT_MODE==='TEST'&&e.PAYMENT_TEST_APPROVED==='true';
+  // Only the one-shot CLI may carry owner approval. bootstrap still checks the
+  // reviewed recipient, allowed sender and absence of an existing administrator.
+  const ownerSetup=ownerInvite===true&&e.APPROVE_OWNER_INVITE==='staging'&&
+    !!e.ADMIN_INVITE_EMAIL&&e.ADMIN_INVITE_EMAIL===e.RESEND_ACCOUNT_EMAIL&&
+    e.PAYMENT_ENABLED==='false'&&selected.PAYMENT==='disabled';
   if(privateBeta&&(mode!=='staging'||selected.AUTH!=='supabase'||selected.EMAIL!=='resend'||
       e.PUBLIC_SIGNUP_ENABLED!=='false'||(!betaOrders&&(e.PAYMENT_ENABLED!=='false'||selected.PAYMENT!=='disabled'))||
-      e.KAKAO_OWNER_SIGNUP==='true'||e.SEARCH_INDEXING==='enabled'||e.APPROVE_OWNER_INVITE||
+      e.KAKAO_OWNER_SIGNUP==='true'||e.SEARCH_INDEXING==='enabled'||
+      ((ownerInvite||e.APPROVE_OWNER_INVITE||e.ADMIN_INVITE_EMAIL)&&!ownerSetup)||
       e.EMAIL_FROM==='onboarding@resend.dev'||e.AUTH_SEND_ENABLED!=='true'||!e.AUTH_TEST_RECIPIENTS))
     throw Error('Dedicated private beta configuration required');
   return {privateBeta,journey:localJourney(e),mode,hosted,origin,port,max,ssl,url,selected,schema,target,
