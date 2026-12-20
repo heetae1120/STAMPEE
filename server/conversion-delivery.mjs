@@ -17,7 +17,7 @@ export async function conversionDelivery(db,c,e,transport=fetch){
        AND p.approved_amount=ev.amount AND o.buyer=m.account_id AND m.status='ACTIVE'
        AND (SELECT mode FROM runtime_environment)=$1 AND s.analytics AND s.ads AND s.expires_at>now()
        AND ev.consent->>'policy'=s.policy AND s.policy=$2
-       AND NOT EXISTS(SELECT FROM platform_settings WHERE key='pause.tracking' AND value='true')
+       AND EXISTS(SELECT FROM platform_settings WHERE key='pause.tracking' AND value='false')
        AND d.state='queued' AND d.due_at<=now() ORDER BY d.due_at LIMIT 1 FOR UPDATE OF d SKIP LOCKED`,[c.mode,e.MEASUREMENT_POLICY])).rows[0];
    if(!found)return;
    await tx.query("UPDATE conversion_delivery SET state='sending',attempts=attempts+1,due_at=now()+interval '1 minute' WHERE event_id=$1",[found.id]);

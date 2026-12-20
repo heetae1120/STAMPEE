@@ -1,3 +1,4 @@
+import {workerPulse} from '../server/worker-safety.mjs';
 import {configured} from '../server/marketing-providers.mjs';
 import {approvals,paymentReview} from '../server/activation.mjs';
 import {webhookConfig} from '../server/commerce/webhook.mjs';
@@ -96,8 +97,9 @@ async function diagnose(){
       await migrate(db,{checkOnly:true,mode:c.mode});
       const {name}=(await db.query('SELECT max(name) AS name FROM schema_migrations')).rows[0];
       result.push(row('Migrations',name,[],'LOCAL_VERIFIED'));
-      const r=(await db.query("SELECT seen_at,seen_at>now()-interval '2 minutes' AS fresh FROM worker_pulse WHERE worker='main'")).rows[0];
-      result.push(row('Worker','postgres',[],r?.fresh?'LOCAL_VERIFIED':'STALE',r?.seen_at??null));
+      const pulse=await workerPulse(db);
+      result.push(row('Worker','postgres',[],pulse.state==='fresh'?'LOCAL_VERIFIED':'STALE',pulse.seen_at,
+        pulse.state==='future'?'CLOCK_SKEW':pulse.state==='missing'?'NO_HEARTBEAT':null));
       const pending=(await decisions(db)).filter(d=>!['approved','planned','active'].includes(d.state));
       result.push(row('Decisions','internal',pending.map(d=>d.topic),pending.length?'PENDING':'RECORDED'));
     }catch{

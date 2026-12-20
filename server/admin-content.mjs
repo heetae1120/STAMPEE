@@ -27,7 +27,7 @@ export async function setting(tx, key) {
 // Wire settings into the modules that read them.
 inboxConfig.staleHours = async (tx, kind) =>
   (await setting(tx, ['reviewer_support', 'business_inquiry'].includes(kind) ? 'support.reply_target_hours' : 'inbox.stale_hours')) ?? 48;
-rewardConfig.redemptionEnabled = async tx => (await setting(tx, 'reward.redemption_enabled')) !== false;
+rewardConfig.redemptionEnabled = async tx => (await setting(tx, 'reward.redemption_enabled')) === true;
 rewardConfig.lowStock = async tx => (await setting(tx, 'reward.low_stock_threshold')) ?? 3;
 
 export async function listSettings(tx, actor) {

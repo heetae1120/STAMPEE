@@ -1,3 +1,4 @@
+import {launchStatus,emergencyStop,betaGrant} from './launch.mjs';
 import {authorized} from './activation.mjs';
 import {readDecisions,recordDecision} from './decisions.mjs';
 import {can,requirePermission} from './admin-permissions.mjs';
@@ -48,7 +49,6 @@ async function operations({tx,actor,now}){
  const pages=[...(await inventory(tx,now)).values()];
  const runtime=tx.runtime;
  const [db]=await rows(tx,`SELECT (SELECT max(name) FROM schema_migrations) AS migration,
- (SELECT seen_at FROM worker_pulse WHERE worker='main') AS worker,
  (SELECT count(*) FROM worker_alerts) AS alerts,(SELECT count(*) FROM sale_alerts WHERE resolved_at IS NULL) AS reconciliation,
  (SELECT count(*) FROM external_intents WHERE created_at<now()-interval '1 hour') AS recovery,
  (SELECT count(*) FROM email_outbox) AS email,
@@ -65,14 +65,17 @@ async function operations({tx,actor,now}){
    FROM transaction_mail WHERE environment=$1 AND state IN ('failed','unknown','bounced')
    ORDER BY changed_at DESC LIMIT 20`,[runtime.mode]);
  const jobs=await rows(tx,'SELECT kind,status,count(*)::int AS count FROM background_jobs GROUP BY kind,status ORDER BY kind,status');
- const recent=await rows(tx,"SELECT kind,last_error,attempts FROM background_jobs WHERE last_error IS NOT NULL ORDER BY run_at DESC LIMIT 8");
+ const recent=await rows(tx,"SELECT kind,attempts FROM background_jobs WHERE last_error IS NOT NULL ORDER BY run_at DESC LIMIT 8");
  const indexing=canIndex(runtime);
- return {db,mail,mailAttention,jobs,recent,origin:runtime.origin,mode:runtime.mode,indexing,publicPages:pages.length,
+ const launch=await launchStatus(tx,actor);
+ return {db:{...db,worker:launch.seenAt},launch,mail,mailAttention,jobs,recent,origin:runtime.origin,mode:runtime.mode,indexing,publicPages:pages.length,
    sitemap:indexing?pages.filter(p=>p.index&&p.path===p.canonical).length:0,
    auth:runtime.selected.AUTH,payment:tx.gateway?.mode??'OFF',tracking:runtime.mode==='test'&&!await paused(tx,'tracking'),
    configured:configured(),external:false};
 }
 export function releaseRoutes(admin){
+ admin('POST',/^\/admin\/console\/operations\/stop$/,'settings.manage',emergencyStop);
+ admin('POST',/^\/admin\/console\/operations\/beta$/,'settings.manage',betaGrant);
  admin('GET',/^\/admin\/console\/settings\/decisions$/,'settings.read',readDecisions);
  admin('POST',/^\/admin\/console\/settings\/decisions$/,'settings.manage',recordDecision);
  admin('GET',/^\/admin\/console\/marketing$/,'analytics.read',marketing);

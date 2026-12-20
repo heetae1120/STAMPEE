@@ -1,3 +1,4 @@
+import {Launch,type LaunchState} from './Launch';
 import {useState} from 'react';
 import {View,date} from '../compliance/Common';
 type Values=Record<string,number>;
@@ -30,19 +31,21 @@ export function Marketing(){
 }
 const mailStates:Record<string,string>={held:'발송 보류',queued:'발송 대기',sending:'처리 중',accepted:'접수',
  delivered:'수신 서버 도착',failed:'실패',unknown:'접수 불명',bounced:'반송',suppressed:'발송 제한',cancelled:'취소'};
-type Ops={origin:string;mode:string;indexing:boolean;publicPages:number;sitemap:number;tracking:boolean;auth:string;payment:string;configured:Record<string,boolean>;
+type Ops={launch:LaunchState;origin:string;mode:string;indexing:boolean;publicPages:number;sitemap:number;tracking:boolean;auth:string;payment:string;configured:Record<string,boolean>;
  mailAttention:{kind:string;state:string;attempts:number;changed_at:string}[];
  mail:{state:string;count:number}[];db:Record<string,string>;jobs:{kind:string;status:string;count:number}[];recent:{kind:string;attempts:number}[]};
 export function Operations(){
+ const [message,onResult]=useState('');
  return <View<Ops> path="/admin/console/operations">{(d,refresh)=><>
    <h1 className="h1">시스템 및 외부 연동</h1>
    <p>{d.origin} · {d.mode} · 웹, API, DB 응답 확인 · {d.db.migration}</p>
+   <Launch data={d.launch} refresh={refresh} message={message} onResult={onResult}/>
    <p>마지막 작업자 실행 {d.db.worker?date(d.db.worker):'수신 기록 없음'}</p>
    <p>업무 경고 {d.db.alerts} · 대사 확인 {d.db.reconciliation} · 음수 잔액 {d.db.negative} · 재고 차이 {d.db.stock}</p>
    <h2>작업 처리</h2>
    <p>인증 메일 · 발송 접수 {d.db.auth_accepted}건 · 수신 서버 도착 {d.db.auth_delivered}건 · 반송·실패·신고 {d.db.auth_rejected}건</p>
-   <p>인증 {d.auth} · 발송 점검 {d.db.mail_attention}건 · 결제 {d.payment} · 운영 결제 차단</p>
-   <p>가입·파일 복구 대기 {d.db.recovery}건 · 거래 메일은 외부 발송 중지</p>
+   <p>인증 {d.auth} · 발송 점검 {d.db.mail_attention}건 · 결제 {d.payment} · {d.launch.approvals.payment?'결제 승인 기록 있음':'운영 결제 차단'}</p>
+   <p>가입·파일 복구 대기 {d.db.recovery}건 · {d.launch.approvals.transactions?'거래 메일 승인 기록 있음':'거래 메일은 외부 발송 중지'}</p>
    <h2>거래 메일</h2>
    <p>{d.mode==='test'?'로컬 시험 기록입니다. 실제 메일은 발송되지 않아요.':'접수와 수신 서버 도착은 별도 상태예요.'}</p>
    {d.mail.length?d.mail.map(r=><p key={r.state}>{mailStates[r.state]} · {r.count}건</p>):<p>처리 이력 없음</p>}
@@ -58,6 +61,6 @@ export function Operations(){
    <h2>검색 및 마케팅</h2>
    <p>검색 {d.indexing?'허용':'차단'} · 공개 {d.publicPages} · 사이트맵 {d.sitemap} · 선택 분석 {d.tracking?'시험 가능':'중지'} · 이벤트 {d.db.events}</p>
    {Object.entries(d.configured).map(([k,v])=><p key={k}>{k} · {v?'설정 감지, 검증 대기':'미설정'}</p>)}
-   <button className="btn" onClick={refresh}>상태 확인</button>
+
  </>}</View>;
 }

@@ -9,6 +9,18 @@ export const currentPolicy=(tx,name)=>one(tx,'SELECT '+columns+' FROM policy_ver
   ' AND policy=$1 ORDER BY published_at DESC LIMIT 1',[name]);
 export const catalog=tx=>rows(tx,'SELECT DISTINCT ON(policy) '+columns+' FROM policy_versions WHERE '+effective+' ORDER BY policy,published_at DESC');
 export const archive=tx=>rows(tx,"SELECT "+columns+" FROM policy_versions WHERE status='published' ORDER BY policy,published_at DESC");
+// Same effective versions as the signup form. Return no policy text or author information.
+export async function signupReview(tx,versions){
+  const names=['service','privacy','marketing'];
+  const docs=await rows(tx,`SELECT DISTINCT ON(policy) policy,version,
+    audience='all' AND approved_by IS NOT NULL AND created_by IS NOT NULL
+    AND effective_on<=(now() AT TIME ZONE 'Asia/Seoul')::date AS approved
+    FROM policy_versions WHERE ${effective} AND policy=ANY($1::text[]) ORDER BY policy,published_at DESC`,[names]);
+  return names.map(policy=>{
+    const doc=docs.find(d=>d.policy===policy);
+    return {policy,ready:!!doc?.approved&&!/^(test|dev|draft)/i.test(doc.version)&&(!versions||versions[policy]===doc.version)};
+  });
+}
 export async function signupPolicies(tx){
   const docs=(await catalog(tx)).filter(p=>['service','privacy','marketing'].includes(p.policy));
   requireThat(docs.length===3,'필수 정책을 확인할 수 없습니다.',503);

@@ -14,7 +14,7 @@ type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boole
   socialOnly?:boolean;recentSocialAuth?:boolean};
 type KakaoTest={recent:boolean;result:'success'|'cancelled'|'error'|null;cleanupFailed:boolean};
 type KakaoTrial={recent:boolean;pending:boolean;version:string;existing:('business'|'reviewer')[];docs:Doc[]};
-type Status={signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest;
+type Status={localBeta?:boolean;signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest;
   trialEntry?:boolean;kakaoTrial?:KakaoTrial;trialMember?:boolean;trialCampaigns?:boolean};
 const trialStart='/account#kakao-signup';
 const trialLogin='/admin-login?next='+encodeURIComponent(trialStart);
@@ -201,6 +201,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
       <Social st={st} signup/>
       <div className="auth-divider">또는 이메일로 가입</div>
     </>}
+    {st.localBeta&&<p className="notice">제한 가입 실습 중이에요. 관리자가 허용한 이메일과 회원 유형으로 진행해 주세요.</p>}
     <p className="signup-question">스탬피에서 어떤 활동을 하고 싶으세요?</p>
     <RoleChoices/>
     <p>두 유형 모두 가입은 무료예요. 체험단 신청도 무료이며 브랜드 모집은 건별 과금 예정이에요. {(members||lab)&&'이 실습에서는 비용이 들지 않아요.'}</p>
@@ -215,6 +216,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
       ?(members||lab)?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
       :'가입과 체험단 신청은 무료예요. 미션을 마치고 리뷰가 승인되면 스탬프와 스티커를 받아요.'}</p>
     {st.pending&&<PendingSocial provider={st.pending}/>}
+    {st.localBeta&&<p className="notice">관리자가 허용한 @stampy.test 주소로 가입해 주세요. 가입 신청 후 이메일 인증이 필요해요.</p>}
     <Form action="signup" label={business?'브랜드로 무료 가입하기':'체험단으로 무료 가입하기'}
       extra={{role,version:st.policy,...(socialOnly?{socialOnly:true,provider:st.pending}:{})}}
       done={(data,b)=>{

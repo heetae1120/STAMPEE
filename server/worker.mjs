@@ -1,3 +1,4 @@
+import {assertWorkerTarget} from './worker-safety.mjs';
 import {campaignTime} from './journey.mjs';
 import {conversionDelivery} from './conversion-delivery.mjs';
 import {drainMail} from './transaction-mail.mjs';
@@ -20,6 +21,8 @@ async function main(){
   const c=config();
   if(!c.url)throw Error('Shared PostgreSQL required');
   const db=await connect(c);
+  try{await assertWorkerTarget(db,c.mode)}
+  catch(error){await db.close();throw error}
   const gateway=paymentGateway(db,c);
   const campaignClock=()=>campaignTime(c.journey,new Date().toISOString());
   const tasks=handlers(adapters(c),campaignClock);

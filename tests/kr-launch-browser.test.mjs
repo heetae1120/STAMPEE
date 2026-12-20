@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {journey} from '../scripts/journey.mjs';
+import {postgres} from '../server/postgres.mjs';
+import {config} from '../server/config.mjs';
+import {profile} from './helpers/journey.mjs';
+import {signup} from './helpers/identity.mjs';
+
+test('제한 가입 실습 · 최고 관리자, 브랜드와 체험단 브라우저에서 허용·가입·일괄 중지 후 기존 접근을 확인한다',async t=>{
+ const lab=await journey({qa:true,owner:true,beta:true});
+ let db;
+ t.after(async()=>{await db?.close();await lab.dispose()});
+ lab.build();
+ await lab.start();
+ db=postgres(config(lab.env));
+ const ops=await profile(t,lab,'owner',1440),brand=await profile(t,lab,'studio',390);
+ const reader=await profile(t,lab,'paper',375),guest=await profile(t,lab,'visitor',768);
+ await ops.cdp('Page.addScriptToEvaluateOnNewDocument',{source:'window.confirm=()=>true'});
+ await ops.enroll();
+ await ops.open('/admin/operations');
+ await ops.text('작업자 · 정상 수신');
+ await ops.choose('운영 승인과 정책','summary',true);
+ await ops.text('공개 가입 차단');
+ await ops.text('운영 결제 차단');
+ await ops.sweep('launch status');
+ await guest.open('/signup');
+ await guest.text('제한 가입 실습 중이에요.');
+ const email='studio@stampy.test';
+ await guest.denied('/auth/signup',403,'BETA_REQUIRED',{...signup('business'),email});
+ const grant=async(who,role,action,count)=>{
+   await ops.choose('제한 가입 실습','summary',true);
+   await ops.fields({email:who+'@stampy.test',role,action},'details[open] form');
+   if(count===2)await ops.sweep('beta permission','form:has([name=email]) button');
+   await ops.choose('가입 허용 설정 저장');
+   await ops.text('허용 대기 '+count+'건');
+ };
+ await grant('studio','business','allow',1);
+ await guest.denied('/auth/signup',403,'BETA_REQUIRED',{...signup(),email});
+ await grant('studio','business','revoke',0);
+ await guest.denied('/auth/signup',403,'BETA_REQUIRED',{...signup('business'),email});
+ await grant('studio','business','allow',1);
+ await grant('paper','reviewer','allow',2);
+ await brand.signup(true,'시험담당');
+ await reader.signup(false,'소식지');
+ await brand.denied('/admin/console/operations',403,'FORBIDDEN');
+ await reader.denied('/admin/console/operations/stop',403,'FORBIDDEN',{reason:'drill'});
+ await ops.open('/admin/operations');
+ await ops.text('허용 대기 0건');
+ await ops.choose('신규 접수 관리','summary',true);
+ await ops.fields({reason:'drill'},'details[open] form');
+ await ops.sweep('stop','form:has([name=reason]) button');
+ await ops.choose('신규 접수 일괄 중지');
+ await ops.text('일괄 중지 중');
+ await guest.open('/signup?role=business');
+ await guest.text('가입 준비 중');
+ await guest.denied('/auth/signup',503,'PAUSED',{...signup(),email:'visitor@stampy.test'});
+ await brand.open('/business');
+ await brand.has('.biz-environment');
+ await reader.open('/rewards');
+ await reader.text('교환을 잠시 멈췄어요');
+ await reader.logout();
+ await reader.login();
+ await reader.has('.rv-profile');
+ const {rows}=await db.query(`SELECT action,count(*)::int AS n FROM audit_events
+   WHERE action LIKE 'beta.%' OR action='operations.stop' GROUP BY action`);
+ assert.deepEqual(Object.fromEntries(rows.map(r=>[r.action,r.n])),{'beta.allow':3,'beta.revoke':1,'beta.signup':2,'operations.stop':1});
+ assert.equal((await db.query("SELECT 1 FROM members WHERE status='ACTIVE'")).rowCount,3);
+ assert.equal((await db.query('SELECT 1 FROM sale_payments')).rowCount,0);
+ for(const person of [guest,reader,brand,ops]){
+   await person.park();
+   assert.deepEqual([...person.errors,...person.exceptions],[]);
+ }
+});

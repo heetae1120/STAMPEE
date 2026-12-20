@@ -42,6 +42,8 @@
     "journey:time": "node scripts/journey.mjs time",
     "test:payments": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/kr-payments*.test.mjs",
     "test:rewards": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/kr-rewards*.test.mjs",
+    "check:launch": "npm run typecheck && npm run build:production && npm run check:public && npm run test:launch && npm run test:release-security && npm run test:commercial-e2e",
+    "test:launch": "node --env-file=.stampy-local/auth.env --test tests/kr-launch.test.mjs && node --test tests/kr-launch-browser.test.mjs",
     "test:campaigns": "node --test --test-concurrency=1 tests/journey-browser.test.mjs tests/journey-safety.test.mjs",
     "test:journey-rules": "node --env-file=.stampy-local/auth.env --test tests/extended-journey.test.mjs",
     "test:journey": "npm run test:campaigns && node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/journey-oauth.test.mjs tests/journey-card.test.mjs",

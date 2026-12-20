@@ -14,7 +14,7 @@ const token=req=>{
 const policy=async tx=>(process.env.APP_ENV==='production'?'production-v1/':'local-v1/')+(await one(tx,`SELECT version FROM policy_versions WHERE policy='marketing' AND status='published'
  AND (effective_on<=(now() AT TIME ZONE 'Asia/Seoul')::date OR created_by IS NULL) ORDER BY published_at DESC LIMIT 1`))?.version;
 export async function paused(tx,key){
- return (await one(tx,"SELECT value FROM platform_settings WHERE key=$1",['pause.'+key]))?.value===true;
+ return (await one(tx,"SELECT value FROM platform_settings WHERE key=$1",['pause.'+key]))?.value!==false;
 }
 export async function guard(tx,key){
  requireThat(!await paused(tx,key),'점검 중이에요. 기존 내역은 계속 확인할 수 있어요.',503,'PAUSED');
@@ -91,7 +91,7 @@ export async function conversion(tx,id,name,data={}){
  try{
    const s=await one(tx,`SELECT s.*,m.role FROM measurement_sessions s JOIN members m ON m.account_id=s.member_id
     WHERE s.member_id=$1 AND s.analytics AND m.status='ACTIVE' AND s.expires_at>now()
-    AND m.role<>'admin' AND NOT EXISTS(SELECT 1 FROM platform_settings WHERE key='pause.tracking' AND value='true') FOR SHARE OF s`,[id]);
+    AND m.role<>'admin' AND EXISTS(SELECT 1 FROM platform_settings WHERE key='pause.tracking' AND value='false') FOR SHARE OF s`,[id]);
    if(s&&s.policy===await policy(tx)&&(!data.when||+new Date(data.when)>=+new Date(s.granted_at))){
      await write(tx,s,name,s.role,'server',data);
    }

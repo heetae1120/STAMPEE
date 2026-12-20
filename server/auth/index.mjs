@@ -1,3 +1,4 @@
+import {localBeta,useGrant} from '../local-beta.mjs';
 import {timingSafeEqual} from 'node:crypto';
 import {reserve,consume} from '../intents.mjs';
 import {updateBrand} from './profile.mjs';
@@ -10,7 +11,7 @@ import {requireThat,choice,text,uuid} from '../validation.mjs';
 import {evidenceStorage} from '../storage.mjs';
 import {registry} from '../compliance/provider.mjs';
 import {conversion,stopTracking,guard,bindTracking,paused} from '../measurement.mjs';
-import {signupPolicies,reaccept} from '../compliance/policies.mjs';
+import {signupPolicies,signupReview,reaccept} from '../compliance/policies.mjs';
 import {access} from '../compliance/common.mjs';
 import {security,forbidden,needed,recent,oneRow,sessionProvider} from './security.mjs';
 import {identityProvider,deny} from './provider.mjs';
@@ -36,13 +37,7 @@ export async function signupReady(tx,c,e){
 export async function approvedPolicies(tx,versions){
   // Prevent an intervening publication between the readiness check and consent.
   await tx.exec('LOCK TABLE policy_versions IN SHARE MODE');
-  const {docs}=await signupPolicies(tx);
-  for(const {policy,version,audience} of docs){
-    if((versions&&versions[policy]!==version)||audience!=='all'||/^(test|dev|draft)/i.test(version)||!await oneRow(tx,`SELECT 1 FROM policy_versions
-      WHERE policy=$1 AND version=$2 AND status='published' AND approved_by IS NOT NULL AND created_by IS NOT NULL
-        AND effective_on<=(now() AT TIME ZONE 'Asia/Seoul')::date`,[policy,version]))return false;
-  }
-  return true;
+  return (await signupReview(tx,versions)).every(item=>item.ready);
 }
 export async function authentication(db,c,{env=process.env,mock,trial=false}={}){
   if(!db.native)throw Error('Native PostgreSQL required');
@@ -241,7 +236,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
       if(action==='status'){
         const signupEnabled=!privateTrial.enabled&&await signupReady(tx,c,env)&&!await paused(tx,'signup');
         const {docs,version}=signupEnabled?await signupPolicies(tx):{};
-        return {user:status(s),signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
+        return {user:status(s),localBeta:localBeta(c)||undefined,signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
           trialEntry:privateTrial.enabled&&!s&&!await paused(tx,'signup')||undefined,
           trialCampaigns:boardMember(s)||undefined,
           trialMember:privateTrial.isMember(s)||undefined,kakaoTrial:await privateTrial.status(tx,req,s),
@@ -255,6 +250,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
         await guard(tx,'signup');
         requireThat(!privateTrial.enabled&&await signupReady(tx,c,env),'필수 정책과 공개 가입 절차 검토 중입니다.',403,'POLICIES_PENDING');
         forbidden(!s);
+        const grant=localBeta(c)?await useGrant(tx,b):null;
         const identity=b.social===true&&await oauth.pending(tx,req,true);
         if(b.social===true)forbidden(identity&&(!c.hosted||socialOnly));
         if(identity){
@@ -272,6 +268,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
         }
         if(c.hosted)requireThat(permittedRecipient(c,env,address(b.email)),'가입 대상 주소를 확인해 주세요.',403,'MAIL_SCOPE');
         const {id,email}=await register(tx,b,identity,provider);
+        if(grant)await audit(tx,id,null,'beta.signup',grant,'제한 가입 신청',{role:b.role});
         await bindTracking(tx,req,id);
         sec.set(res,'flow');
         return issue(tx,'verify',email,id);

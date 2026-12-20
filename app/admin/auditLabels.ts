@@ -15,6 +15,8 @@ const labels: Record<string, string> = {
   'cms.create': '콘텐츠 작성', 'cms.update': '콘텐츠 수정', 'cms.publish': '콘텐츠 게시', 'cms.unpublish': '콘텐츠 게시 중단', 'cms.archive': '콘텐츠 보관',
   'dispute.open': '분쟁 접수', 'dispute.note': '분쟁 메모', 'dispute.state': '분쟁 상태 변경', 'dispute.assign': '분쟁 담당자 변경',
   'support.note': '고객지원 메모', 'inbox.update': '작업함 처리',
+  'beta.allow': '제한 가입 허용', 'beta.revoke': '제한 가입 철회', 'beta.signup': '제한 가입 신청',
+  'operations.stop': '신규 접수 일괄 중지',
   'settings.update': '운영 설정 변경', 'automation.rule': '자동화 규칙 변경', 'automation.run': '자동화 실행',
   'admin.role.grant': '관리자 역할 부여', 'admin.role.revoke': '관리자 역할 회수',
   'cost.budget': '예산 기록', 'cost.record': '비용 기록',

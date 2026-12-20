@@ -71,7 +71,8 @@ async function settings(j,name){
   return {env,compose};
 }
 
-export async function journey({qa=false,owner=false,social=false,mockCard=false,members=false}={}){
+export async function journey({qa=false,owner=false,social=false,mockCard=false,members=false,beta=false}={}){
+  if(beta&&(members||social||mockCard))throw Error('제한 가입 실습은 이메일과 0원 주문으로만 운영합니다.');
   if(members&&(owner||social||mockCard))throw Error('회원 서버에서는 이메일 가입만 사용할 수 있습니다.');
   if(qa&&(social||mockCard))throw Error('소셜·모의 카드 실습은 수동 환경 전용입니다.');
   checkHost(process.env);
@@ -88,6 +89,7 @@ export async function journey({qa=false,owner=false,social=false,mockCard=false,
   async function service(script){
     const args=owner?['--owner']:[];
     if(script==='scripts/journey-server.mjs'){
+      if(beta)args.push('--beta');
       if(social)args.push('--social');
       if(mockCard)args.push('--mock-card');
     }
@@ -186,16 +188,17 @@ async function main([action,...args]){
     await rm(file,{force:true});
     return;
   }
-  if(action!=='start'||args.some(a=>!['--owner','--social','--mock-card'].includes(a)))throw Error('지원하지 않는 명령입니다.');
+  if(action!=='start'||args.some(a=>!['--owner','--social','--mock-card','--beta'].includes(a)))throw Error('지원하지 않는 명령입니다.');
   await mkdir(local.dir,{recursive:true,mode:0o700});
   await writeFile(file,String(process.pid),privateFile);
   let lab,exit=false;
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{exit=true});
   try{
     await rm(signal,{force:true});
-    lab=await journey({members,owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
+    lab=await journey({members,beta:args.includes('--beta'),owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
     lab.build();
     await lab.start();
+    if(args.includes('--beta'))console.log('제한 가입 실습 · 최고 관리자가 시스템·연동 상태에서 허용한 주소와 회원 유형만 새로 가입할 수 있습니다.');
     if(args.includes('--social'))console.log('소셜 로그인 실습 · 이 PC의 가상 계정만 사용합니다. 외부 로그인과 연동되지 않습니다.');
     if(args.includes('--mock-card'))console.log('모의 카드 결제 실습 · 카드 정보 입력과 실제 청구 없이 모집 1건의 주문·승인 절차를 확인합니다.');
     console.log((members?'STAMPY 회원 서버 · 이메일 인증은 비공개 파일로 전달합니다.':'STAMPY 로컬 실습 · 외부 발송과 실결제 없음')+

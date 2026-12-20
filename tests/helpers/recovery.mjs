@@ -1,3 +1,6 @@
+import {quarantineCopy} from '../../scripts/restore-rehearsal.mjs';
+import {assertWorkerTarget} from '../../server/worker-safety.mjs';
+import {drainMail} from '../../server/transaction-mail.mjs';
 import {restoredLogin} from './restored-login.mjs';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -48,10 +51,17 @@ export async function rehearseRestore(db,t,reader,voucher){
      const count=async table=>(await restored.query('SELECT count(*)::int AS n FROM '+table)).rows[0].n;
      for(const k of ['login_sessions','evidence_tickets','measurement_sessions'])assert(await count(k)>0);
      const visits=(await restored.query('SELECT digest FROM measurement_sessions')).rows.map(v=>v.digest);
-     await restored.transaction(async tx=>{
-       for(const k of revoke)await tx.query('DELETE FROM '+k);
-       await tx.query("UPDATE measurement_sessions SET digest=gen_random_uuid()::text");
-     });
+     await assert.rejects(assertWorkerTarget(restored,'test'),/not eligible/);
+     const quarantined=await quarantineCopy(restored,{...c,url:url.href},schema);
+     assert.deepEqual(quarantined,{mail:2,auth:2,tracking:1});
+     assert.equal((await restored.query("SELECT 1 FROM delivery_attempts WHERE state IN ('queued','sending')")).rowCount,0);
+     assert.equal((await restored.query("SELECT 1 FROM conversion_delivery WHERE state='unknown'")).rowCount,1);
+     const changed=await restored.query(`SELECT state FROM transaction_mail WHERE state IN ('held','unknown') ORDER BY state`);
+     assert.deepEqual(changed.rows,[{state:'held'},{state:'unknown'}]);
+     assert.equal((await db.query("SELECT 1 FROM transaction_mail WHERE state IN ('queued','sending')")).rowCount,2);
+     let calls=0;
+     assert.equal(await drainMail(restored,c,async()=>{calls++}),null);
+     assert.equal(calls,0);
      for(const k of revoke)assert.equal(await count(k),0);
      assert.equal((await restored.query('SELECT 1 FROM measurement_sessions WHERE digest=ANY($1)',[visits])).rowCount,0);
      assert.deepEqual(await totals(restored),before);

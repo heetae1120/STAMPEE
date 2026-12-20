@@ -1,3 +1,4 @@
+import {notify} from '../server/records.mjs';
 import {drainMail} from '../server/transaction-mail.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -103,5 +104,12 @@ test('A–H: opt-in → verified organization, selection, rewards, reports, part
  assert.equal((await db.query("SELECT 1 FROM transaction_mail WHERE state='accepted' AND attempts=2")).rowCount,1);
  assert.equal((await db.query("SELECT 1 FROM delivery_attempts WHERE template='payment' AND state<>'held'")).rowCount,0);
  console.log('LOCAL_SERVICE_EVENTS',claimed);
+ // Take a copy with one queued notice and one ambiguous in-flight notice.
+ await db.transaction(async tx=>{
+   for(const kind of ['review_due','review_changes'])await notify(tx,reader.id,kind,randomUUID(),'복원 훈련',randomUUID());
+   await tx.query("UPDATE transaction_mail SET state='sending',attempts=1 WHERE state='queued' AND template='review_due'");
+   await tx.query("INSERT INTO delivery_attempts(template,state) VALUES('verify','queued'),('reset','sending')");
+   await tx.query("INSERT INTO conversion_delivery(event_id) SELECT id FROM measurement_events LIMIT 1");
+ });
  await rehearseRestore(db,t,reader,voucher);
 });

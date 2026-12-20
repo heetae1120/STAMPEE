@@ -11,6 +11,10 @@ export function previewConfig(env,args){
   const c=config(env);
   if(!c.journey||c.hosted||c.mode!=='test')throw Error('Local preview required');
   if(c.journey.members&&args.length)throw Error('Email membership only');
+  if(args.includes('--beta')){
+    if(args.includes('--social')||args.includes('--mock-card'))throw Error('Beta requires local email and free orders');
+    c.journey.beta=true;
+  }
   if(args.includes('--mock-card')){
     if(env.STAMPY_JOURNEY!=='journey'||Object.entries(env).some(([k,v])=>v&&/^(TOSS_|RESEND_|KAKAO_|NAVER_)/i.test(k)))
       throw Error('Manual local preview required');
