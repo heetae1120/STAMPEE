@@ -53,7 +53,7 @@ export function CampaignForm({campaign,meta,admin,save}:{campaign?:Campaign;meta
    <Field label="브랜드" name="brand" value={d?.brand} required/><Field label="매장명" name="venue" value={d?.venue} required={kind==='visit'}/>
    <Select label="체험 방식" name="kind" options={kinds} value={kind} onChange={v=>setKind(v as Kind)}/>
    <Select label="카테고리" name="category" options={categories} value={campaign?.category}/>
-   <Field label="대표 이미지 HTTPS 주소" name="image" value={d?.image} type="url"/><Field label="지역" name="region" value={d?.region} required={kind==='visit'}/>
+   {d?.image.startsWith('data:')?<input type="hidden" name="image" value={d.image}/>:<Field label="대표 이미지 HTTPS 주소" name="image" value={d?.image} type="url"/>}<Field label="지역" name="region" value={d?.region} required={kind==='visit'}/>
    <Field label="모집 인원" name="quota" value={campaign?.quota??1} type="number" required/>
    <Field label="지급 스탬프" name="stamps" value={campaign?.stamps??1} type="number" required/>
    <Select label="지급 스티커" name="sticker_id" value={campaign?.sticker_id} options={Object.fromEntries(meta.stickers.map(s=>[s.id,s.name]))}/>

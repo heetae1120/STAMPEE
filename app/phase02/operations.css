@@ -76,3 +76,10 @@
 }
 #application-form .p2-form { justify-items: stretch; max-width: 600px; }
 #application-form .p2-form > :is(button, label:has(> input[type=checkbox])) { justify-self: start; }
+
+.p2-window {font-weight:700;color:var(--grape-d);font-size:var(--fs-14)}
+.p2-offer {display:grid;border-block:1px solid var(--line);gap:var(--s-1);padding-block:var(--s-3);overflow-wrap:anywhere}
+.p2-offer strong {color:var(--grape-d);font-size:var(--fs-18)}
+.p2-detail #application-form {scroll-margin-top:var(--s-7)}
+.p2-detail :is(input,select,textarea){scroll-margin-block:calc(var(--s-7) * 3)}
+@media(max-height:520px){.p2-apply,.p2-detail:focus-within .p2-apply{display:none}}

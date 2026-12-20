@@ -173,6 +173,10 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
               const card=lab.mockCard===true&&runtime.gateway?.mode==='MOCK'?' data-mock-card="true"':'';
               html=html.replace('<head>',`<head><meta name="stampy-journey" content="${campaignTime(lab,clock().toISOString())}"${card}>`);
             }
+            if(runtime?.privateBeta){
+              res.setHeader('X-Robots-Tag','noindex, nofollow');
+              html=html.replace('<head>','<head><meta name="stampy-private-beta" content="yes">');
+            }
             if(isPublic&&!runtime?.privateBeta){
               const page=(await readPublic()).get(pagePath);
               requireThat(page,'페이지를 찾을 수 없어요.',404,'NOT_FOUND');
@@ -229,7 +233,13 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       }
       const item=routes.find(r=>r.method===req.method&&r.pattern.test(path));
       requireThat(item,'API를 찾을 수 없어요.',404,'NOT_FOUND');
-      const body=req.method==='GET'?{}:await readBody(req,auth&&path==='/business/verification/files'?3*1024*1024:64*1024);
+      const upload=auth&&(path==='/business/verification/files'||req.method==='POST'&&path==='/business/campaigns'||
+        req.method==='PATCH'&&/^\/business\/campaigns\/[a-f0-9-]{36}$/.test(path));
+      const body=req.method==='GET'?{}:await readBody(req,upload?3*1024*1024:64*1024);
+      if(upload&&path!=='/business/verification/files'){
+        const {cover,...fields}=body;
+        requireThat(Buffer.byteLength(JSON.stringify(fields))<=65536,'사진 외 입력 내용을 줄여 주세요.',413,'SIZE');
+      }
       if(auth&&['/privacy/export','/privacy/requests'].includes(path))await auth.limitPrivacy(db,req);
       const real=clock().toISOString(),campaignNow=campaignTime(lab,real);
       const now=campaignRoute.test(path)?campaignNow:real;

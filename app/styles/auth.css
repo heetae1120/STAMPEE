@@ -142,3 +142,8 @@
   .trial-row h2 { flex-basis:100%; }
   .trial-entryway .btn, .trial-compose .btn-primary { width:100%; }
 }
+
+.auth-box :is(input,select,textarea){scroll-margin-block:calc(var(--s-7) * 2)}
+.auth-box .auth-method {padding-inline-start:var(--s-3);border-inline-start:3px solid var(--grape)}
+.auth-box .auth-progress{font-size:var(--fs-14);font-weight:700;color:var(--grape-d)}
+.auth-box .auth-row{flex-wrap:wrap}

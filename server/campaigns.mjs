@@ -58,7 +58,16 @@ export async function writeCampaign(tx,actor,body,id,location) {
     requireThat(body.version === existing.version,'이미 다른 작업자가 수정했어요. 새로고침해 주세요.',409,'VERSION_CONFLICT');
   }
   requireThat(!existing?.brand_id || location || actor.role==='admin','사업자 캠페인 화면에서 수정해 주세요.',409,'INVALID_STATE');
-  const data = campaignInput(body);
+  // Inline thumbnails inherit the campaign's draft, visibility and backup rules.
+  // Client data URLs are never trusted, even on clone. Only a small JPEG survives.
+  const embedded=typeof body.image==='string'&&body.image.startsWith('data:image/jpeg;base64,');
+  const data = campaignInput(embedded?{...body,image:''}:body);
+  if(body.cover||embedded){
+    requireThat(!body.cover||!body.image,'사진을 하나만 선택하세요.',422,'FORMAT');
+    const {thumbnail}=await import('./thumbnail.mjs');
+    data.details.image=embedded&&body.image===existing?.details.image?body.image:
+      await thumbnail(body.cover??{name:'cover.jpg',type:'image/jpeg',data:body.image.slice(23)});
+  }
   const org = existing?.organization_id ?? (actor.role === 'business' ? actor.organization_id : text(body.organization_id,'organization_id',80));
   await one(tx,'SELECT id FROM organizations WHERE id=$1',[org]);
   await one(tx,'SELECT id FROM sticker_defs WHERE id=$1',[data.sticker]);
@@ -165,9 +174,9 @@ export async function publicCampaigns(tx,query,now) {
     (!minStamps || c.stamps>=Number(minStamps)) &&
     (!eligibility || eligibility==='newcomer'&&c.details.eligibility.length===0 || eligibility==='specified'&&c.details.eligibility.length>0) &&
     (!sticker || c.sticker_id===sticker) &&
-    (!channel || c.channels.includes(channel)) && (!region || c.details.region === region) &&
+    (!channel || c.channels.includes(channel)) && (!region || c.details.region?.includes(region)) &&
     (!q || [c.title,c.details.brand,c.details.offer,c.details.region].join(' ').toLowerCase().includes(q)) &&
-    (!window || window === 'new' && Date.parse(now)-Date.parse(c.published_at) <= 7*86400000 ||
+    (!window || window === 'new' && c.published_at && Date.parse(c.published_at)<=Date.parse(now) && Date.parse(now)-Date.parse(c.published_at) <= 7*86400000 ||
       window === 'today' && c.state === 'open' && kst(c.recruit_end) === kst(now) ||
       window === 'soon' && c.state === 'open' && remaining(c)>0 && remaining(c)<=72*3600000)
   ).map(c=>({...c,distanceKm:coordinate && c.mapEligible && c.details.visit ? distance(coordinate,c.details.visit) : null}));
@@ -178,7 +187,10 @@ export async function publicCampaigns(tx,query,now) {
     distance:(a,b)=>(a.distanceKm??Infinity)-(b.distanceKm??Infinity),
   };
   const order=Object.hasOwn(compare,sort)?compare[sort]:((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at));
-  return result.sort((a,b)=>order(a,b)||a.id.localeCompare(b.id));
+  return result.sort((a,b)=>order(a,b)||a.id.localeCompare(b.id)).map(c=>({...c,
+    endingSoon:c.state==='open'&&remaining(c)>0&&remaining(c)<=72*3600000,
+    newlyListed:!!c.published_at&&Date.parse(c.published_at)<=Date.parse(now)&&Date.parse(now)-Date.parse(c.published_at)<=7*86400000
+  }));
 }
 export async function publicDetail(tx,id,actor) {
   const c = await getCampaign(tx,id);

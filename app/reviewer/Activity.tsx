@@ -5,7 +5,7 @@ import { Link, navigate } from '../router';
 import { api, asKst, channels, displayTime, kinds, lines, localTime, type Application } from '../phase02/model';
 import { ActionForm, Area, Field } from '../phase02/forms';
 import { DataState, errorText, useBusinessData } from '../business/model';
-import { progressLabel, stage, timeOr, week, type ApplicationDetail, type ReviewInput } from './model';
+import { reviewTime, progressLabel, stage, timeOr, week, type ApplicationDetail, type ReviewInput } from './model';
 
 export function ActivityList({rows,current='',listPath='/my/experiences'}:{rows:Application[];current?:string;listPath?:string}){
  const states=[...new Set(rows.map(stage))];
@@ -17,6 +17,7 @@ export function ActivityList({rows,current='',listPath='/my/experiences'}:{rows:
    <ul className="rv-list">{visible.map(a=><li key={a.id}><span className="rv-pill">{stage(a)}</span>
      <h3><Link to={'/my/experiences/'+a.id}>{a.title}</Link></h3>
      <p>{kinds[a.kind]} · {a.scheduled_at?'방문 '+timeOr(a.scheduled_at):a.status==='selected'?'리뷰 마감 '+timeOr(a.review_due):'신청 '+displayTime(a.created_at)}</p>
+     {reviewTime(a)&&<strong className="rv-due">{reviewTime(a)}</strong>}
    </li>)}</ul>
  </>;
 }
@@ -42,7 +43,7 @@ function Mission({a,refresh}:{a:ApplicationDetail;refresh:()=>void}){
    finally{setBusy(false);}
  }
  return <section className="card p2-panel" id="mission"><h2>리뷰 미션</h2>
-   <p>{channels[a.channel]} · 마감 {timeOr(a.review_due)}</p><p>혜택 {a.details.benefit}</p><Disclosure item={a}/>
+   <p>{channels[a.channel]} · 마감 {timeOr(a.review_due)}</p><strong className="rv-due">{reviewTime(a)}</strong><p>혜택 {a.details.benefit}</p><Disclosure item={a}/>
    {a.details.keywords.length>0&&<p>필수 정보·키워드 {a.details.keywords.join(' · ')}</p>}
    {a.details.notices.length>0&&<p>유의 사항 {a.details.notices.join(' · ')}</p>}
    <p>콘텐츠에 광고·상품 제공 사실을 표시하고, 실제 경험을 바탕으로 작성해 주세요.</p>

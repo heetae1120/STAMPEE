@@ -82,6 +82,7 @@ export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:A
    <div>
     <p className="eyebrow">{d.brand} · {kinds[c.kind]}</p><h1 className="h1">{c.title}</h1>
     <p>{label(c.state)} · 신청 {c.applicants??0}명 / 모집 {c.quota}명{c.application?' · '+label(c.application.status):''}</p>
+    <p className="p2-offer"><strong>{d.offer||d.benefit}</strong><span>신청 마감 · {displayTime(c.recruit_end)}</span></p>
     <StateNote c={c}/>
     {canApply&&<p>신청은 무료예요. 신청자 수가 정원을 넘어도 마감 전까지 신청할 수 있어요.</p>}
     {bookmarked!==undefined&&<BookmarkButton key={c.id} id={c.id} saved={bookmarked} reload={reload}/>}
@@ -122,7 +123,7 @@ const eligibilityNames:Record<string,string>={newcomer:'별도 자격 제한 없
 const sortNames:Record<string,string>={latest:'최신 등록순',deadline:'마감 임박순',popular:'신청자 많은 순',stamps:'스탬프 많은 순',distance:'거리순',start:'모집 시작일순'};
 const dayNames='일월화수목금토';
 // Fields behind "상세 필터". Search, category, kind and sort stay in view.
-const advanced=['channel','state','window','region','minStamps','eligibility','day','sticker'];
+const advanced=['state','window','minStamps','eligibility','day','sticker'];
 
 /** A category value is one server key or an island's comma list; show the island name for the list. */
 function categoryText(value:string){
@@ -140,7 +141,7 @@ export function CampaignFilters({query}:{query:URLSearchParams}){
  const {path}=useLocation();
  const [geoError,setGeoError]=useState('');
  const update=(params:URLSearchParams)=>navigate(path+(params.size?'?'+params:''),{keepScroll:true});
- const shortcuts=[['전체',''],['맞춤 추천','view=recommended'],['내 주변','view=map&sort=distance'],['오늘 마감','window=today'],['마감 임박','window=soon'],['신규 등록','window=new'],['모집 예정','state=scheduled'],['신규 참여 가능','eligibility=newcomer']];
+ const shortcuts=[['전체',''],['모집 중','state=open'],['맞춤 추천','view=recommended'],['내 주변','view=map&sort=distance'],['오늘 마감','window=today'],['마감 임박','window=soon'],['신규 등록','window=new'],['모집 예정','state=scheduled'],['신규 참여 가능','eligibility=newcomer']];
  const current=query.toString();
  const active=[...query].filter(([k])=>!['view','lat','lng'].includes(k));
  const openAdvanced=advanced.some(k=>query.has(k));
@@ -159,15 +160,15 @@ export function CampaignFilters({query}:{query:URLSearchParams}){
  }}>
   <Field label="검색" name="q" value={query.get('q')??''}/>
   <Select label="카테고리" name="category" options={{'':'전체',...(category.includes(',')?{[category]:categoryText(category)}:{}),...categories}} value={category}/>
+    <Field label="지역" name="region" value={query.get('region')??''}/>
+    <Select label="채널" name="channel" options={{'':'전체',...channels}} value={query.get('channel')??''}/>
   <Select label="체험 방식" name="kind" options={{'':'전체',...kinds}} value={query.get('kind')??''}/>
   <Select label="정렬" name="sort" options={sortNames} value={query.get('sort')??''}/>
   <details className="p2-more" open={openAdvanced}>
    <summary>상세 필터{openAdvanced?' · '+advanced.filter(k=>query.has(k)).length+'개 적용':''}</summary>
    <div className="p2-more-grid">
-    <Select label="채널" name="channel" options={{'':'전체',...channels}} value={query.get('channel')??''}/>
     <Select label="모집 상태" name="state" options={{'':'전체',...stateNames}} value={query.get('state')??''}/>
     <Select label="기획 필터" name="window" options={{'':'전체',...windowNames}} value={query.get('window')??''}/>
-    <Field label="지역" name="region" value={query.get('region')??''}/>
     <Field label="최소 스탬프" name="minStamps" type="number" value={query.get('minStamps')??''}/>
     <Select label="신청 자격" name="eligibility" options={{'':'모두',...eligibilityNames}} value={query.get('eligibility')??''}/>
     <Select label="방문 가능 요일" name="day" options={{'':'모두',...Object.fromEntries(Array.from(dayNames,(v,i)=>[i,v]))}} value={query.get('day')??''}/>

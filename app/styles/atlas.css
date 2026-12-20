@@ -189,3 +189,12 @@
   .atlas-tools>* { font-size:13px }
   .atlas-open .atlas-stop .atlas-label { font-size:12px; padding-inline:2px }
 }
+
+.atlas-paths,.atlas-feeds {display:flex;flex-wrap:wrap;gap:var(--s-2);margin-block:var(--s-4)}
+.atlas-paths .btn {min-height:48px;font-size:var(--fs-16);padding:var(--s-3) var(--s-4);border-radius:var(--r-sm)}
+.atlas-paths svg {width:16px;height:16px}
+.atlas-feeds .btn[aria-pressed=true]{background:var(--ink);color:var(--ivory)}
+@media(max-width:430px){
+ .atlas-paths .btn {flex:1 1 auto;padding:var(--s-2);font-size:var(--fs-14)}
+ .atlas-paths svg{display:none}
+}

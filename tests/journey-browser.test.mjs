@@ -53,6 +53,16 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   const next=()=>brand.choose('다음 단계');
   async function draft(name,back=false){
     await brand.open('/business/campaigns/new');
+    if(back){
+      await brand.has('.biz-cover input[type=file]');
+      const bytes=await readFile(lab.dir+'/sample.png','base64');
+      await brand.js(`(()=>{
+        const file=document.querySelector('.biz-cover input[type=file]'),dt=new DataTransfer();
+        dt.items.add(new File([Uint8Array.from(atob('${bytes}'),c=>c.charCodeAt(0))],'sample.png',{type:'image/png'}));
+        file.files=dt.files;file.dispatchEvent(new Event('change',{bubbles:true}));
+      })()`);
+      await brand.check('document.querySelector(".biz-cover img")?.naturalWidth>0','local preview');
+    }
     await brand.fields({kind:'editorial',title:name,category:'cafe'},'.biz-wizard');
     await next();
     await brand.fields({offer:'소식지 한 부',benefit:'무료 열람'},'.biz-wizard');
@@ -68,6 +78,7 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
     await brand.fields({mission:'기억에 남는 한 장면'},'.biz-wizard');
     await next();await brand.has('.biz-preview');
     if(back){
+      await brand.check('document.querySelector(".biz-preview-photo")?.naturalWidth>0','final preview');
       await brand.sweep('draft','[value=draft]');
       await brand.has('button[value=review]:disabled');
     }
@@ -76,6 +87,7 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   }
   await draft(title,true);
   await state('draft');
+  assert.equal((await one("SELECT details->>'image' LIKE 'data:image/jpeg;base64,%' AS ok FROM campaigns")).ok,true);
   const campaign=await one('SELECT id,recruit_start,review_due FROM campaigns');
   assert.equal(campaign.recruit_start.toISOString(),new Date(at(1)+'+09:00').toISOString());
   await draft('다음 날 이어쓰기');
@@ -184,6 +196,8 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   await first.logout();
   await setClock(lab,at(1));await first.open('/experiences/'+campaign.id);
   await first.has('a[href^="/login?next="]');
+  await first.check('document.querySelector(".p2-detail-photo img")?.naturalWidth>0','published photo');
+  await first.sweep('published details');
   assert.equal(await first.js("performance.getEntriesByType('resource').some(e=>e.name.endsWith('/api/v1/me'))"),false);
   await first.choose('로그인 후 신청','a');
   await first.login(true);await first.has('#application-form');
@@ -235,6 +249,10 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   await setClock(lab,at(3));await move('selecting');
   await other.denied(work+'/candidates',404,'NOT_FOUND',{ids:[applicationId]});
   await brand.open(work+'?tab=applicants');
+  await brand.click('.biz-comparison summary');
+  await brand.has('.biz-comparison[open] .biz-compare');
+  await brand.sweep('applicant comparison');
+  await brand.click('.biz-comparison summary');
   await brand.choose('종이수집','summary',true);
   await brand.text('최종 선정 후에 신청 메시지와 제작 계획을 확인할 수 있어요.');
   assert(!await brand.js('!!document.querySelector(`.biz-item a[href*="stampy_paper"]`)'));

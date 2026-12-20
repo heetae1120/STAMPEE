@@ -54,3 +54,12 @@ export function stage(a:Application) {
  return '신청 완료';
 }
 export const progressLabel=(value:string)=>({pending:'일정 확인 중',scheduled:'일정 확정',completed:'체험 완료'}[value]??label(value));
+
+export function reviewTime(a:Application){
+ if(!a.review_due||a.status!=='selected'||(a.review_status&&a.review_status!=='changes'))return '';
+ const clock=document.querySelector<HTMLMetaElement>('meta[name="stampy-journey"]')?.content;
+ const ms=Date.parse(a.review_due)-(clock?Date.parse(clock):Date.now());
+ if(!Number.isFinite(ms))return '';
+ if(ms<=0||a.review_overdue)return '마감 지남';
+ return ms>86400000?`리뷰 마감까지 ${Math.ceil(ms/86400000)}일`:`리뷰 마감까지 ${Math.ceil(ms/3600000)}시간`;
+}

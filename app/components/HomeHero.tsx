@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { AuthNav } from '../auth/navigation';
+import { useContext, useState } from 'react';
 import type { CategoryId } from '../api/types';
 import { REWARDS, brandById, categoryById } from '../data/catalog';
 import { Link } from '../router';
@@ -46,6 +47,7 @@ function Arrow() {
 }
 
 export function HomeHero({ counts }: { counts: Partial<Record<CategoryId, number>> }) {
+  const auth=useContext(AuthNav);
   const [pop, setPop] = useState<null | 'chest' | 'sticker'>(null);
   return <>
     <section className="hero atlas-cover" aria-labelledby="hero-title">
@@ -58,8 +60,12 @@ export function HomeHero({ counts }: { counts: Partial<Record<CategoryId, number
         </div>
         <div className="atlas-intro">
           <h1 id="hero-title">취향을 따라<br/>동네 한 바퀴<span>.</span></h1>
-          <p>새로운 곳을 체험하고 리뷰를 남겨요.<br/>스탬프와 스티커로 나만의 수집첩을 채워요.</p>
-          <Link className="btn btn-primary atlas-link" to="/explore">보물지도 펼치기 <Arrow/></Link>
+          {localCampaignMode?<><p>매장과 제품을 체험하고 리뷰를 남겨요.<br/>승인된 리뷰마다 스탬프와 스티커를 모아요.</p>
+           <nav className="atlas-paths" aria-label="체험단 시작하기">
+            <Link className="btn btn-primary" to="/experiences?state=open">체험단 찾기 <Arrow/></Link>
+            <Link className="btn" to={auth?.role==='business'?'/business/campaigns/new':auth?.role||!auth?.signupEnabled?'/brands':'/signup?role=business'}>브랜드 모집 등록</Link>
+           </nav></>:<p>새로운 곳을 체험하고 리뷰를 남겨요.<br/>스탬프와 스티커로 나만의 수집첩을 채워요.</p>}
+          <Link className={localCampaignMode?'btn atlas-link':'btn btn-primary atlas-link'} to="/explore">보물지도 펼치기 <Arrow/></Link>
         </div>
         <div className="atlas-index">
           {atlasOrder.slice(0,2).map((cat,i)=><Link key={cat} to={islandHref(cat)}>

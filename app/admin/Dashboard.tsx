@@ -7,7 +7,9 @@ import { number, type DashboardData } from './model';
 const periods={'7d':'최근 7일','30d':'최근 30일','90d':'최근 90일',all:'전체 기간'};
 // Each label says exactly what is counted, so nobody reads a count as revenue or performance.
 const groups:Record<string,{title:string;link?:string;rows:Record<string,string>}>={
- campaigns:{title:'캠페인',link:'/admin/campaigns',rows:{awaiting_review:'검토 대기 캠페인',created_in_period:'기간 내 등록 캠페인',
+ members:{title:'가입 회원',link:'/admin/members',rows:{total:'전체 회원 · 탈퇴 완료 제외',unverified:'이메일 인증 대기',brands:'활성 브랜드 회원',reviewers:'활성 체험단 회원'}},
+ verification:{title:'사업자 인증',link:'/admin/verification',rows:{waiting:'검수 대기',reviewing:'검수 진행 중'}},
+ campaigns:{title:'캠페인',link:'/admin/campaigns',rows:{total:'전체 캠페인',applications:'누적 신청 · 취소 포함',no_shows:'노쇼 상태',awaiting_review:'검토 대기 캠페인',created_in_period:'기간 내 등록 캠페인',
   applications_in_period:'기간 내 신청',selected_in_period:'기간 내 신청 중 선정'}},
  reviews:{title:'리뷰 검수',link:'/admin/inbox?kind=review_moderation',rows:{awaiting_moderation:'검수 대기 리뷰',approved_in_period:'기간 내 승인',
   changes_in_period:'기간 내 보완 요청',overdue:'마감 지난 미제출'}},
@@ -28,11 +30,15 @@ export default function Dashboard({query,revision}:{query:URLSearchParams;revisi
     <Link key={key} to={'/admin?period='+key} aria-current={key===period?'true':undefined}>{name}</Link>)}</nav>
   </div>
   <DataState state={data}>{d=><>
+   {__HOSTED__&&d.sections.members&&<nav className="ac-seg" aria-label="최고 관리자 바로가기">
+    <Link to="/admin/operations">시스템·연동 상태</Link><Link to="/admin/verification">인증 검수</Link>
+    <Link to="/admin/orders">주문·환불</Link><Link to="/admin/finance">매출·정산</Link>
+   </nav>}
    {d.sections.campaigns&&<nav className="ac-seg" aria-label="검수 대기 목록">
       <Link to="/admin/inbox?kind=campaign_review">모집 검토 대기 {number(d.sections.campaigns.awaiting_review)}</Link>
       {d.sections.reviews&&<Link to="/admin/inbox?kind=review_moderation">리뷰 검수 대기 {number(d.sections.reviews.awaiting_moderation)}</Link>}
    </nav>}
-   <p className="muted">{displayTime(d.generatedAt)}에 집계했어요. 매출·광고 성과 지표는 결제 데이터가 없어 표시하지 않습니다.</p>
+   <p className="muted">{displayTime(d.generatedAt)}에 집계했어요. 기간 표시가 없는 항목은 전체 현황입니다.</p>
    <div className="ac-metrics">{Object.entries(groups).filter(([key])=>d.sections[key]).map(([key,g])=>
     <section className="ac-panel" key={key}><h2>{g.link?<Link to={g.link}>{g.title}</Link>:g.title}</h2>
      <dl>{Object.entries(g.rows).map(([row,name])=><div key={row}><dt>{name}</dt><dd className="num">{number(d.sections[key][row])}</dd></div>)}</dl>

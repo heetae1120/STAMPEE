@@ -116,3 +116,7 @@ a.rv-reward:hover {transform:translateY(-2px);box-shadow:var(--shadow-up)}
   .rv-calendar { column-gap: 1px; }
   .rv-calendar button { padding-inline: 0; }
 }
+
+.rv-profile + .rv-actions{display:flex;gap:var(--s-2) var(--s-4);align-items:center;flex-wrap:wrap;padding:var(--s-2) 0}
+.rv-profile + .rv-actions a {display:inline-flex;align-items:center;min-height:40px;color:var(--grape-d);font-weight:700}
+.rv-due {color:var(--grape-d);font-size:var(--fs-14)}

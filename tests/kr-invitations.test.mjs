@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {lab,signup} from './helpers/identity.mjs';
-import {verify} from './helpers/compliance.mjs';
-import {desk,shop,offer,prepare,directory} from './helpers/commerce.mjs';
+import {example,verify} from './helpers/compliance.mjs';
+import {setup,desk,shop,offer,prepare,directory} from './helpers/commerce.mjs';
 import {standardCampaign} from './helpers/server.mjs';
 import {config} from '../server/config.mjs';
 
@@ -92,6 +92,10 @@ test('초대 베타 · 최고 관리자 1, 브랜드 3, 체험단 20명의 동�
  const report='/business/reports/'+c.id;
  await r('other',report,undefined,404);
  assert.equal((await r('brand',report)).approved,1);
+ const {sections}=await r('ops','/admin/console/dashboard');
+ assert.deepEqual(sections.members,{total:23,unverified:0,brands:3,reviewers:20});
+ assert.equal(sections.campaigns.applications,20);
+ assert.equal(sections.campaigns.total,1);
  const sql=async q=>(await db.query(q)).rows[0].n;
  assert.equal(await sql("SELECT count(*)::int n FROM members WHERE status='ACTIVE'"),24);
  assert.equal(await sql("SELECT count(*)::int n FROM sale_rights WHERE state='consumed'"),1);
@@ -102,4 +106,23 @@ test('초대 베타 · 최고 관리자 1, 브랜드 3, 체험단 20명의 동�
  await r('rookie','/me',undefined,401);
  await r('rookie','/auth/login',{email:rookie.email,password:rookie.password});
  assert.equal((await r('rookie','/me')).id,rookie.id);
+});
+
+test('대표 사진 · 형식과 용량, 초안 격리, 수정 및 재모집 시 안전한 JPEG만 보존한다',async t=>{
+ const ctx=await setup(t),{request:r}=ctx;
+ const path='/business/campaigns',cover=await example(),body=ctx.draft(ctx.location);
+ await r('brand',path,{...body,cover:{...cover,data:Buffer.from('<svg/>').toString('base64')}},422);
+ await r('brand',path,{...body,cover:{...cover,data:'A'.repeat(2800000)}},413);
+ await r('brand',path,{...body,cover,offer:'a'.repeat(65536)},413);
+ await r('brand',path,{...body,image:'data:image/jpeg;base64,'+cover.data},422);
+ const c=await r('brand',path,{...body,cover});
+ const image=c.details.image;
+ assert(image.startsWith('data:image/jpeg;base64,')&&image.length<41000);
+ const detail=path+'/'+c.id;
+ await ctx.member('other','business');
+ await r('other',detail,undefined,404);
+ const edited=await r('brand',detail,{...body,image,version:c.version},200,'PATCH');
+ assert.equal(edited.details.image,image);
+ const copy=await r('brand',detail+'/clone',{title:'재모집',recruit_start:ctx.at(50)});
+ assert(copy.id!==c.id&&copy.details.image.startsWith('data:image/jpeg;base64,'));
 });

@@ -124,6 +124,12 @@ export function CampaignWork({id,query,refresh,revision,brands,venues,meta,verif
     <button type="submit">필터 적용</button>
    </form>}
    {tab==='applicants'&&<Section title="체험단 신청자">
+    {applicants.length>1&&<details className="biz-comparison"><summary>신청자 비교 · 현재 목록 {applicants.length}명</summary>
+      <ul className="biz-compare">{applicants.map(a=><li key={a.id}><strong>{a.nickname}</strong>
+       <span>{channels[a.channel]}</span><span>{label(a.status)}</span>
+       <span>{a.participated==null?'이력 비공개':`체험 ${a.participated}건`}</span>
+       <span>{a.candidate?.submitted_at?'후보 제출됨':'후보 미제출'}</span></li>)}</ul>
+    </details>}
     {!applicants.length&&<p>조건에 맞는 신청자가 없어요.</p>}
     {c.state==='selecting'&&<form id="biz-candidates" onSubmit={e=>e.preventDefault()}/>}
     {applicants.map(a=><Applicant key={a.id} a={a} change={change} selection={c.state==='selecting'}/>)}

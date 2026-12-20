@@ -13,6 +13,28 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
  const [preview,setPreview]=useState<FormData>(),[message,setMessage]=useState('');
  const form=useRef<HTMLFormElement>(null), heading=useRef<HTMLHeadingElement>(null);
  const d=campaign?.details;
+ const [photo,setPhoto]=useState(d?.image??'');
+ const [file,setFile]=useState<{name:string;type:string;data:string}>();
+ const [reading,setReading]=useState(false);
+ const readId=useRef(0);
+ function pick(image?:File){
+   const id=++readId.current;
+   setFile(undefined);setPhoto('');setMessage('');setReading(false);
+   if(!image)return;
+   if(!['image/jpeg','image/png'].includes(image.type)||image.size>2*1024*1024||!image.size){
+     setMessage('2MB 이하 JPG 또는 PNG 파일을 선택해 주세요.');return;
+   }
+   const reader=new FileReader();
+   setReading(true);
+   reader.onloadend=()=>{
+     if(id!==readId.current)return;
+     setReading(false);
+     if(typeof reader.result!=='string'){setMessage('사진을 읽지 못했어요. 다시 선택해 주세요.');return;}
+     setPhoto(reader.result);
+     setFile({name:image.type==='image/png'?'cover.png':'cover.jpg',type:image.type,data:reader.result.split(',')[1]});
+   };
+   reader.readAsDataURL(image);
+ }
  // Same-document history holds only the step number. Fields stay in this mounted form.
  const page=useRef(location.href);
  useEffect(()=>{
@@ -47,10 +69,10 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
  }
  async function save(e:FormEvent<HTMLFormElement>){
    e.preventDefault();
-   if(step<4||busy)return;
+   if(step<4||busy||reading)return;
    const f=new FormData(e.currentTarget), submit=(e.nativeEvent as SubmitEvent).submitter?.getAttribute('value')==='review';
    const values=Object.fromEntries(f), listKeys=['gallery','conditions','eligibility','mission','keywords','notices'];
-   const input={...values,version:campaign?.version,quota:Number(values.quota),stamps:campaign?.stamps??1,
+   const input={...values,image:file?'':photo,cover:file,version:campaign?.version,quota:Number(values.quota),stamps:campaign?.stamps??1,
      sticker_id:campaign?.sticker_id??meta.stickers[0]?.id,channels:f.getAll('channels'),
      ...Object.fromEntries(timeKeys.map(key=>[key,asKst(String(f.get(key)??''))])),
      ...Object.fromEntries(listKeys.map(key=>[key,lines(f.get(key))])),
@@ -72,6 +94,7 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
  return <form className="biz-wizard biz-panel" ref={form} onSubmit={save} noValidate>
    <ol className="biz-steps">{steps.map((name,i)=><li key={name}><button type="button" disabled={i>step}
      aria-current={i===step?'step':undefined} data-done={i<step||undefined} onClick={()=>show(i)}>{i+1}. {name}</button></li>)}</ol>
+   <p className="biz-step-guide">{step+1} / {steps.length} · {['브랜드와 체험 방식을 고르세요.','참여자가 받을 혜택과 부담할 금액을 구분해 주세요.','모집과 리뷰 일정은 한국 시간으로 입력하세요.','리뷰에서 확인할 항목을 한 줄씩 적으세요.','아래 내용을 확인하고 임시저장하거나 검토를 요청하세요.'][step]}</p>
    <h2 ref={heading} tabIndex={-1}>{steps[step]}</h2>
    <fieldset data-step hidden={step!==0}><legend className="biz-sr">기본 설정</legend><div className="biz-fields">
      <Select label="브랜드" name="brand_id" value={brand} options={Object.fromEntries(brands.map(b=>[b.id,b.profile.name]))} onChange={setBrand}/>
@@ -81,7 +104,15 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
      {kind==='visit'&&!available.length&&<Link to="/business/venues">방문 매장 등록</Link>}
      <Field label="캠페인명" name="title" value={campaign?.title} required/>
      <Select label="업종" name="category" value={campaign?.category} options={categories}/>
-     <Field label="대표 이미지 HTTPS 주소" name="image" value={d?.image} type="url"/>
+     <div className="biz-cover">
+      <label>대표 사진 · JPG 또는 PNG, 2MB 이하
+       <input type="file" accept="image/png,image/jpeg" disabled={reading} onChange={e=>{pick(e.target.files?.[0]);e.target.value=''}}/>
+      </label>
+      {reading&&<p role="status">사진을 읽고 있어요.</p>}
+      {photo.startsWith('data:')?<><img src={photo} alt="선택한 대표 사진"/><button type="button" className="btn" onClick={()=>pick()}>사진 제거</button></>:
+       <label>또는 대표 이미지 HTTPS 주소<input type="url" name="image" pattern="https://.+" value={photo} disabled={reading} onChange={e=>setPhoto(e.target.value)}/></label>}
+      <small>사진은 저장할 때 축소돼요. 증빙 서류와 개인 연락처는 올리지 마세요.</small>
+     </div>
    </div>
    <div className="biz-checks" role="group" aria-label="콘텐츠 채널">{Object.entries(channels).map(([key,n])=><label key={key}>
      <input type="checkbox" name="channels" value={key} defaultChecked={campaign?.channels.includes(key as keyof typeof channels)??from?.get('channels')?.split(',').includes(key)??key==='blog'}/> {n}</label>)}</div></fieldset>
@@ -115,6 +146,7 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
      <Area label="유의 사항 · 줄마다 하나" name="notices" value={d?.notices}/>
    </fieldset>
    {step===4&&preview&&<div className="biz-preview">
+     {(photo.startsWith('https://')||photo.startsWith('data:image/'))&&<img className="biz-preview-photo" src={photo} referrerPolicy="no-referrer" alt="모집 대표 사진"/>}
      <h3>{String(preview.get('title'))}</h3>
      <p>{brands.find(b=>b.id===brand)?.profile.name} · {kinds[kind]} · {String(preview.get('quota'))}명</p>
      <p>{preview.getAll('channels').map(c=>channels[c as keyof typeof channels]).join(', ')}</p>
@@ -126,7 +158,7 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
    {message&&<p role="alert">{message}</p>}
    <div className="biz-actions">
     {step>0&&<button type="button" onClick={()=>show(step-1)}>이전 단계</button>}
-    {step<4?<button type="button" className="biz-primary" onClick={advance}>다음 단계</button>:
+    {step<4?<button type="button" className="biz-primary" onClick={advance} disabled={reading}>다음 단계</button>:
       <><button type="submit" value="draft" disabled={busy}>임시저장</button><button type="submit" value="review" className="biz-primary" disabled={busy||(__HOSTED__&&!verified)}>{busy?'저장 중…':__HOSTED__&&!verified?'사업자 인증 후 검토 요청':'저장하고 검토 요청'}</button></>}
    </div>
  </form>;

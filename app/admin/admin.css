@@ -93,3 +93,13 @@ details.ac-inbox-edit > summary, details.ac-more > summary { display: inline-fle
 
 .ac-main summary { min-width: var(--tap); min-height: var(--tap); cursor: pointer; }
 .ac-main article > a[href*="/admin/verification?"] { display: flex; align-items: center; min-height: var(--tap); }
+
+.ac-invite {overflow-wrap:anywhere}
+.ac-invite output{display:block;user-select:all;padding:var(--s-3);background:var(--lavender-l)}
+.ac-main .ac-seg a{min-height:40px;display:inline-flex;align-items:center}
+
+@media(max-width:640px){
+ .ac-main .ac-seg[aria-label="최고 관리자 바로가기"],
+ .ac-main .ac-seg[aria-label="검수 대기 목록"]{display:flex;flex-wrap:wrap}
+ .ac-main .ac-seg a{padding-inline:10px}
+}

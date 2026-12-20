@@ -17,9 +17,22 @@ export async function dashboard(tx, actor, query, now) {
   const since = range.from ?? '-infinity';
   const sections = {};
   const count = async (sql, params = []) => (await tx.query(sql, params)).rows[0];
+  if (actor.adminRoles?.includes('SUPER_ADMIN') && can(actor,'privacy.manage')) {
+    sections.members=await count(`SELECT count(*)::int AS total,
+      count(*) FILTER(WHERE status='EMAIL_UNVERIFIED')::int AS unverified,
+      count(*) FILTER(WHERE role='business' AND status='ACTIVE')::int AS brands,
+      count(*) FILTER(WHERE role='reviewer' AND status='ACTIVE')::int AS reviewers
+      FROM members WHERE role<>'admin' AND status<>'WITHDRAWN'`);
+  }
+  if (can(actor,'verification.review')) sections.verification=await count(`SELECT
+    count(*) FILTER(WHERE state='submitted')::int AS waiting,
+    count(*) FILTER(WHERE state='under_review')::int AS reviewing FROM verification_cases`);
   if (can(actor, 'campaign.read')) {
     const states = (await tx.query('SELECT state,count(*)::int AS n FROM campaigns GROUP BY state ORDER BY state')).rows;
     sections.campaigns = {
+      ...await count(`SELECT (SELECT count(*)::int FROM campaigns) AS total,
+        (SELECT count(*)::int FROM applications) AS applications,
+        (SELECT count(*)::int FROM operations WHERE state='no_show') AS no_shows`),
       byState: Object.fromEntries(states.map(row => [row.state, row.n])),
       ...await count(`SELECT
         count(*) FILTER (WHERE state='pending')::int AS awaiting_review,

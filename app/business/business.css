@@ -165,3 +165,17 @@
  min-width:40px; min-height:40px; display:inline-flex; align-items:center;
 }
 .biz-main details > summary { display:list-item; padding-block:var(--s-2); cursor:pointer; }
+
+.biz-cover {display:grid;gap:var(--s-3);min-width:0}
+.biz-cover input {max-width:100%}
+.biz-cover img,.biz-preview-photo {max-width:100%;width:320px;aspect-ratio:4 / 3;object-fit:contain;background:var(--cream)}
+.biz-route,.biz-compare li {display:flex;gap:var(--s-3);flex-wrap:wrap;align-items:center;border-block:1px solid var(--line);padding-block:var(--s-3)}
+.biz-route a {display:flex;min-height:40px;align-items:center;font-weight:700;color:var(--grape-d)}
+.biz-route p {flex-basis:100%}
+.biz-compare li>* {flex:1 1 96px;overflow-wrap:anywhere}
+.biz-step-guide {color:var(--grape-d);font-weight:650}
+.biz-wizard :is(input,textarea,select){scroll-margin-block:calc(var(--s-7)*2)}
+@media(max-width:600px){.biz-route {gap:var(--s-1) var(--s-4)}}
+
+.biz-comparison {border-block:1px solid var(--line);padding:8px 0;margin-bottom:16px}
+.biz-comparison summary {cursor:pointer;min-height:44px;padding:10px 0;font-weight:700}

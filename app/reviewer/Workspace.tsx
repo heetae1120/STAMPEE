@@ -15,7 +15,7 @@ import { BookmarkPage, Recommendations } from './Discovery';
 import { NoticeLink, Notifications, Support } from './Inbox';
 import { ReviewerAnalytics } from './Analytics';
 import { RewardDetail, RewardShop, Redemptions } from './Rewards';
-import { stage, type ReviewerData, type SavedCampaign, type Stats as StatsData } from './model';
+import { reviewTime, stage, type ReviewerData, type SavedCampaign, type Stats as StatsData } from './model';
 import { Panel, Stat, Stats, StateView, Status, Progress } from '../components/system';
 import { StampGrant } from './StampGrant';
 
@@ -94,12 +94,16 @@ const stageTone=(name:string)=>name==='리뷰 보완 요청'?'warn':name==='리�
 function Dashboard({data,account,revision,refresh}:{data:ReviewerData;account?:string;revision:number;refresh:()=>void}){
  const notices=useBusinessData<Notice[]>('/reviewer/inbox',revision);
  const saved=useBusinessData<SavedCampaign[]>('/reviewer/bookmarks',revision);
- const urgent=data.applications.filter(a=>['리뷰 보완 요청','리뷰 작성 대기','선정 완료','체험 예정','체험 진행'].includes(stage(a)));
+ const urgent=data.applications.filter(a=>['리뷰 보완 요청','리뷰 작성 대기','선정 완료','체험 예정','체험 진행'].includes(stage(a)))
+   .sort((a,b)=>Date.parse(a.review_due??'')-Date.parse(b.review_due??''));
  return <>
    {account&&<StampGrant account={account} ledger={data.ledger} stickers={data.stickers} balance={data.balance}/>}
    <header className="rv-profile"><Avatar name={data.profile.nickname} src={data.profile.avatar}/>
     <div><h1>{data.profile.nickname}님의 활동</h1><p>LV.{data.growth.rank.level} {data.growth.rank.name}</p><Next data={data}/></div>
     <Mascot pose="flag" size={76}/></header>
+   <nav aria-label="나의 활동 바로가기" className="rv-actions">
+    <Link to="/my/experiences">신청과 선정</Link><Link to="/my/reviews">리뷰 작성</Link><Link to="/my/calendar">마감 일정</Link><Link to="/rewards">리워드샵</Link>
+   </nav>
    <Stats label="나의 모험 요약">
     <Stat kind="stamp" label="사용 가능 스탬프" value={data.balance} note="적립·사용 내역" to="/my/stamps"/>
     <Stat kind="sticker" label="모은 스티커" value={data.stickers.length} note={'도감 '+STICKERS.length+'장 중'} to="/my/stickerbook"/>
@@ -110,7 +114,7 @@ function Dashboard({data,account,revision,refresh}:{data:ReviewerData;account?:s
     <Panel title="지금 할 일" action={<Link to="/my/calendar">활동 캘린더</Link>}>
      {urgent.length?<ul className="ui-rows">{urgent.map(a=><li key={a.id}>
        <span className="ui-row-main"><Link to={'/my/experiences/'+a.id}>{a.title}</Link>
-        <span className="ui-row-meta">{a.scheduled_at?'방문 '+displayTime(a.scheduled_at):a.review_due?'리뷰 마감 '+displayTime(a.review_due):kinds[a.kind as keyof typeof kinds]}</span></span>
+        <span className="ui-row-meta">{reviewTime(a)&&<strong className="rv-due">{reviewTime(a)} · </strong>}{a.scheduled_at?'방문 '+displayTime(a.scheduled_at):a.review_due?'리뷰 마감 '+displayTime(a.review_due):kinds[a.kind as keyof typeof kinds]}</span></span>
        <Status tone={stageTone(stage(a))}>{stage(a)}</Status></li>)}</ul>
       :<StateView compact level={3} title="지금 처리할 체험이 없어요" actions={<Link className="btn btn-sm" to="/experiences">체험단 찾기</Link>}>선정되거나 리뷰 보완 요청이 오면 여기에 모아 보여 드려요.</StateView>}
     </Panel>
