@@ -1,5 +1,24 @@
 # STAMPY 스탬피
 
+## 국내 상용화 5단계 · 출시 준비
+
+**로컬 실습 전용** · [5단계 결과와 검사 방법](docs/KR_STAGE_5_REPORT.md) · [제한 가입 실습](docs/BETA_OPERATION_PLAN.md) · [장애 대응](docs/LAUNCH_RUNBOOK.md) · [출시 로드맵](docs/LAUNCH_ROADMAP.md)
+
+`feature/kr-stage-5-launch-readiness`에서 Node.js 24와 Docker Compose v2를 준비한다. 개인 PC에서 Docker를 실행하고 저장소 루트에서 다음 명령을 사용한다.
+
+```sh
+npm ci
+npm run journey:preview -- --owner --beta
+```
+
+- **최고 관리자** · [최초 관리자 안내](docs/JOURNEY_PREVIEW.md)에 따라 개인용 `.stampy-local/journey/start.html`에서 최초 비밀번호를 설정하고 인증 앱을 등록한다. [시스템·연동 상태](http://127.0.0.1:3500/admin/operations)에서 작업자, DB, 승인 대기 항목을 확인하고 **제한 가입 실습**에서 회원별 가상 이메일과 유형을 허용한다.
+- **브랜드와 체험단** · 각자 다른 브라우저 프로필에서 [회원가입](http://127.0.0.1:3500/signup)을 열어 허용된 유형과 `@stampy.test` 주소를 사용한다. 개인용 수신함을 새로고침해 인증한 뒤 [브랜드 센터](http://127.0.0.1:3500/business) 또는 [마이페이지](http://127.0.0.1:3500/my)에 접속한다.
+- **점검 종료** · `npm run journey:stop`을 사용한다. 일괄 중지를 연습했다면 중지 설정은 재시작해도 유지된다. 해제는 [운영 설정](http://127.0.0.1:3500/admin/settings)에서 항목별로 검토한다.
+
+위 주소는 서비스를 실행한 PC에서만 열린다. `--beta`는 신규 가입을 제한하며 기존 회원의 접근 권한은 유지한다. 기존 실습에 `--beta`를 생략하면 일반 로컬 가입을 사용한다. 베타 실습에서는 소셜과 모의 카드 옵션을 함께 사용할 수 없다. 별도 로컬 인증 DB와 Chromium이 준비된 개발 환경에서 `npm run check:launch`로 출시 준비를 검사한다.
+
+외부 서비스 연결과 실제 발송·결제·지급, 운영 배포 및 공개 베타는 보류한다. GitHub Pages 정적 데모와 3600번 회원 서버의 동작은 유지한다.
+
 ## 국내 상용화 4단계 · 보상 운영과 알림
 
 [4단계 결과와 실습 순서](docs/KR_STAGE_4_REPORT.md) · [계정 만들기와 첫 리뷰 승인](docs/JOURNEY_PREVIEW.md) · [거래 메일과 장애 대응](docs/TRANSACTION_NOTIFICATION_GUIDE.md) · [출시 로드맵](docs/LAUNCH_ROADMAP.md)
