@@ -1,5 +1,26 @@
 # STAMPY 스탬피
 
+## 국내 상용화 1단계 · 이메일 회원 서버
+
+[상용화 로드맵과 검증 결과](docs/LAUNCH_ROADMAP.md) · [모드와 API](docs/SERVICE_DESIGN.md) · [2단계 Codex 요청문](docs/CODEX_NEXT_TASK.md)
+
+현재 브랜치 `feature/kr-stage-1-members`에서는 **회원가입, 로그인, 프로필 수정, 로그아웃**을 같은 PC의 독립 브라우저에서 시험할 수 있다. Node.js 24 LTS, Docker Desktop(Linux 컨테이너, Compose v2)을 준비한다. 저장소 루트에서 최초 1회 `npm ci`를 실행한 뒤 아래처럼 시작한다. Windows PowerShell에서는 `npm` 대신 `npm.cmd`를 써도 된다.
+
+```sh
+npm ci
+npm run members:start
+```
+
+1. 터미널을 열어 두고 [회원가입](http://127.0.0.1:3600/signup)에서 체험단 또는 브랜드를 선택한다. `reader@example.test`처럼 가상 주소와 새 비밀번호를 사용한다. 실제 개인정보는 입력하지 않는다.
+2. 같은 브라우저에서 Ctrl+O로 저장소 안의 `.stampy-local/members/start.html` 파일을 연다. F5를 누르고 **회원 이메일 인증**을 선택한다. 가입한 이메일과 비밀번호로 확인한다. 일회용 링크는 30분 뒤 만료된다. [인증 다시 요청](http://127.0.0.1:3600/login?resend=1)도 이 파일로 전달된다. 수신함은 공유하지 않는다.
+3. [로그인](http://127.0.0.1:3600/login)하고 첫 프로필을 만든다. 체험단은 [내 프로필](http://127.0.0.1:3600/my/profile), 브랜드는 [계정 설정](http://127.0.0.1:3600/account)의 **브랜드 정보 관리**에서 변경 후 저장한다.
+4. 다른 브라우저 또는 새 브라우저 프로필에서 같은 계정으로 로그인해 저장값을 확인한다. 다른 회원으로도 가입해 서로 다른 값을 확인한다. 오래된 화면에서 저장이 거절되면 작성 중인 내용을 확인한 뒤 최신 정보를 다시 불러온다.
+5. 두 번째 터미널에서 같은 폴더로 이동해 `npm run members:stop`을 실행한다. 다음 날 같은 폴더에서 `npm run members:start`만 실행하면 된다. 프로젝트의 `.stampy-local/members`와 Docker 볼륨을 모두 보존한다.
+
+**범위** · 이메일 확인과 비밀번호 검증은 로컬 GoTrue, 세션과 회원 정보는 PostgreSQL을 사용한다. 메일은 비공개 파일로만 전달한다. 외부 메일 발송과 공개 배포는 별도 단계다. 호스트 주소는 항상 `127.0.0.1`을 사용한다. 다른 PC나 휴대폰에서는 이 주소로 접속할 수 없다. 기존 Pages 데모는 `npm run serve` 후 `http://127.0.0.1:8080/STAMPY/`에서 별도로 확인한다. 회원 서버와 데이터를 주고받지 않는다.
+
+개발 검증은 Chromium 경로를 `STAMPY_CHROME`에 지정하고 `npm run test:members`로 실행한다. Windows의 기본 Chrome 설치 경로는 자동 인식한다. 자동 검사용 포트 3601·3610·55446·59986은 비워 둔다. 아래 문단은 이전 개발 단계의 실행 방법이다.
+
 ## Phase 16–17 · 소셜 가입과 모집 1건 결제 시험
 
 [Windows 실행 방법과 외부 연결 순서](docs/PHASE_16_17.md) · [계정 연결 정책](docs/ACCOUNT_LINKING_POLICY.md)

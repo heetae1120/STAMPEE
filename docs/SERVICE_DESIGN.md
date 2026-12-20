@@ -1,7 +1,25 @@
 # STAMPY 서비스 설계 — Treasure Map × Sticker Collection
 
 이 문서는 새 STAMPY 사이트의 구조, 디자인 시스템, 데이터 모델, 비즈니스 규칙과 백엔드 연결 지점을 정리합니다.
-현재 사이트는 **데모 버전**입니다. 모든 데이터는 브라우저 localStorage에 저장되는 데모 서버(`app/api/demo.ts`)가 처리하며, 실제 신청·지급·교환·발송은 일어나지 않습니다.
+
+## 국내 상용화 1단계의 데이터 경계
+
+| 구분 | GitHub Pages 정적 데모 | 로컬 회원 서버 |
+|---|---|---|
+| 실행 | `npm run serve`, `/STAMPY/` | `npm run members:start`, `http://127.0.0.1:3600/` |
+| 프론트 | `app/main.tsx`, `app/api/demo.ts` | `app/hosted.ts`, `app/auth/Gate.tsx`, 동일 React 컴포넌트와 D안 디자인 토큰 |
+| 인증 | 브라우저의 데모 계정 선택 | 서버 주도 이메일 가입과 일회용 확인 링크, GoTrue 비밀번호 검증 및 서버 세션 |
+| 저장 | 브라우저의 `stampy.demo.v1` | 전용 PostgreSQL 볼륨, 로컬 비공개 키와 수신함. 데모 자동 이전 없음 |
+| 장애 | 로컬 데모 상태 | 요청 실패를 안내하고 다시 시도. 데모 값으로 대체하지 않음 |
+
+회원 서버는 동일 출처 `/api/v1`을 사용한다. 가입·인증·로그인·로그아웃은 `POST /auth/signup`, `/auth/verify`, `/auth/login`, `/auth/logout`으로 처리한다. `GET /auth/status`로 로그인 상태를 확인한다. 회원 자격과 조직은 매 요청마다 DB에서 판단한다. 브라우저는 비밀번호 해시, 인증 공급자 토큰 또는 세션 원문을 웹 저장소에 보관하지 않는다.
+
+- 체험단은 `GET /reviewer/profile` 또는 `GET /reviewer/dashboard`의 `profile`을 읽고 `PATCH /reviewer/profile`로 제출한다. 닉네임·소개·활동 지역·채널 등을 저장한다. 다른 회원을 지정하는 ID나 역할을 전달하지 않는다.
+- 브랜드는 `GET /auth/account`의 `brand`를 읽고 조직 소유자가 `POST /auth/brand-profile`로 제출한다. 선택 연락처·업종·소개 등은 서버에서 암호화해 저장한다.
+- 수정 요청에는 마지막으로 읽은 `revision`을 그대로 보낸다. 최초 생성 시에는 값이 없다. 같은 버전을 두 번 쓰면 두 번째 요청은 `409 PROFILE_CHANGED`를 받는다. 저장이 거절되면 새로 조회한 뒤 변경 내용을 검토한다. 버전은 권한을 부여하지 않는다.
+- 상태 변경에는 같은 출처와 `X-Stampy: 1`, JSON 본문이 필요하다. 서버는 인증 오류 401, 권한·CSRF 위반 403, JSON 형식 오류 400, 유효성 오류 422, 요청 한도 초과 429를 구분한다. 회원별 응답은 `no-store`다.
+- 실행 방법과 브라우저 대조는 [README](../README.md), [상용화 로드맵](LAUNCH_ROADMAP.md)에 정리했다. 아래의 사이트맵과 제안 API는 기존 정적 데모 설계 기록이다.
+
 
 ## 1. 세계관과 보상 체계
 
