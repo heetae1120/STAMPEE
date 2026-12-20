@@ -1,10 +1,28 @@
 # STAMPY 스탬피
 
+## 국내 상용화 2단계 · 캠페인 운영
+
+[검증 결과와 남은 작업](docs/KR_STAGE_2_REPORT.md) · [역할별 사용법과 실습 시각](docs/JOURNEY_PREVIEW.md) · [출시 로드맵](docs/LAUNCH_ROADMAP.md)
+
+`feature/kr-stage-2-campaigns`에서 Node.js 24, Docker Compose v2와 Chrome 또는 Edge를 준비한다. 개인 PC에서 Docker를 켜고 저장소 루트에서 실행한다.
+
+```sh
+npm ci
+npm run journey:preview -- --owner
+```
+
+1. 같은 PC에서 **운영자·브랜드·체험단** 브라우저 프로필을 분리한다. [가입](http://127.0.0.1:3500/signup)과 [로그인](http://127.0.0.1:3500/login)에는 가상 정보만 사용한다. 이메일 확인 링크와 최초 관리자 초대는 `.stampy-local/journey/start.html`을 파일로 열고 새로고침한다. 파일과 인증 정보는 공유하지 않는다.
+2. [브랜드 센터](http://127.0.0.1:3500/business)에서 초안을 만들고 [관리자](http://127.0.0.1:3500/admin-login)가 인증 앱 등록 후 합성 증빙과 공고를 검토한다. 운영자가 승인한 100% 쿠폰으로 **합계 0원** 주문을 만들고 별도로 예약한다.
+3. [역할별 사용법](docs/JOURNEY_PREVIEW.md)에 따라 두 번째 터미널에서 공고 시각을 바꾼다. [체험단 찾기](http://127.0.0.1:3500/experiences)에서 신청하고 [마이페이지](http://127.0.0.1:3500/my)에서 선정 결과와 리뷰 보완 알림을 확인한다. 최종 승인 뒤 스탬프·스티커와 양쪽 보고서를 비교한다.
+4. `npm run journey:stop`으로 종료한다. 이어서 검수하려면 같은 폴더와 Docker 볼륨을 보존하고 시작 명령을 다시 실행한다.
+
+이 환경은 이메일과 0원 주문을 쓰는 로컬 통합 실습이다. **3600번 회원 서버, 3500번 통합 실습, 정적 Pages 데모는 각각 별도**다. 기존 계정과 공고를 복사하지 않는다. 3600번에서는 결제·소셜을 계속 차단한다. 인터넷 가입, 실메일, 실결제와 운영 배포는 보류했다.
+
 ## 국내 상용화 1단계 · 이메일 회원 서버
 
 [상용화 로드맵과 검증 결과](docs/LAUNCH_ROADMAP.md) · [모드와 API](docs/SERVICE_DESIGN.md) · [2단계 Codex 요청문](docs/CODEX_NEXT_TASK.md)
 
-현재 브랜치 `feature/kr-stage-1-members`에서는 **회원가입, 로그인, 프로필 수정, 로그아웃**을 같은 PC의 독립 브라우저에서 시험할 수 있다. Node.js 24 LTS, Docker Desktop(Linux 컨테이너, Compose v2)을 준비한다. 저장소 루트에서 최초 1회 `npm ci`를 실행한 뒤 아래처럼 시작한다. Windows PowerShell에서는 `npm` 대신 `npm.cmd`를 써도 된다.
+1단계 `feature/kr-stage-1-members`에서 도입한 회원 서버에서는 **회원가입, 로그인, 프로필 수정, 로그아웃**을 같은 PC의 독립 브라우저에서 시험할 수 있다. Node.js 24 LTS, Docker Desktop(Linux 컨테이너, Compose v2)을 준비한다. 저장소 루트에서 최초 1회 `npm ci`를 실행한 뒤 아래처럼 시작한다. Windows PowerShell에서는 `npm` 대신 `npm.cmd`를 써도 된다.
 
 ```sh
 npm ci
