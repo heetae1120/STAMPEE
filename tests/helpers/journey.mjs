@@ -62,7 +62,7 @@ export async function profile(t,lab,id,width=1440,password=randomUUID()){
   };
   const el=selector=>'document.querySelector('+q(selector)+')';
   const has=selector=>check('!!'+el(selector),selector);
-  const text=label=>check('document.body.innerText.includes('+q(label)+')',label);
+  const text=label=>check('document.body?.innerText.includes('+q(label)+')',label);
   const value=selector=>js(el(selector)+'.value');
   const click=async selector=>{await has(selector);await pace();await js(el(selector)+'.click()')};
   const open=async path=>{

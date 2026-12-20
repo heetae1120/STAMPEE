@@ -1,8 +1,12 @@
 # STAMPY 스탬피
 
+## 국내 상용화 8단계 · 비공개 베타
+
+**소유자 시험 서버 반영 완료 · 외부 참가자 초대 보류**. [8단계 검증 기록과 시작 조건](docs/KR_STAGE_8_REPORT.md) · [시험 서버](https://stampy-staging.onrender.com/) · [초대 실습](docs/BETA_READINESS.md)
+
 ## 국내 상용화 6·7단계 · 초대 베타와 역할별 화면
 
-**로컬 실습 가능 · 8단계 외부 초대와 배포 보류**. [세 역할로 직접 사용하기](docs/BETA_READINESS.md) · [변경 전후 PC와 모바일](docs/UI_UX_AUDIT.md#같은-화면에서-비교하기) · [모바일 검사](docs/MOBILE_QA_REPORT.md)
+**로컬 실습 가능**. [세 역할로 직접 사용하기](docs/BETA_READINESS.md) · [변경 전후 PC와 모바일](docs/UI_UX_AUDIT.md#같은-화면에서-비교하기) · [모바일 검사](docs/MOBILE_QA_REPORT.md)
 
 Node.js 24와 Docker Compose v2를 준비한다. `feature/kr-stage-6-7-infrastructure-ux` 작업 폴더에서 외부 서비스 설정이 없는 셸로 실행한다.
 

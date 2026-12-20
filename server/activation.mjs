@@ -33,13 +33,24 @@ function identityRelease(c){
     email:'STAMPY-owner-invite-20261218'};
 }
 const evidence=ref=>typeof ref==='string'&&/^[A-Za-z0-9][A-Za-z0-9._/-]{3,99}$/.test(ref);
+// A shared pooler's host and database name do not identify a Supabase project.
+// Check the configured database role against the reviewed Auth project as well.
+export function matchesBetaProject(c){
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(c?.target?.project??'')||!URL.canParse(c.url))return false;
+  const project=new URL(c.target.project).hostname.split('.')[0];
+  const db=new URL(c.url);
+  return ['postgres:','postgresql:'].includes(db.protocol)&&!db.search&&!db.hash&&
+    db.pathname==='/postgres'&&db.host+db.pathname+'/stampy'===c.target.database&&
+    ((db.hostname==='db.'+project+'.supabase.co'&&db.username==='stampy_runtime')||
+    (/^[a-z0-9-]+\.pooler\.supabase\.com$/.test(db.hostname)&&db.username==='stampy_runtime.'+project));
+}
 export function reviewedAuth(c,capability,review){
   if(!c.hosted||!['staging','production'].includes(c.mode)||!review||review.mode!==c.mode||
     !c.target||!['origin','project','database','sender'].every(k=>c.target[k]&&review[k]===c.target[k])||
     !['isolation','directSignupBlocked','domain','identity','email'].every(k=>evidence(review[k])))return false;
   // An invite-only review must never enable the ordinary public path, or vice versa.
   if(c.privateBeta||review.privateBeta!==undefined){
-    if(!c.privateBeta||c.mode!=='staging'||c.target.sender==='onboarding@resend.dev'||
+    if(!c.privateBeta||c.mode!=='staging'||!matchesBetaProject(c)||c.target.sender==='onboarding@resend.dev'||
        !/^[^@\s,]+@[^@\s,]+\.[a-z]{2,}$/i.test(c.target.sender)||
        !['privateBeta','verifiedSender','isolatedBeta','storage'].every(k=>evidence(review[k])))return false;
   }

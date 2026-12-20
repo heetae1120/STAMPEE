@@ -38,6 +38,8 @@
     "members:stop": "node scripts/journey.mjs members-stop",
     "test:members": "node --test --test-concurrency=1 tests/members-*.test.mjs",
     "check:cutover": "node scripts/kr-preflight.mjs",
+    "check:beta": "node scripts/kr-beta-preflight.mjs",
+    "test:beta-safety": "node --test tests/beta-boundary.test.mjs tests/kr-beta-preflight.test.mjs",
     "test:cutover": "node --test tests/kr-cutover.test.mjs",
     "test:beta": "node --env-file=.stampy-local/auth.env --test tests/kr-invitations.test.mjs && node --test tests/kr-invite-browser.test.mjs",
     "test:ux": "node --test tests/kr-ux.test.mjs",

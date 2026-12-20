@@ -1,4 +1,5 @@
 import {assertWorkerTarget} from './worker-safety.mjs';
+import {assertBetaRuntime,assertBetaDatabase} from './beta-boundary.mjs';
 import {campaignTime} from './journey.mjs';
 import {conversionDelivery} from './conversion-delivery.mjs';
 import {drainMail} from './transaction-mail.mjs';
@@ -20,8 +21,12 @@ import {adapters} from './providers.mjs';
 async function main(){
   const c=config();
   if(!c.url)throw Error('Shared PostgreSQL required');
+  assertBetaRuntime(c);
   const db=await connect(c);
-  try{await assertWorkerTarget(db,c.mode)}
+  try{
+    await assertWorkerTarget(db,c.mode);
+    await assertBetaDatabase(db,c);
+  }
   catch(error){await db.close();throw error}
   const gateway=paymentGateway(db,c);
   const campaignClock=()=>campaignTime(c.journey,new Date().toISOString());

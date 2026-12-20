@@ -1,4 +1,4 @@
-import {privateBetaApproved} from './activation.mjs';
+import {assertBetaRuntime,assertBetaDatabase} from './beta-boundary.mjs';
 import {attachAuth} from './providers.mjs';
 import {config} from './config.mjs';
 import {connect} from './postgres.mjs';
@@ -13,16 +13,14 @@ let phase='config';
 async function main(){
   const runtime=config();
   if(!runtime.hosted)throw Error('Hosted configuration required');
-  if(runtime.privateBeta&&!privateBetaApproved(runtime))throw Error('Private enrollment review required');
+  assertBetaRuntime(runtime);
   phase='bundle';
   await access('dist/index.html');
   phase='database';
   const db=await connect(runtime);
   phase='auth';
   try{
-    // Disabling private mode must never expose a beta database as a public catalogue.
-    if(!runtime.privateBeta&&(await db.query("SELECT 1 FROM audit_events WHERE action='beta.signup' AND changes->>'privateBeta'='true' LIMIT 1")).rowCount)
-      throw Error('Private database binding required');
+    await assertBetaDatabase(db,runtime);
     if(runtime.selected.AUTH==='supabase')await attachAuth(db,runtime);
   }catch(error){
     await db.close();

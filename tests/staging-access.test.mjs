@@ -92,12 +92,17 @@ test('Preflight never emits secrets or mistakes configuration for provider verif
 
 test('비공개 초대 승인은 전용 DB와 발신 도메인에 한정하고, 일반 가입과 유료 주문을 열지 않는다',()=>{
   const {env,reviewed}=target();
-  const e={...env,PRIVATE_BETA_ENABLED:'true',PUBLIC_SIGNUP_ENABLED:'false',EMAIL_FROM:'beta@example.org'};
+  const e={...env,PRIVATE_BETA_ENABLED:'true',PUBLIC_SIGNUP_ENABLED:'false',EMAIL_FROM:'beta@example.org',
+    DATABASE_URL:'postgresql://stampy_runtime.demo@aws-0-ap-northeast-2.pooler.supabase.com:5432/postgres'};
   const c=config(e),r={...reviewed,...c.target,privateBeta:'beta-only',verifiedSender:'domain-reviewed',isolatedBeta:'dedicated-db'};
   assert(reviewedAuth(c,'signup',r));
   assert(reviewedStagePayment(c,e,r));
   assert(!reviewedSocial(c,e,'kakao',r));
   assert(!reviewedAuth({...c,privateBeta:false},'signup',r));
+  const other=config({...e,DATABASE_URL:e.DATABASE_URL.replace('runtime.demo','runtime.other')});
+  assert.deepEqual(other.target,c.target);
+  assert(!reviewedAuth(other,'signup',r));
+  assert(!reviewedStagePayment(other,e,r));
   for(const key of ['privateBeta','verifiedSender','isolatedBeta','storage','legal','signup']){
     assert(!reviewedAuth(c,'signup',{...r,[key]:undefined}));
     assert(!reviewedStagePayment(c,e,{...r,[key]:undefined}));
