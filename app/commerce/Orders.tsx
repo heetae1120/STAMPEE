@@ -106,23 +106,29 @@ export default function Callback(){
    {(!busy||failed)&&<Link className="btn" to={back}>주문 내역으로 돌아가기</Link>}
  </section>;
 }
-type Order={checkout_available:boolean;hints?:{state:string;attempts:number;created_at:string}[];refund:string;refunded:number;reserved:number;refunds:Refund[];alerts?:{kind:string}[];campaign_version:number;evidence:string;
+type Order={checkout_available:boolean;payment_hold:boolean;needs_lookup:boolean;refundable:number;hints?:{state:string;attempts:number;created_at:string}[];refund:string;refunded:number;reserved:number;refunds:Refund[];alerts?:{kind:string}[];campaign_version:number;evidence:string;
  progress:{target:number;applicants:number;valid:number;selected:number;completed:number;shortage:number;ended:boolean};id:string;number:string;mode:string;total:number;state:string;created_at:string;expires_at:string;snapshot:Snapshot;
  payment?:string;approved_amount?:number;receipt?:string;entitlement?:string;campaign_state:string;events:{kind:string;created_at:string;amount:number}[]};
 const labels:Record<string,string>={reviewing:'검토 중',requested:'요청 접수',advised:'안내 완료',succeeded:'환불 완료',rejected:'반려',refunding:'환불 승인',pending:'결제 대기',processing:'처리 중',paid:'결제 완료',cancelled:'취소',expired:'만료',promotion:'무료 프로모션',approved:'승인 확인',partial:'부분 환불',refunded:'전액 환불',
+ review:'운영 검토 필요',lookup:'거래 조회',retry_refund:'환불 재처리',unexpected_approval:'승인 요청 기록 대조',mismatch:'거래 내역 불일치',refund:'환불 확인',settlement:'정산 차이',participants:'기존 참여자 보호',publication:'공개 조건 확인',payment:'승인 확인',webhook:'결제 알림 확인',
  created:'생성',confirming:'승인 중',unknown:'상태 확인 중',failed:'실패',assigned:'배정',consumed:'사용',revoked:'회수',review_required:'운영 검토',issued:'권리 발급',scheduled:'예약',open:'모집 중',closed:'마감'};
 const label=(v?:string)=>v?labels[v]??v:'없음';
 type Refund={id:string;state:string;amount:number;reason:string;decision:string;context:{stage:string;suggestion:keyof typeof options};created_at:string};
 function Refunds({o,admin,refresh}:{o:Order;admin:boolean;refresh:()=>void}){
  const [key]=useState(()=>crypto.randomUUID());
  const path=(admin?desk:shop)+'orders/'+o.id;
- const n=(o.approved_amount??0)-o.refunded-o.reserved;
+ const net=(o.approved_amount??0)-o.refunded;
  const s=o.progress;
  return <section>
  <h2>환불과 증빙</h2>
- <p>환불 {money(o.refunded)} · 순결제 {money(n+o.reserved)} · 검토 중 {money(o.reserved)} · 잔여 {money(n)}</p>
+ {!!o.approved_amount&&<>
+  <p>승인 {money(o.approved_amount)} · 환불 완료 {money(o.refunded)} · 순결제 {money(net)}</p>
+  <p>검토·처리 중 {money(o.reserved)} · <strong>추가 요청 가능액 {money(o.refundable)}</strong></p>
+  {o.needs_lookup?<p role="status">거래 내역 확인이 필요해요. PG 상태 재조회 후에도 그대로라면 운영자에게 주문번호를 알려 주세요.</p>:
+   o.reserved>0&&<p role="status">진행 중인 요청이 끝난 뒤 추가 환불을 요청할 수 있어요.</p>}
+ </>}
  <p>목표 {s.target}명 · 신청 {s.applicants}명 · 유효 {s.valid}명 · 선정 {s.selected}명 · 체험 완료 {s.completed}명 · 부족 {s.shortage}명 · {s.ended?'마감':'마감 전'}</p>
- {o.alerts?.map(x=><p key={x.kind}>확인 필요 · {x.kind}</p>)}
+ {o.alerts?.map(x=><p key={x.kind}>확인 필요 · {label(x.kind)}</p>)}
  {o.refunds.map(x=><article key={x.id}>
   <h3>{label(x.state)} · {money(x.amount)}</h3><p>{date(x.created_at)} · {x.reason}</p><p>{x.decision}</p>
   {admin&&['requested','reviewing','unknown'].includes(x.state)&&<ActionForm secondary button="검토 결과 적용" onDone={refresh} run={f=>api(path+'/refunds/'+x.id,{...Object.fromEntries(f),amount:x.amount,campaign:o.campaign_state,protect:f.has('protect')})}>
@@ -131,13 +137,14 @@ function Refunds({o,admin,refresh}:{o:Order;admin:boolean;refresh:()=>void}){
     <Area name="reason" label="검토 사유 (구매자 공개)" required/>
     <Check name="protect" text="요청 금액, 진행 상태 및 기존 리뷰어 일정과 보상 보호 확인" required/></ActionForm>}
  </article>)}
- {!admin&&n>0&&!o.reserved&&<details><summary>환불 요청</summary>
+ {!admin&&o.refundable>0&&<details><summary>환불 요청</summary>
  <ActionForm secondary button="환불 검토 요청" onDone={refresh} run={f=>api(path+'/refunds',{key,amount:Number(f.get('amount')),cause:f.get('cause'),reason:f.get('reason')})}>
-  <Field name="amount" type="number" label="요청액 (원)" value={n} required/>
+  <label>요청액 (원)<input name="amount" type="number" min={1} max={o.refundable} step={1} defaultValue={o.refundable} required/></label>
+  <small>남은 금액 전체가 입력돼 있어요. 일부만 요청하려면 금액을 줄여 주세요.</small>
   <Select name="cause" label="유형" options={{other:'기타',brand:'브랜드 사정',reviewer:'리뷰어 사정',shortfall:'모집 미달',system:'시스템 오류'}}/>
   <Area name="reason" label="사유 (개인정보·계좌번호 입력 금지)" required/>
   <p>요청만으로 모집이 중단되거나 환불이 확정되지는 않습니다.</p></ActionForm></details>}
- {admin&&s.shortage>0&&<details><summary>미달 대응</summary>
+ {admin&&['paid','partial','promotion'].includes(o.state)&&s.shortage>0&&<details><summary>미달 대응</summary>
   <ActionForm secondary button="대응 기록" onDone={refresh} run={f=>api(path+'/shortfall',{...Object.fromEntries(f),version:o.campaign_version,protect:f.has('protect'),end:f.get('end')?asKst(String(f.get('end'))):null})}>
   <Select name="action" label="조치" options={{coordinate:'일정 협의',extend:'기간 연장',reopen:'추가 모집',refund:'환불 검토',followup:'후속 캠페인 검토',stop:'신규 모집 중단'}}/>
   <Field name="end" label="새 마감일 (연장·추가 모집 시 한국 시간)" type="datetime-local"/>
@@ -155,18 +162,21 @@ function Detail({o,admin,refresh}:{o:Order;admin:boolean;refresh:()=>void}){
  {o.state==='processing'&&<p role="status">승인 결과를 확인하고 있어요. {o.checkout_available?'다시 결제하지 말고 아래에서 PG 상태를 재조회하세요.':'다시 결제하지 말고 운영자에게 주문번호를 알려 주세요.'}</p>}
  {o.entitlement==='review_required'&&<p role="status">운영자가 주문과 모집 조건을 확인 중이에요. 새로 결제하지 않아도 돼요.</p>}
  <Breakdown s={o.snapshot}/>
- {!admin&&o.state==='pending'&&<>
+ {o.payment_hold&&<p role="alert">이 공고는 승인 내역을 확인 중이에요. 다시 결제하지 말고 운영자에게 주문번호를 알려 주세요.</p>}
+ {!admin&&!o.payment_hold&&o.state==='pending'&&<>
   {!o.checkout_available?<button className="btn" disabled>결제 비활성</button>:
   <ActionForm run={()=>start(path,o)} onDone={refresh} button={o.mode==='MOCK'?'모의 결제 진행':o.mode==='PRODUCTION'?'결제창 열기':'테스트 결제창 열기'}>
     <p>모집 1건 · {money(o.total)} · {date(o.expires_at)}까지</p>
     {o.mode==='MOCK'&&mockCardPreview()&&<p>모의 카드로 이 모집 1건만 승인해요. 외부 결제창이 열리지 않고 금액도 청구되지 않아요.</p>}
     {o.mode==='TEST'&&<p>토스페이먼츠 테스트 상점이에요. 실제 청구 없이 카드 인증과 승인 절차를 확인해요.</p>}</ActionForm>}
   <ActionForm secondary run={()=>api(path+'/cancel',{})} onDone={refresh} button="미결제 주문 취소">{null}</ActionForm></>}
- {!admin&&o.entitlement==='assigned'&&o.campaign_state==='approved'&&<ActionForm button="모집 공개 또는 예약" run={async()=>{
+ {!admin&&!o.payment_hold&&['cancelled','expired'].includes(o.state)&&o.campaign_state==='approved'&&<Link className="btn" to={'/business/shop?campaign='+o.snapshot.campaign?.id}>새 견적 받기</Link>}
+ {!admin&&!o.payment_hold&&o.entitlement==='assigned'&&o.campaign_state==='approved'&&(o.reserved||o.needs_lookup?
+  <p role="status">환불과 거래 확인이 끝날 때까지 모집 공개를 보류합니다.</p>:<ActionForm button="모집 공개 또는 예약" run={async()=>{
    const result=await api<{blocked?:boolean}>(path+'/publish',{});
    if(result.blocked)throw new LocalError(409,'공개 조건이 바뀌어 운영자 검토를 요청했습니다.',{});
- }} onDone={refresh}><p>주문한 공고 1건을 공개합니다. 모집 시작 전이면 해당 시각에 맞춰 예약됩니다.</p></ActionForm>}
- {o.checkout_available&&(o.state==='processing'||admin&&!!o.approved_amount||!admin&&o.refund==='unknown')&&<ActionForm secondary button="PG 상태 재조회" run={()=>api(path+'/recover',{})} onDone={refresh}>
+ }} onDone={refresh}><p>주문한 공고 1건을 공개합니다. 모집 시작 전이면 해당 시각에 맞춰 예약됩니다.</p></ActionForm>)}
+ {o.checkout_available&&(o.state==='processing'||admin&&!!o.approved_amount||o.needs_lookup||o.refund==='unknown')&&<ActionForm secondary button="PG 상태 재조회" run={()=>api(path+'/recover',{})} onDone={refresh}>
   <p>중복 결제 없이 거래를 다시 조회합니다.</p></ActionForm>}
  {o.receipt?<a href={o.receipt} rel="noreferrer" target="_blank">{o.mode==='PRODUCTION'?'영수증 보기':'시험 영수증 보기'}</a>:<p>발급된 PG 영수증 없음</p>}
  {admin&&o.hints&&o.hints.length>0&&<details><summary>PG 알림 처리 기록</summary>{o.hints.map((x,i)=><p key={i}>{date(x.created_at)} · {x.state} · {x.attempts}회</p>)}</details>}
@@ -178,12 +188,12 @@ export function Orders({admin=false}:{admin?:boolean}){
  const path=(admin?desk:shop)+'orders';
  const [filter,set]=useState('');
  return <><h1>주문·결제</h1><p>모집 공고마다 한 번씩 결제합니다. MOCK·TEST 주문에는 실제 청구가 없으며 세무 증빙으로 쓸 수 없어요.</p>
- {id?<><Link to={base}>전체 주문</Link><View<Order> path={path+'/'+encodeURIComponent(id)}>{(o,refresh)=><Detail o={o} admin={admin} refresh={refresh}/>}</View></>:
+ {id?<><Link to={base}>전체 주문</Link><View<Order> key={id} path={path+'/'+encodeURIComponent(id)}>{(o,refresh)=><Detail o={o} admin={admin} refresh={refresh}/>}</View></>:
  <><details><summary>주문 필터</summary><ActionForm secondary button="필터 적용" run={async f=>set(search(f))}>
  <div className="p2-grid"><Period value="all"/><Field name="campaign" label="캠페인명"/><Field name="product" label="상품 코드"/>
- <Select name="payment" label="결제" options={{'':'전체',pending:'미결제',processing:'처리 중',unknown:'확인 필요',failed:'실패',paid:'승인',partial:'부분 환불',refunded:'전액 환불',expired:'만료',promotion:'무료'}}/>
+ <Select name="payment" label="결제" options={{'':'전체',pending:'미결제',processing:'처리 중',unknown:'확인 필요',failed:'실패',paid:'승인',cancelled:'취소',partial:'부분 환불',refunded:'전액 환불',expired:'만료',promotion:'무료'}}/>
  <Select name="refund" label="환불" options={{'':'전체',requested:'요청',reviewing:'검토',processing:'처리',unknown:'확인 필요',succeeded:'완료',rejected:'반려'}}/></div>
- </ActionForm></details><View<Order[]> path={path+'?'+filter}>{rows=>rows.length?rows.map(o=><article key={o.id}>
+ </ActionForm></details><View<Order[]> key="all-orders" path={path+'?'+filter}>{rows=>rows.length?rows.map(o=><article key={o.id}>
  <h3><Link to={base+'?id='+o.id}>{o.snapshot.campaign?.title} · {label(o.state)}</Link></h3>
  <p>{o.number} · {date(o.created_at)}</p>
  <p>{o.snapshot.product.spec.name} · {money(o.total)} · PG {label(o.payment)} · {o.mode}</p>
