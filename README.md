@@ -1,5 +1,24 @@
 # STAMPY 스탬피
 
+## 국내 상용화 6·7단계 · 초대 베타와 역할별 화면
+
+**로컬 실습 가능 · 8단계 외부 초대와 배포 보류**. [세 역할로 직접 사용하기](docs/BETA_READINESS.md) · [변경 전후 PC와 모바일](docs/UI_UX_AUDIT.md#같은-화면에서-비교하기) · [모바일 검사](docs/MOBILE_QA_REPORT.md)
+
+Node.js 24와 Docker Compose v2를 준비한다. `feature/kr-stage-6-7-infrastructure-ux` 작업 폴더에서 외부 서비스 설정이 없는 셸로 실행한다.
+
+```sh
+npm ci
+npm run beta:preview
+```
+
+1. 개인 PC의 `.stampy-local/beta/start.html`에서 최초 관리자 초대를 수락하고 인증 앱을 등록한다. [관리자 로그인](http://127.0.0.1:3700/admin-login) 후 [시스템·연동 상태](http://127.0.0.1:3700/admin/operations)의 **비공개 베타 초대**에서 각 가상 이메일과 회원 유형을 승인한다.
+2. 별도 브라우저 프로필에서 [회원가입](http://127.0.0.1:3700/signup)에 해당 `@stampy.test` 주소와 일회용 코드를 입력한다. 위 비공개 수신함 파일을 새로고침해 각자 인증하고 [로그인](http://127.0.0.1:3700/login)한다. [브랜드 센터](http://127.0.0.1:3700/business)와 [마이페이지](http://127.0.0.1:3700/my)를 확인한다. 수신함을 공유하지 않는다.
+3. 종료는 다른 터미널에서 `npm run beta:stop`을 실행한다. 위 주소는 서버를 실행한 PC에서만 열린다. 기존 3500·3600번 실습과 DB를 분리하며 GitHub Pages는 정적 데모로 유지한다.
+
+로컬 인증 시험 환경을 준비한 후 `npm run test:cutover`, `npm run test:beta`, `npm run test:ux`, `npm run check:launch`를 차례로 실행한다. 이번 로컬 회귀 검사는 중복 제외 250건을 통과했다. 실제 다인 발송이나 공개 회원가입, 실결제는 열지 않았다.
+
+[6단계 인프라·이관·복구](docs/KR_STAGE_6_REPORT.md) · [7단계 화면·전체 검사 결과](docs/KR_STAGE_7_REPORT.md) · [대표자 외부 설정과 승인 항목](docs/EXTERNAL_SETUP_REQUIRED.md)
+
 ## 국내 상용화 5단계 · 출시 준비
 
 **로컬 실습 전용** · [5단계 결과와 검사 방법](docs/KR_STAGE_5_REPORT.md) · [제한 가입 실습](docs/BETA_OPERATION_PLAN.md) · [장애 대응](docs/LAUNCH_RUNBOOK.md) · [출시 로드맵](docs/LAUNCH_ROADMAP.md)

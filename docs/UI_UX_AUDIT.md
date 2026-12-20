@@ -1,3 +1,32 @@
+# 국내 7단계 화면 검토
+
+변경 전 `e5315ef` 코드로 격리 PostgreSQL, GoTrue와 Chromium을 실행했다. 390×844와 1440×900에서 홈, 유형 선택, 로그인, 목록, 브랜드, 작성, 체험단, 관리자 화면을 캡처했다. 가상 계정만 사용하고 메일·설정 키·링크·관리자 초대는 캡처하지 않았다.
+
+- 홈에서는 지도만 강조돼 브랜드와 신청자가 같은 경로로 들어간다. 지도와 수집 세계관을 유지하고 찾기·등록을 분리한다.
+- 목록에서 지역과 채널이 상세 필터 안에 있다. 자주 쓰는 검색 조건으로 올리고 지도와 목록을 오갈 때 선택을 유지한다.
+- 가입 이탈 시 인증 단계 복귀 경로가 불분명하다. 비밀번호와 이메일을 브라우저에 저장하지 않고 역할·단계와 재전송 경로를 보여 준다.
+- 사업자는 브랜드가 없으면 작성 화면에서 뒤로 가야 한다. 대시보드에서 선행 작업과 검수·주문 순서를 안내한다. HTTPS 링크 입력 외에 파일 선택과 미리보기가 필요하다.
+- 체험단의 다음 일정과 관리자의 긴급 작업이 가로 스크롤 안에 숨을 수 있다. 주요 행동과 기간을 본문에서 바로 찾을 수 있게 한다.
+
+## 같은 화면에서 비교하기
+
+각 링크는 첫 화면의 WebP 원본이다. 상단의 검정색 실습 안내와 합성 계정은 로컬 전용이다. 변경 전후의 표시 시각은 실행 시점에 따라 다르다.
+
+| 화면 | 모바일 390×844 | PC 1440×900 |
+|---|---|---|
+| 홈 | [변경 전](kr-67/before/home-390.webp) · [변경 후](kr-67/after/home-390.webp) | [변경 전](kr-67/before/home-1440.webp) · [변경 후](kr-67/after/home-1440.webp) |
+| 가입 유형 | [변경 전](kr-67/before/signup-390.webp) · [변경 후](kr-67/after/signup-390.webp) | [변경 전](kr-67/before/signup-1440.webp) · [변경 후](kr-67/after/signup-1440.webp) |
+| 로그인 | [변경 전](kr-67/before/login-390.webp) · [변경 후](kr-67/after/login-390.webp) | [변경 전](kr-67/before/login-1440.webp) · [변경 후](kr-67/after/login-1440.webp) |
+| 모집 검색 | [변경 전](kr-67/before/list-390.webp) · [변경 후](kr-67/after/list-390.webp) | [변경 전](kr-67/before/list-1440.webp) · [변경 후](kr-67/after/list-1440.webp) |
+| 브랜드 센터 | [변경 전](kr-67/before/brand-390.webp) · [변경 후](kr-67/after/brand-390.webp) | [변경 전](kr-67/before/brand-1440.webp) · [변경 후](kr-67/after/brand-1440.webp) |
+| 모집 등록 | [변경 전](kr-67/before/wizard-390.webp) · [변경 후](kr-67/after/wizard-390.webp) | [변경 전](kr-67/before/wizard-1440.webp) · [변경 후](kr-67/after/wizard-1440.webp) |
+| 마이페이지 | [변경 전](kr-67/before/reviewer-390.webp) · [변경 후](kr-67/after/reviewer-390.webp) | [변경 전](kr-67/before/reviewer-1440.webp) · [변경 후](kr-67/after/reviewer-1440.webp) |
+| 관리자 | [변경 전](kr-67/before/admin-390.webp) · [변경 후](kr-67/after/admin-390.webp) | [변경 전](kr-67/before/admin-1440.webp) · [변경 후](kr-67/after/admin-1440.webp) |
+
+모집 등록 화면에서 파일 선택 버튼의 문구는 브라우저의 언어 설정을 따른다. [변경 결과와 검증 범위](KR_STAGE_7_REPORT.md) 및 [너비별 검사](MOBILE_QA_REPORT.md)를 함께 참고한다. 아래는 기존 감사 기록이다.
+
+---
+
 # UI/UX 감사 (Phase 08-A)
 
 감사일 2026-12-08 · 기준 커밋 `83df45d`(main, Phase 07 병합 직후) · 기준 문서 `DESIGN.md`
