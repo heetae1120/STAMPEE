@@ -36,10 +36,12 @@ test('A–H: opt-in → verified organization, selection, rewards, reports, part
  };
  const {campaign:c,applications:a}=await standardCampaign({...ctx,request},{organization_id:brand.organization_id});
  await r('active','/reviewer/applications/'+a.rookie.id,undefined,404);
- await r('ops','/admin/console/rewards',{id:'tea',name:'차',description:'',cost:3,perAccountLimit:null,active:true,reason:'등록'});
+ await r('ops','/admin/console/rewards',{id:'tea',name:'차',digital:true,supplier:'합성 공급처',payer:'시험 부담',description:'',cost:3,perAccountLimit:null,active:true,reason:'등록'});
  await r('ops','/admin/console/rewards/tea/stock',{delta:2,reason:'입고',idempotencyKey:randomUUID()});
  const redeem={idempotencyKey:randomUUID(),expectedCost:3};
- await r('rookie','/reviewer/rewards/tea/redeem',redeem);
+ const claim=await r('rookie','/reviewer/rewards/tea/redeem',redeem);
+ const voucher=randomUUID().toUpperCase();
+ await r('ops','/admin/console/redemptions/'+claim.id+'/fulfilled',{voucher,expires:'2099-12-31'});
  assert.equal((await r('rookie','/reviewer/rewards')).balance,0);
  const exp=(action,extra)=>r('ops','/manage/applications/'+a.active.id+'/experience',{action,reason:'일정 처리',...extra});
  await exp('scheduled',{scheduledAt:at(12)});await exp('no_show');
@@ -82,7 +84,7 @@ test('A–H: opt-in → verified organization, selection, rewards, reports, part
  const mail=await db.query('SELECT template,count(*)::int AS n FROM transaction_mail GROUP BY template');
  const counts=Object.fromEntries(mail.rows.map(x=>[x.template,x.n]));
  for(const key of ['application_received','selected','visit_status','review_due','review_changes','review_approved',
-   'stamps_awarded','reward_requested','approved','requested','refunded','report','verification'])assert(counts[key],key);
+   'stamps_awarded','sticker_awarded','reward_requested','reward_fulfilled','approved','requested','refunded','report','verification'])assert(counts[key],key);
  assert.equal(counts.review_due,1);
  assert.equal(await drainMail(db,ctx.runtime,async()=>new Response(null,{status:429})),'queued');
  await db.exec("UPDATE transaction_mail SET due_at=now() WHERE attempts=1");
@@ -101,5 +103,5 @@ test('A–H: opt-in → verified organization, selection, rewards, reports, part
  assert.equal((await db.query("SELECT 1 FROM transaction_mail WHERE state='accepted' AND attempts=2")).rowCount,1);
  assert.equal((await db.query("SELECT 1 FROM delivery_attempts WHERE template='payment' AND state<>'held'")).rowCount,0);
  console.log('LOCAL_SERVICE_EVENTS',claimed);
- await rehearseRestore(db,t,reader);
+ await rehearseRestore(db,t,reader,voucher);
 });

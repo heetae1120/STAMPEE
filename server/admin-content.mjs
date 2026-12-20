@@ -5,7 +5,6 @@ import { audit, one } from './records.mjs';
 import { requirePermission } from './admin-permissions.mjs';
 import { inboxConfig } from './admin-inbox.mjs';
 import { rewardConfig } from './rewards.mjs';
-import { LOW_STOCK } from './admin-extensions.mjs';
 import { choice, date, integer, invalid, requireThat, text, uuid, yes } from './validation.mjs';
 
 // ---- Platform settings: only these keys exist, each with a type and range. No free-form configuration. ----
@@ -29,7 +28,7 @@ export async function setting(tx, key) {
 inboxConfig.staleHours = async (tx, kind) =>
   (await setting(tx, ['reviewer_support', 'business_inquiry'].includes(kind) ? 'support.reply_target_hours' : 'inbox.stale_hours')) ?? 48;
 rewardConfig.redemptionEnabled = async tx => (await setting(tx, 'reward.redemption_enabled')) !== false;
-LOW_STOCK.threshold = async tx => (await setting(tx, 'reward.low_stock_threshold')) ?? 3;
+rewardConfig.lowStock = async tx => (await setting(tx, 'reward.low_stock_threshold')) ?? 3;
 
 export async function listSettings(tx, actor) {
   requirePermission(actor, 'settings.read');

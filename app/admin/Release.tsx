@@ -28,7 +28,10 @@ export function Marketing(){
   <button className="btn" onClick={refresh}>다시 집계</button>
  </>}</View></>;
 }
+const mailStates:Record<string,string>={held:'발송 보류',queued:'발송 대기',sending:'처리 중',accepted:'접수',
+ delivered:'수신 서버 도착',failed:'실패',unknown:'접수 불명',bounced:'반송',suppressed:'발송 제한',cancelled:'취소'};
 type Ops={origin:string;mode:string;indexing:boolean;publicPages:number;sitemap:number;tracking:boolean;auth:string;payment:string;configured:Record<string,boolean>;
+ mailAttention:{kind:string;state:string;attempts:number;changed_at:string}[];
  mail:{state:string;count:number}[];db:Record<string,string>;jobs:{kind:string;status:string;count:number}[];recent:{kind:string;attempts:number}[]};
 export function Operations(){
  return <View<Ops> path="/admin/console/operations">{(d,refresh)=><>
@@ -40,7 +43,14 @@ export function Operations(){
    <p>인증 메일 · 발송 접수 {d.db.auth_accepted}건 · 수신 서버 도착 {d.db.auth_delivered}건 · 반송·실패·신고 {d.db.auth_rejected}건</p>
    <p>인증 {d.auth} · 발송 점검 {d.db.mail_attention}건 · 결제 {d.payment} · 운영 결제 차단</p>
    <p>가입·파일 복구 대기 {d.db.recovery}건 · 거래 메일은 외부 발송 중지</p>
-   {d.mail.map(r=><p key={r.state}>거래 메일 {r.state} · {r.count}건</p>)}
+   <h2>거래 메일</h2>
+   <p>{d.mode==='test'?'로컬 시험 기록입니다. 실제 메일은 발송되지 않아요.':'접수와 수신 서버 도착은 별도 상태예요.'}</p>
+   {d.mail.length?d.mail.map(r=><p key={r.state}>{mailStates[r.state]} · {r.count}건</p>):<p>처리 이력 없음</p>}
+   {d.mailAttention.length>0&&<>
+     <h3>점검할 발송 기록 · 최근 20건</h3>
+     <p className="ac-note">접수 불명은 중복 발송을 막기 위해 자동으로 다시 보내지 않아요. 공급처 기록을 먼저 확인하세요. 실패는 발신 설정을 확인하고 반송은 발송 제한을 유지하세요.</p>
+     <ul className="ac-rows">{d.mailAttention.map((r,i)=><li key={i}>{r.kind} · {mailStates[r.state]} · {r.attempts}회 시도 · {date(r.changed_at)}</li>)}</ul>
+   </>}
    <p>배포 대상 PDF 작업자 검증 대기</p>
    {d.jobs.map(j=><p key={j.kind+j.status}>{j.kind} · {j.status} {j.count}건</p>)}
    <h2>최근 작업 오류</h2>

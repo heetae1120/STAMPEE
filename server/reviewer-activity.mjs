@@ -1,3 +1,4 @@
+import {sumBySource} from './analytics/stamps.mjs';
 
 import {access,open} from './compliance/common.mjs';
 import {disclosure} from './compliance/campaigns.mjs';
@@ -10,9 +11,10 @@ import { audit, one } from './records.mjs';
 
 export async function reviewerDashboard(tx,actor,now){
   reviewer(actor);
-  const data=await activity(tx,actor,now);
+  const data=await activity(tx,actor,now,{classifyStamps:true});
   const stats=await reviewerStats(tx,actor.id);
-  return {...data,profile:await ownProfile(tx,actor),stats,growth:await refreshGrowth(tx,actor.id,stats)};
+  const notificationsEnabled=tx.member?.notifications??true;
+  return {...data,stampTotals:sumBySource(data.ledger),notificationsEnabled,profile:await ownProfile(tx,actor),stats,growth:await refreshGrowth(tx,actor.id,stats)};
 }
 export async function applicationDetail(tx,actor,id,now){
   const a=await ownApplication(tx,actor,uuid(id));

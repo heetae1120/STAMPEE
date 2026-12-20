@@ -1,4 +1,4 @@
-import {issueVoucher} from './vouchers.mjs';
+import {issueVoucher,checkVoucherReplay} from './vouchers.mjs';
 import { randomUUID } from 'node:crypto';
 import { audit, notify, one } from './records.mjs';
 import { reviewer } from './campaigns.mjs';
@@ -13,11 +13,19 @@ export function idempotencyKey(value, field = 'idempotencyKey') {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{8,80}$/.test(value)) invalid(field, '요청 식별 키가 필요해요.');
   return value;
 }
+// Serialize retries before checking the unique key, even across different
+// wallet or inventory targets. PGlite already runs one transaction at a time.
+export async function lockAdjustment(tx,kind,key){
+  if(tx.native)await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',['reward:'+kind+':'+key]);
+}
+function visible({id,account_id,item_id,item_name,cost,status,decision_note,created_at,updated_at}){
+  return {id,account_id,item_id,item_name,cost,status,decision_note,created_at,updated_at};
+}
 export async function balance(tx, account) {
   return (await one(tx, 'SELECT COALESCE(sum(amount),0)::int AS n FROM stamp_ledger WHERE account_id=$1', [account])).n;
 }
 // Optional platform switch; added by migration 007. Until then redemptions follow each item's active flag.
-export const rewardConfig = { redemptionEnabled: async () => true };
+export const rewardConfig = { redemptionEnabled: async () => true, lowStock: async () => 3 };
 
 async function moveStock(tx, item, delta, kind, reason, actor, redemption = null, key = null) {
   const row = (await tx.query('UPDATE reward_items SET stock=stock+$2 WHERE id=$1 AND stock+$2>=0 RETURNING stock', [item, delta])).rows[0];
@@ -44,9 +52,9 @@ export async function redeem(tx, actor, itemId, b) {
   await one(tx, 'SELECT account_id FROM stamp_wallets WHERE account_id=$1 FOR UPDATE', [actor.id]);
   const replay = (await tx.query('SELECT * FROM reward_redemptions WHERE account_id=$1 AND idempotency_key=$2', [actor.id, key])).rows[0];
   if (replay) {
-    requireThat(replay.item_id === itemId, '같은 요청 키로 다른 상품을 교환할 수 없어요.', 409, 'IDEMPOTENCY_MISMATCH');
-    const { unit_cost, supplier, payer, ...visible } = replay;
-    return visible;
+    requireThat(replay.item_id===itemId&&(b.expectedCost===undefined||replay.cost===b.expectedCost),
+      '같은 요청 키로 상품이나 금액을 바꿀 수 없어요.',409,'IDEMPOTENCY_MISMATCH');
+    return visible(replay);
   }
   requireThat(await rewardConfig.redemptionEnabled(tx), '지금은 리워드 교환을 잠시 멈췄어요.', 409, 'REDEMPTION_PAUSED');
   const item = (await tx.query('SELECT * FROM reward_items WHERE id=$1 FOR UPDATE', [itemId])).rows[0];
@@ -71,20 +79,26 @@ export async function redeem(tx, actor, itemId, b) {
   await audit(tx, actor.id, null, 'reward.redeem', id, '리워드 교환 신청', { item: item.id, cost: item.cost });
   return row;
 }
-export async function myRedemptions(tx, actor) {
+export async function myRedemptions(tx, actor, query) {
   reviewer(actor);
-  return (await tx.query(`SELECT id,item_id,item_name,cost,status,decision_note,created_at,updated_at,digital,
+  const id=query?.has('id')?uuid(query.get('id')):null;
+  const rows=(await tx.query(`SELECT id,item_id,item_name,cost,status,decision_note,created_at,updated_at,digital,
     (SELECT expires_on::text FROM reward_vouchers WHERE redemption_id=r.id) AS expires_on,
     (SELECT expires_on<(now() AT TIME ZONE 'Asia/Seoul')::date FROM reward_vouchers WHERE redemption_id=r.id) AS expired,
     (SELECT used_at FROM reward_vouchers WHERE redemption_id=r.id) AS used_at FROM reward_redemptions r
-    WHERE account_id=$1 ORDER BY created_at DESC, id LIMIT 100`, [actor.id])).rows;
+    WHERE account_id=$1 AND ($2::uuid IS NULL OR r.id=$2) ORDER BY created_at DESC, id LIMIT 100`,[actor.id,id])).rows;
+  requireThat(!id||rows.length,'교환 내역을 찾을 수 없어요.',404,'NOT_FOUND');
+  return rows;
 }
 
 async function closeRedemption(tx, actor, id, status, note, voucher, expires) {
   const r = (await tx.query('SELECT * FROM reward_redemptions WHERE id=$1 FOR UPDATE', [uuid(id)])).rows[0];
   requireThat(r, '교환 내역을 찾을 수 없어요.', 404, 'NOT_FOUND');
-  const strip = (x) => { const { unit_cost, supplier, payer, ...rest } = x; return rest; };
-  if (r.status === status) return strip(r);
+  if (r.status === status) {
+    if(r.digital&&status==='fulfilled')await checkVoucherReplay(tx,id,voucher,expires);
+    else requireThat(!voucher&&r.decision_note===note,'이미 다른 내용으로 처리된 교환이에요.',409,'IDEMPOTENCY_MISMATCH');
+    return visible(r);
+  }
   requireThat(r.status === 'requested', '이미 처리된 교환이에요.', 409, 'INVALID_STATE');
   if(r.digital && status==='fulfilled'){
     await issueVoucher(tx,id,voucher,expires);
@@ -101,7 +115,10 @@ async function closeRedemption(tx, actor, id, status, note, voucher, expires) {
   const row = await one(tx, `UPDATE reward_redemptions SET status=$2, refund_entry_id=$3, decided_by=$4, decision_note=$5, updated_at=now()
     WHERE id=$1 RETURNING *`, [id, status, refund, actor.id, note]);
   await audit(tx, actor.id, null, 'reward.' + status, id, note || status, { cost: r.cost, refunded: !!refund });
-  return strip(row);
+  const message=status==='cancelled'?'교환을 취소해 스탬프를 돌려드렸어요.':
+    status==='fulfilled'?'교환이 완료됐어요.':'교환이 반려되어 스탬프를 돌려드렸어요.';
+  await notify(tx,row.account_id,'reward_'+status,id,row.item_name+' · '+message,'reward:'+id+':'+status);
+  return visible(row);
 }
 export async function cancelOwnRedemption(tx, actor, id) {
   reviewer(actor);
@@ -112,31 +129,34 @@ export async function decideRedemption(tx, actor, id, action, b) {
   requirePermission(actor, 'reward.fulfill');
   const status = choice(action, 'action', ['fulfilled', 'rejected']);
   const note = text(b.reason, 'reason', 500, status === 'rejected');
-  const row = await closeRedemption(tx, actor, id, status, note,b.voucher,b.expires);
-  await notify(tx, row.account_id, 'reward_' + status, id,
-    status === 'fulfilled' ? row.item_name + ' 교환이 완료됐어요.' : row.item_name + ' 교환이 반려되어 스탬프를 돌려드렸어요.', 'reward:' + id + ':' + status);
-  return row;
+  return closeRedemption(tx,actor,id,status,note,b.voucher,b.expires);
 }
 
 export async function adminRewards(tx, actor, query) {
   requirePermission(actor, 'reward.read');
   const status = query.get('status') || 'requested';
   choice(status, 'status', ['requested', 'fulfilled', 'cancelled', 'rejected', 'all']);
-  const items = (await tx.query(`SELECT i.*, (SELECT COALESCE(sum(delta),0)::int FROM reward_stock_movements m WHERE m.item_id=i.id) AS movement_total
+  const id=query.has('id')?uuid(query.get('id')):null;
+  const lowStock=await rewardConfig.lowStock(tx);
+  const items = (await tx.query(`SELECT i.*,
+      (SELECT count(*)::int FROM reward_redemptions r WHERE r.item_id=i.id AND r.status='requested') AS reserved,
+      (SELECT count(*)::int FROM reward_redemptions r WHERE r.item_id=i.id AND r.status='fulfilled') AS fulfilled,
+      (SELECT COALESCE(sum(delta),0)::int FROM reward_stock_movements m WHERE m.item_id=i.id) AS movement_total
     FROM reward_items i ORDER BY i.active DESC, i.cost, i.id`)).rows;
   // Unit cost is internal operating data: only people with cost.read see it.
   if (!can(actor, 'cost.read')) for (const item of items) delete item.unit_cost;
   const redemptions = (await tx.query(`SELECT r.id,r.digital,r.supplier,r.payer,(SELECT expires_on::text FROM reward_vouchers WHERE redemption_id=r.id) AS expires_on,
     (SELECT expires_on<(now() AT TIME ZONE 'Asia/Seoul')::date FROM reward_vouchers WHERE redemption_id=r.id) AS expired,
     (SELECT used_at FROM reward_vouchers WHERE redemption_id=r.id) AS used_at,r.account_id,u.nickname,r.item_id,r.item_name,r.cost,r.status,r.decision_note,r.created_at,r.updated_at
-    FROM reward_redemptions r JOIN accounts u ON u.id=r.account_id WHERE $1='all' OR r.status=$1 ORDER BY r.created_at, r.id LIMIT 200`, [status])).rows;
+    FROM reward_redemptions r JOIN accounts u ON u.id=r.account_id WHERE ($1='all' OR r.status=$1) AND ($2::uuid IS NULL OR r.id=$2)
+    ORDER BY r.created_at, r.id LIMIT 200`, [status,id])).rows;
   const budget=can(actor,'cost.read')?(await tx.query(`WITH k AS (
     SELECT date_trunc('month',now() AT TIME ZONE 'Asia/Seoul')::date AS month)
     SELECT (amount-coalesce((SELECT sum(r.unit_cost) FROM reward_redemptions r
       WHERE r.status IN ('requested','fulfilled') AND date_trunc('month',r.created_at AT TIME ZONE 'Asia/Seoul')::date=k.month),0)
       -coalesce((SELECT sum(o.amount) FROM operational_cost_records o WHERE o.month=k.month AND o.payer='stampy'),0))::float8 AS remaining
     FROM k JOIN reward_budgets USING(month)`)).rows[0]:undefined;
-  return { items, redemptions, status, budget };
+  return { items, redemptions, status, budget, lowStock };
 }
 export async function stockHistory(tx, actor, item) {
   requirePermission(actor, 'reward.read');
@@ -181,15 +201,16 @@ export async function saveRewardItem(tx, actor, b, id) {
 export async function adjustStock(tx, actor, id, b) {
   requirePermission(actor, 'reward.inventory');
   const key = idempotencyKey(b.idempotencyKey);
+  const reason = text(b.reason, 'reason', 500);
+  await lockAdjustment(tx,'stock',key);
   const replay = (await tx.query('SELECT * FROM reward_stock_movements WHERE idempotency_key=$1', [key])).rows[0];
   if (replay) {
-    requireThat(replay.item_id === id && replay.delta === b.delta, '같은 요청 키로 다른 재고 조정을 할 수 없어요.', 409, 'IDEMPOTENCY_MISMATCH');
+    requireThat(replay.item_id === id && replay.delta === b.delta && replay.reason === reason && replay.actor_id === actor.id, '같은 요청 키로 다른 재고 조정을 할 수 없어요.', 409, 'IDEMPOTENCY_MISMATCH');
     return { replayed: true, stock: (await one(tx, 'SELECT stock FROM reward_items WHERE id=$1', [id])).stock };
   }
   await one(tx, 'SELECT id FROM reward_items WHERE id=$1 FOR UPDATE', [id]);
   const delta = integer(b.delta, 'delta', -10000, 10000);
   requireThat(delta !== 0, '조정 수량이 0일 수 없어요.', 422, 'VALIDATION');
-  const reason = text(b.reason, 'reason', 500);
   const stock = await moveStock(tx, id, delta, 'adjustment', reason, actor.id, null, key);
   await audit(tx, actor.id, null, 'reward.stock', id, reason, { delta, stock });
   return { replayed: false, stock };

@@ -38,7 +38,7 @@ export function registerAdminConsoleRoutes(route) {
   // Reviewer reward endpoints (Phase 05 core used by the console).
   route('GET', /^\/reviewer\/rewards$/, ({ tx, actor }) => catalog(tx, actor));
   route('POST', /^\/reviewer\/rewards\/([a-z0-9-]+)\/redeem$/, ({ tx, actor, m, b }) => redeem(tx, actor, m[1], b));
-  route('GET', /^\/reviewer\/redemptions$/, ({ tx, actor }) => myRedemptions(tx, actor));
+  route('GET', /^\/reviewer\/redemptions$/, ({ tx, actor, query }) => myRedemptions(tx, actor, query));
   route('POST', /^\/reviewer\/redemptions\/([^/]+)\/cancel$/, ({ tx, actor, m }) => cancelOwnRedemption(tx, actor, m[1]));
   route('POST', /^\/reviewer\/redemptions\/([^/]+)\/reveal$/, revealVoucher);
   admin('POST', /^\/admin\/console\/redemptions\/([^/]+)\/used$/, 'reward.fulfill', markUsed);

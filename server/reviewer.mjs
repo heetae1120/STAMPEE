@@ -1,3 +1,5 @@
+import {groupKinds} from '../app/data/notification-groups.ts';
+import {audit} from './records.mjs';
 
 import { refreshStates, reviewer } from './campaigns.mjs';
 import { ownProfile, saveProfile } from './reviewer-profile.mjs';
@@ -52,9 +54,13 @@ export function registerReviewerRoutes(route){
   });
   route('PATCH',/^\/reviewer\/inbox\/preferences$/,async({tx,actor,b})=>{
     reviewer(actor);
-    const muted=list(b.muted,'muted',(value,key)=>choice(value,key,['rewards','discovery','activity','announcements']),4);
+    const muted=list(b.muted,'muted',(value,key)=>choice(value,key,Object.keys(groupKinds)),4);
     await tx.query(`INSERT INTO reviewer_profiles(account_id,muted_groups) VALUES($1,$2)
       ON CONFLICT(account_id) DO UPDATE SET muted_groups=excluded.muted_groups`,[actor.id,muted]);
+    if(tx.native&&muted.length)await tx.query(`UPDATE transaction_mail t SET state='cancelled',changed_at=now()
+      FROM notifications n WHERE n.id=t.notification_id AND n.account_id=$1
+      AND n.kind=ANY($2::text[]) AND t.state='queued'`,[actor.id,muted.flatMap(k=>groupKinds[k])]);
+    await audit(tx,actor.id,null,'reviewer.notifications',actor.id,'알림 수신 설정',{muted});
     return {muted};
   });
   route('GET',/^\/reviewer\/support$/,({tx,actor})=>{reviewer(actor);return listCases(tx,actor);});

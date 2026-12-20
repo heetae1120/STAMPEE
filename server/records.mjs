@@ -1,3 +1,4 @@
+import {notificationGroup} from '../app/data/notification-groups.ts';
 import {stageTransaction} from './transaction-mail.mjs';
 
 import {randomUUID} from 'node:crypto';
@@ -28,13 +29,6 @@ export async function audit(tx,actor,campaign,action,target,reason,changes={}) {
   const recipients=(await tx.query(`SELECT m.account_id,c.title FROM campaigns c JOIN memberships m ON m.organization_id=c.organization_id
     WHERE c.id=$1`,[campaign])).rows;
   for(const member of recipients)await notify(tx,member.account_id,'campaign',campaign,member.title+' · '+message);
-}
-export function notificationGroup(kind) {
-  if(/^(stamps_awarded|sticker_awarded|level_up|achievement)$/.test(kind))return 'rewards';
-  if(kind.startsWith('bookmark_'))return 'discovery';
-  if(kind==='announcement')return 'announcements';
-  if(/^(application_received|selected|reserve|excluded|visit_status|experience_status|review_approved)$/.test(kind))return 'activity';
-  return null;
 }
 export async function notify(tx,account,kind,subject,message,key=null,template=kind) {
   const group=notificationGroup(kind);

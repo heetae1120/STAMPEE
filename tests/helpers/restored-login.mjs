@@ -8,7 +8,7 @@ import {createAppServer} from '../../server/http.mjs';
 import {chromium} from './chromium.mjs';
 
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:30000}).trim();
-export async function restoredLogin(t,db,c,dest,user){
+export async function restoredLogin(t,db,c,dest,user,voucher){
  const container=process.env.STAMPY_LAB_CONTAINER||'stampy-auth-identity-db-1';
  assert.match(dest,/^stampy_test_restore_[a-f0-9]{32}$/);
  assert.equal(c.mode,'test');
@@ -65,6 +65,12 @@ export async function restoredLogin(t,db,c,dest,user){
      assert(logins>0);
      const data=await evaluate(`fetch('/api/v1/reviewer/redemptions',{headers:{'X-Stampy':'1'}}).then(r=>r.json()).then(r=>r.data?.length)`);
      assert(data>=1);
+     await cdp('Page.navigate',{url:origin+'/my/redemptions'});
+     await waitFor('.rv-list form button');
+     await click('.rv-list form button');
+     await waitFor('.rv-list strong');
+     // Keep the synthetic coupon out of assertion diffs and the browser script.
+     assert((await evaluate("document.querySelector('.rv-list strong').textContent"))===voucher,'restored voucher mismatch');
      assert.equal((await db.query('SELECT * FROM login_sessions WHERE account_id=$1',[user.id])).rowCount,1);
      console.log('RESTORE_BROWSER_LOGIN_OK');
    }finally{route.mock.restore()}

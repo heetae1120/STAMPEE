@@ -6,7 +6,7 @@ import { can, number, send, type ConsoleSession } from './model';
 import { Badge, Check, ConsoleForm, Disclosure, Input, TextArea } from './ui';
 import { ScrollArea } from '../components/system';
 
-interface Item {digital:boolean;supplier:string;payer:string;unit_cost?:number|null;id:string;name:string;description:string;cost:number;stock:number;per_account_limit:number|null;active:boolean;version:number;movement_total:number}
+interface Item {reserved:number;fulfilled:number;digital:boolean;supplier:string;payer:string;unit_cost?:number|null;id:string;name:string;description:string;cost:number;stock:number;per_account_limit:number|null;active:boolean;version:number;movement_total:number}
 interface Redemption {expires_on?:string;expired?:boolean;digital:boolean;used_at:string|null;supplier:string;payer:string;id:string;account_id:string;nickname:string;item_name:string;cost:number;status:string;decision_note:string;created_at:string;updated_at:string}
 interface Movement {id:string;delta:number;kind:string;reason:string;actor_id:string|null;created_at:string}
 interface Ledger {account:{id:string;nickname:string};balance:number;entries:{id:string;amount:number;reason:string;created_at:string;source:string;campaign_title:string|null;adjusted_by:string|null}[]}
@@ -72,8 +72,8 @@ function LedgerView({account,revision,refresh,session}:{account:string;revision:
  </section>}</DataState>;
 }
 export default function Rewards({query,revision,refresh,session}:{query:URLSearchParams;revision:number;refresh:()=>void;session:ConsoleSession}){
- const status=query.get('status')??'requested', account=query.get('account')??'', q=query.get('q')??'';
- const rewards=useBusinessData<{items:Item[];redemptions:Redemption[];budget?:{remaining:number}}>(can(session,'reward.read')?'/admin/console/rewards?status='+status:'',revision);
+ const id=query.get('id'),status=query.get('status')??'requested', account=query.get('account')??'', q=query.get('q')??'';
+ const rewards=useBusinessData<{lowStock:number;items:Item[];redemptions:Redemption[];budget?:{remaining:number}}>(can(session,'reward.read')?'/admin/console/rewards?status='+encodeURIComponent(status)+(id===null?'':'&id='+encodeURIComponent(id)):'',revision);
  const accounts=useBusinessData<{account_id:string;nickname:string;balance:number;entries:number;last_entry:string|null}[]>(
   can(session,'stamp.read')?'/admin/console/stamps?q='+encodeURIComponent(q):'',revision);
  const link=(next:Record<string,string>)=>'/admin/rewards?'+new URLSearchParams(Object.fromEntries(Object.entries({status,account,q,...next}).filter(([,v])=>v)));
@@ -82,12 +82,13 @@ export default function Rewards({query,revision,refresh,session}:{query:URLSearc
   {can(session,'reward.read')&&<DataState state={rewards} retry={refresh}>{d=><>
    <section className="ac-panel"><div className="ac-head"><h2>교환 신청</h2>
     <nav className="ac-seg" aria-label="교환 상태">{Object.entries(statusNames).map(([key,name])=>
-     <Link key={key} to={link({status:key})} aria-current={key===status?'true':undefined}>{name}</Link>)}</nav></div>
+     <Link key={key} to={link({status:key})} aria-current={id===null&&key===status?'true':undefined}>{name}</Link>)}</nav></div>
+    {id!==null&&<p>선택한 교환 한 건만 표시 중입니다. <Link to={link({status:'all'})}>전체 교환 내역</Link></p>}
     <p className="ac-note">교환 신청 시 스탬프가 차감되고 재고가 예약돼요. 반려하면 같은 수량을 한 번만 환급하고 재고를 되돌려요. 지급 완료는 되돌릴 수 없어요.</p>
     {d.redemptions.length?<ul className="ac-rows ac-inbox">{d.redemptions.map(r=><li key={r.id}>
      <div className="ac-inbox-main"><p className="ac-inbox-tags"><Badge tone={tone(r.status)}>{statusNames[r.status]}</Badge></p>
       <p className="ac-inbox-title">{r.item_name} · 스탬프 {r.cost}</p>
-      <p className="ac-note">{r.nickname} · 신청 {displayTime(r.created_at)}{r.decision_note?' · '+r.decision_note:''}</p></div>
+      <p className="ac-note">{r.nickname} · #{r.id.slice(0,8)} · 신청 {displayTime(r.created_at)}{r.decision_note?' · '+r.decision_note:''}</p></div>
      {r.digital&&<p className="ac-note">공급 {r.supplier} · 비용 {r.payer}{r.expires_on&&' · '+r.expires_on+'까지'}{r.expired&&' · 기간 만료'}{r.used_at?' · 사용 확인됨':''}</p>}
      {r.digital&&r.status==='fulfilled'&&!r.expired&&!r.used_at&&can(session,'reward.fulfill')&&<ConsoleForm button="사용 확인" confirm="공급처에서 사용을 확인했나요? 이후 번호가 숨겨집니다." onDone={refresh} run={()=>send('/admin/console/redemptions/'+r.id+'/used',{})}/>}
      {r.status==='requested'&&can(session,'reward.fulfill')&&<Disclosure className="ac-more" summary="교환 처리">
@@ -100,11 +101,13 @@ export default function Rewards({query,revision,refresh,session}:{query:URLSearc
     </li>)}</ul>:<p className="muted">이 상태의 교환 신청이 없어요.</p>}
    </section>
    <section className="ac-panel"><h2>리워드 상품과 재고</h2>
+    <p className="ac-note">공개 상품의 남은 재고가 {d.lowStock}개 이하면 표시해요. 예약 수량은 이미 재고에서 빠져 있어요.</p>
     {d.items.length?<ul className="ac-rows ac-inbox">{d.items.map(item=><li key={item.id}>
      <div className="ac-inbox-main"><p className="ac-inbox-tags"><Badge tone={item.active?'ok':undefined}>{item.active?'공개':'비공개'}</Badge>
-      {item.stock<=3&&<Badge tone="warn">재고 {item.stock}</Badge>}{item.stock!==item.movement_total&&<Badge tone="bad">재고 기록 불일치</Badge>}</p>
+      {item.active&&item.stock<=d.lowStock&&<Badge tone="warn">재고 {item.stock}</Badge>}{item.stock!==item.movement_total&&<Badge tone="bad">재고 기록 불일치</Badge>}</p>
       <p className="ac-inbox-title">{item.name}</p>
-      <p className="ac-note">{item.id} · 스탬프 {item.cost} · 재고 {item.stock}{item.per_account_limit?' · 1인 '+item.per_account_limit+'회':''}</p></div>
+      <p className="ac-note">{item.id} · 스탬프 {item.cost} · 재고 {item.stock}{item.per_account_limit?' · 1인 '+item.per_account_limit+'회':''}</p>
+      <p className="ac-note">예약 {item.reserved}개 · 지급 누계 {item.fulfilled}개 · 재고 기록 합계 {item.movement_total}개</p></div>
      {can(session,'reward.manage')&&<Disclosure className="ac-more" summary="상품 수정">
       <ConsoleForm button="상품 저장" onDone={refresh} run={f=>send('/admin/console/rewards/'+item.id,itemBody(f,item.version),'PATCH')}>
        <ItemFields item={item} session={session}/><p className="ac-note">가격을 바꿔도 이미 신청한 교환은 신청 때 가격 그대로예요.</p></ConsoleForm></Disclosure>}

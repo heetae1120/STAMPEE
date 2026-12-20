@@ -125,15 +125,17 @@ function Dashboard({data,account,revision,refresh}:{data:ReviewerData;account?:s
  </>;
 }
 function StampsPage({data,account}:{data:ReviewerData;account?:string}){
- const earned=data.ledger.filter(r=>r.amount>0).reduce((a,r)=>a+r.amount,0), used=data.ledger.filter(r=>r.amount<0).reduce((a,r)=>a-r.amount,0);
+ const totals=data.stampTotals;
  return <>
   {account&&<StampGrant account={account} ledger={data.ledger} stickers={data.stickers} balance={data.balance}/>}
   <h1>스탬프 원장</h1>
   <p>리뷰 미션이 승인되면 스탬프가 적립되고, 리워드샵에서 상품으로 교환할 수 있어요. 스탬프는 현금으로 바꾸거나 다른 사람에게 보낼 수 없어요.</p>
   <Stats label="스탬프 요약">
    <Stat kind="stamp" label="사용 가능" value={data.balance}/>
-   <Stat label="누적 적립" value={earned} note="환급 포함"/>
-   <Stat label="누적 사용" value={used} note="리워드 교환"/>
+   <Stat label="리뷰 승인 적립" value={totals.earn}/>
+   <Stat label="교환 차감" value={Math.abs(totals.spend)} to="/my/redemptions"/>
+   <Stat label="취소·반려 환급" value={totals.refund}/>
+   <Stat label="운영 보정" value={totals.adjust+totals.legacy_adjust}/>
   </Stats>
   <Panel title="적립·사용 내역" action={<Link to="/rewards">리워드샵</Link>}>
    {data.ledger.length?<LedgerList rows={data.ledger}/>:<p className="rv-empty">아직 스탬프 기록이 없어요. 리뷰 미션이 승인되면 여기에 쌓여요.</p>}
@@ -156,11 +158,11 @@ export default function Workspace({path,query,revision,refresh,account}:{path:st
    path==='/my/support'?<Support query={query} revision={revision} refresh={refresh}/>:
    path==='/rewards'?<RewardShop revision={revision} refresh={refresh}/>:
    path.startsWith('/rewards/')?<RewardDetail id={path.split('/')[2]} revision={revision} refresh={refresh}/>:
-   path==='/my/redemptions'?<Redemptions revision={revision} refresh={refresh}/>:
+   path==='/my/redemptions'?<Redemptions id={query.get('id')} revision={revision} refresh={refresh}/>:
    <DataState state={dashboard} retry={refresh}>{data=>{
      if(path==='/my/profile')return <Profile profile={data.profile} refresh={refresh}/>;
      if(path==='/my/stats')return <StatsPage data={data} query={query}/>;
-     if(path==='/my/notifications')return <Notifications query={query} revision={revision} refresh={refresh} profile={data.profile}/>;
+     if(path==='/my/notifications')return <Notifications enabled={data.notificationsEnabled} query={query} revision={revision} refresh={refresh} profile={data.profile}/>;
      if(path==='/my/stickerbook')return <Stickers data={data}/>;
      if(path==='/my/stamps')return <StampsPage data={data} account={account}/>;
      if(path==='/my/experiences'||path==='/my/reviews')return <><h1>{path==='/my/reviews'?'나의 리뷰 미션':'나의 체험단'}</h1><ActivityList rows={

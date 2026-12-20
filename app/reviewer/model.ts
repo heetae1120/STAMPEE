@@ -1,3 +1,4 @@
+import {notificationGroup} from '../data/notification-groups';
 import { displayTime, label, type Activity, type Application, type Campaign, type Kind } from '../phase02/model';
 
 export interface ReviewerProfile {
@@ -13,6 +14,8 @@ export interface Stats {
  completedRows:{id:string;title:string;category:string;kind:Kind;channel:string;brand:string;date:string;month:string;links:string[]}[];
 }
 export interface ReviewerData extends Activity {
+ notificationsEnabled:boolean;
+ stampTotals:Record<'earn'|'spend'|'refund'|'adjust'|'legacy_adjust',number>;
  profile:ReviewerProfile;stats:Stats;
  growth:{rank:Level;levels:Level[];next:{name:string;missing:Record<string,number>}|null;achievements:Achievement[];
  history:{id:string;old_level:number;new_level:number;changed_at:string}[]};
@@ -31,11 +34,7 @@ export const caseKinds={application:'신청',selection:'선정',visit_schedule:'
  mission:'리뷰 미션',unfair:'부당한 리뷰 요구 신고',stamps:'스탬프',rewards:'리워드',other:'기타'};
 export const caseStates={received:'접수 완료',checking:'확인 중',more_info:'추가 정보 요청',answered:'답변 완료',resolved:'해결 완료'};
 export const groups={activity:'활동',rewards:'보상과 업적',discovery:'찜한 체험단',announcements:'공지'};
-export function noticeGroup(kind:string){
- if(/^(stamps_awarded|sticker_awarded|level_up|achievement)$/.test(kind))return 'rewards';
- if(kind.startsWith('bookmark_'))return 'discovery';
- return kind==='announcement'?'announcements':'activity';
-}
+export const noticeGroup=(kind:string)=>notificationGroup(kind)??'activity';
 export const week=Array.from('일월화수목금토');
 export const datesInKst=(value:string)=>new Date(Date.parse(value)+9*3600000).toISOString().slice(0,10);
 export const timeOr=(value?:string)=>value?displayTime(value):'일정 확인 중';

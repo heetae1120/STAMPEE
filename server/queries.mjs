@@ -1,4 +1,5 @@
 
+import { LEDGER_SOURCE } from './analytics/stamps.mjs';
 import { admin, getCampaign, manageable } from './campaigns.mjs';
 import { one } from './records.mjs';
 import { reviewOverdue } from './reviewer-profile.mjs';
@@ -7,7 +8,7 @@ const submissions = `LEFT JOIN reviews r ON r.application_id=a.id
  LEFT JOIN review_submissions s ON s.review_id=r.id AND s.revision=r.revision
  LEFT JOIN review_decisions d ON d.review_id=r.id AND d.revision=r.revision`;
 
-export async function activity(tx,actor,now) {
+export async function activity(tx,actor,now,{classifyStamps=false}={}) {
   const id=actor.id;
   const applications=(await tx.query(`SELECT a.*, c.title,c.kind,c.state AS campaign_state,c.review_due,c.details->'mission' AS mission,
     o.state AS experience_state,o.scheduled_at,o.tracking,c.recruit_end,c.announce_at,c.details->>'benefit' AS benefit,
@@ -15,7 +16,8 @@ export async function activity(tx,actor,now) {
     FROM applications a JOIN campaigns c ON c.id=a.campaign_id LEFT JOIN operations o ON o.application_id=a.id
     ${submissions} WHERE a.reviewer_id=$1 ORDER BY a.created_at DESC,a.id`,[id])).rows;
   for(const a of applications)a.review_overdue=reviewOverdue(a,now);
-  const ledger=(await tx.query('SELECT * FROM stamp_ledger WHERE account_id=$1 ORDER BY created_at DESC,id',[id])).rows;
+  const source=classifyStamps?', '+LEDGER_SOURCE+' AS source':'';
+  const ledger=(await tx.query(`SELECT l.*${source} FROM stamp_ledger l WHERE l.account_id=$1 ORDER BY l.created_at DESC,l.id`,[id])).rows;
   const stickers=(await tx.query('SELECT sticker_id,campaign_id,awarded_at FROM user_stickers WHERE account_id=$1 ORDER BY awarded_at DESC',[id])).rows;
   return {applications,ledger,stickers,balance:ledger.reduce((total,row)=>total+row.amount,0)};
 }

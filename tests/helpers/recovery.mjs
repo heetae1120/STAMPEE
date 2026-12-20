@@ -12,7 +12,7 @@ import {security} from '../../server/auth/security.mjs';
 import {evidenceStorage} from '../../server/storage.mjs';
 
 // Only the generated test schema and its synthetic accounts. Never dump unrelated users.
-export async function rehearseRestore(db,t,reader){
+export async function rehearseRestore(db,t,reader,voucher){
  const c=config(),url=new URL(c.url);
  assert.equal(c.mode,'test');assert.equal(url.host,'127.0.0.1:55433');
  assert.equal(url.pathname,'/stampy_test_identity');
@@ -55,14 +55,14 @@ export async function rehearseRestore(db,t,reader){
      for(const k of revoke)assert.equal(await count(k),0);
      assert.equal((await restored.query('SELECT 1 FROM measurement_sessions WHERE digest=ANY($1)',[visits])).rowCount,0);
      assert.deepEqual(await totals(restored),before);
-     await restoredLogin(t,restored,c,dest,reader);
+     await restoredLogin(t,restored,c,dest,reader,voucher);
      console.log('RESTORED',after[0].data.length,after[1].data.length,evidence.length);
      console.log('RECOVERY',JSON.stringify({ms:Math.round(performance.now()-start),bytes:backup.length,...before}));
    }finally{await restored.close()}
  }finally{run('dropdb',[dest])}
 }
 async function totals(db){
- const tables='members organizations memberships organization_checks campaigns applications business_candidates operations reviews stamp_ledger user_stickers reward_items reward_stock_movements reward_redemptions commerce_versions commerce_quotes sale_orders sale_rights sale_payments sale_refunds sale_statements consent_events audit_events private_evidence generated_reports report_renders measurement_sessions measurement_events delivery_attempts transaction_mail'.split(' ');
+ const tables='members organizations memberships organization_checks campaigns applications business_candidates operations reviews stamp_ledger user_stickers reward_items reward_stock_movements reward_redemptions reward_vouchers commerce_versions commerce_quotes sale_orders sale_rights sale_payments sale_refunds sale_statements consent_events audit_events private_evidence generated_reports report_renders measurement_sessions measurement_events delivery_attempts transaction_mail'.split(' ');
  const counts={};
  for(const table of tables){
    const n=(await db.query('SELECT count(*)::int AS n FROM '+table)).rows[0].n;

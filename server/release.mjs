@@ -59,11 +59,15 @@ async function operations({tx,actor,now}){
  (SELECT count(*) FROM (SELECT account_id FROM stamp_ledger GROUP BY account_id HAVING sum(amount)<0) l) AS negative,
  (SELECT count(*) FROM reward_items r WHERE stock<>coalesce((SELECT sum(delta) FROM reward_stock_movements WHERE item_id=r.id),0)) AS stock,
  (SELECT count(*) FROM measurement_events) AS events`);
- const mail=await rows(tx,'SELECT state,count(*)::int AS count FROM transaction_mail GROUP BY state ORDER BY state');
+ const mail=await rows(tx,'SELECT state,count(*)::int AS count FROM transaction_mail WHERE environment=$1 GROUP BY state ORDER BY state',[runtime.mode]);
+ const mailAttention=await rows(tx,`SELECT CASE WHEN template ~ '^(reward_|stamps_|sticker_)' THEN '보상'
+   WHEN template ~ '^review_' THEN '리뷰' ELSE '서비스' END AS kind,state,attempts,changed_at
+   FROM transaction_mail WHERE environment=$1 AND state IN ('failed','unknown','bounced')
+   ORDER BY changed_at DESC LIMIT 20`,[runtime.mode]);
  const jobs=await rows(tx,'SELECT kind,status,count(*)::int AS count FROM background_jobs GROUP BY kind,status ORDER BY kind,status');
  const recent=await rows(tx,"SELECT kind,last_error,attempts FROM background_jobs WHERE last_error IS NOT NULL ORDER BY run_at DESC LIMIT 8");
  const indexing=canIndex(runtime);
- return {db,mail,jobs,recent,origin:runtime.origin,mode:runtime.mode,indexing,publicPages:pages.length,
+ return {db,mail,mailAttention,jobs,recent,origin:runtime.origin,mode:runtime.mode,indexing,publicPages:pages.length,
    sitemap:indexing?pages.filter(p=>p.index&&p.path===p.canonical).length:0,
    auth:runtime.selected.AUTH,payment:tx.gateway?.mode??'OFF',tracking:runtime.mode==='test'&&!await paused(tx,'tracking'),
    configured:configured(),external:false};

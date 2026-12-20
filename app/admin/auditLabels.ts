@@ -8,6 +8,7 @@ const labels: Record<string, string> = {
   'experience.state': '체험 진행 변경', 'experience.schedule_request': '일정 변경 요청', 'experience.shipping_info': '배송 정보 입력',
   'review.submit': '리뷰 제출', 'review.decision': '리뷰 검수',
   'reviewer.exception': '리뷰어 예외 처리', 'reviewer.policy': '리뷰어 정책 변경', 'reviewer.restriction': '리뷰어 제한', 'reviewer.support': '리뷰어 문의 처리',
+  'reviewer.notifications': '리뷰어 알림 수신 설정', 'voucher.view': '쿠폰 번호 확인', 'voucher.used': '쿠폰 사용 확인',
   'stamp.adjust': '스탬프 운영 보정', 'venue.verify': '매장 검증',
   'reward.item.create': '리워드 상품 등록', 'reward.item.update': '리워드 상품 수정', 'reward.stock': '리워드 재고 조정',
   'reward.redeem': '리워드 교환 신청', 'reward.fulfilled': '리워드 지급 완료', 'reward.rejected': '리워드 교환 반려', 'reward.cancelled': '리워드 교환 취소',

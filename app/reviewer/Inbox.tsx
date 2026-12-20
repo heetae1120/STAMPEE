@@ -6,12 +6,13 @@ import { DataState, useBusinessData } from '../business/model';
 import { caseKinds, caseStates, groups, noticeGroup, type ReviewerCase, type ReviewerProfile } from './model';
 
 export function NoticeLink({notice:n}:{notice:Notice}){
- const to=n.kind==='reviewer_reply'?'/my/support?case='+n.subject:
-   n.kind==='level_up'||n.kind==='achievement'?'/my/stats':n.kind==='stamps_awarded'?'/my/stamps':
+ const to=n.kind.startsWith('reward_')?'/my/redemptions?id='+encodeURIComponent(n.subject):
+   n.kind==='reviewer_reply'?'/my/support?case='+n.subject:
+   n.kind==='level_up'||n.kind==='achievement'?'/my/stats':n.kind==='stamps_awarded'||n.kind==='stamps_adjusted'?'/my/stamps':
    n.kind==='sticker_awarded'?'/my/stickerbook':n.kind.startsWith('bookmark_')?'/experiences/'+n.subject:n.application_id?'/my/experiences/'+n.application_id:n.kind==='announcement'?'/my/notifications?group=announcements':'/my/experiences';
  return <Link to={to}>{n.message}</Link>;
 }
-export function Notifications({profile,query,revision,refresh}:{profile:ReviewerProfile;query:URLSearchParams;revision:number;refresh:()=>void}){
+export function Notifications({enabled,profile,query,revision,refresh}:{enabled:boolean;profile:ReviewerProfile;query:URLSearchParams;revision:number;refresh:()=>void}){
  const data=useBusinessData<Notice[]>('/reviewer/inbox',revision);
  const group=query.get('group')??'', campaign=query.get('campaign');
  const names={all:'전체',unread:'읽지 않음',...groups};
@@ -28,7 +29,9 @@ export function Notifications({profile,query,revision,refresh}:{profile:Reviewer
      </li>)}</ul>
    </>;
   }}</DataState>
-  <section className="card p2-panel"><h2>알림 수신 설정</h2><p>리뷰 마감·보완과 운영자 답변 등 진행에 필요한 알림은 계속 표시돼요.</p>
+  <section className="card p2-panel"><h2>알림 수신 설정</h2>{!enabled?<p className="notice warn">활동 알림이 모두 꺼져 있어요. <Link to="/account">계정 설정</Link>에서 켜면 아래 선택이 적용돼요.</p>:
+      <p>리뷰 마감·보완과 운영자 답변은 아래 선택과 관계없이 표시돼요.</p>}
+    <p className="ac-note">보상과 업적에는 스탬프, 스티커, 교환·환급과 쿠폰 사용 안내가 포함돼요. 선택을 해제하면 새 알림과 발송 대기 중인 안내 메일이 중지돼요. 마케팅 수신 설정은 별도예요.</p>
     <ActionForm button="수신 설정 저장" run={f=>api('/reviewer/inbox/preferences',{muted:Object.keys(groups).filter(key=>!f.getAll('enabled').includes(key))},'PATCH')} onDone={refresh}>
       <div className="rv-checks">{Object.entries(groups).map(([key,name])=><label key={key}>
         <input type="checkbox" name="enabled" value={key} defaultChecked={!profile.muted.includes(key)}/> {name}</label>)}</div>
