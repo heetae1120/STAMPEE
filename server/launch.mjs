@@ -46,7 +46,7 @@ export async function launchStatus(tx,actor){
     WHERE purpose=$1 AND expires_at>now()`,[c.privateBeta?'private-beta':'local-beta']))[0].n:0;
   return {...signals,worker:pulse.state,seenAt:pulse.seen_at,...await controls(tx),policies,canStop:owner(actor),beta,grants,privateBeta:!!c.privateBeta,
     decisions:{total:list.length,approved:list.filter(x=>['approved','planned','active'].includes(x.state)).length},
-    approvals:{signup:authorized(c,'signup'),transactions:authorized(c,'transactions'),
+    approvals:{signup:!beta&&authorized(c,'signup'),transactions:authorized(c,'transactions'),
       payment:paymentApproved(c),indexing:authorized(c,'indexing')}};
 }
 

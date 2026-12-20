@@ -90,6 +90,8 @@ test('초대 베타 · 최고 관리자 1, 브랜드 3, 체험단 20명의 동�
  }
  const {campaign:c}=await standardCampaign({...ctx,request},{title:'beta',organization_id:brand.organization_id});
  const report='/business/reports/'+c.id;
+ await r('ops','/manage/campaigns/'+c.id+'/state',{version:c.version,state:'cancelled',reason:'승인 이력 보존'},409);
+ assert.equal((await r('ops','/admin/console/operations')).launch.approvals.signup,false);
  await r('other',report,undefined,404);
  assert.equal((await r('brand',report)).approved,1);
  const {sections}=await r('ops','/admin/console/dashboard');
@@ -125,4 +127,19 @@ test('대표 사진 · 형식과 용량, 초안 격리, 수정 및 재모집 시
  assert.equal(edited.details.image,image);
  const copy=await r('brand',detail+'/clone',{title:'재모집',recruit_start:ctx.at(50)});
  assert(copy.id!==c.id&&copy.details.image.startsWith('data:image/jpeg;base64,'));
+ const stopped=await r('ops','/manage/campaigns/'+copy.id+'/state',{version:copy.version,state:'cancelled',reason:'재모집 철회'});
+ assert.equal(stopped.state,'cancelled');
+ await r('other','/campaigns/'+copy.id,undefined,404);
+});
+
+test('탈퇴한 초대 회원의 세션과 같은 주소의 재초대를 차단한다',async t=>{
+ const {request:r,runtime,admin,member}=await lab(t);
+ runtime.privateBeta=true;
+ await admin();
+ const b=form(),{code}=await issue(r,b);
+ await member('leaving',b.role,{...b,code});
+ assert.equal((await r('leaving','/auth/withdraw',{confirm:true,current:b.password})).status,'WITHDRAWN');
+ await r('leaving','/me',undefined,401);
+ await r('leaving','/auth/login',{email:b.email,password:b.password},401);
+ await r('ops',invite,{role:b.role,email:b.email,action:'allow'},409);
 });
