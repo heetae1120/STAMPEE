@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {config} from '../server/config.mjs';
-import {reviewedSocial,reviewedStagePayment,authorized,stagingPaymentApproved,stagingSocialApproved,trialRecipient} from '../server/activation.mjs';
+import {reviewedAuth,privateBetaApproved,reviewedSocial,reviewedStagePayment,authorized,stagingPaymentApproved,stagingSocialApproved,trialRecipient} from '../server/activation.mjs';
 import {readiness,routes} from '../scripts/staging-check.mjs';
 const random=()=>randomBytes(32).toString('hex');
 function target(){
@@ -88,4 +88,23 @@ test('Preflight never emits secrets or mistakes configuration for provider verif
   for(const value of Object.values(env).filter(v=>v.length>14))assert(!JSON.stringify(output).includes(value));
   assert(readiness({...env,TOSS_SECRET_KEY:'live_sk_'+random()}).issues.length);
   assert(readiness({}).missing.includes('TOSS_MID'));
+});
+
+test('비공개 초대 승인은 전용 DB와 발신 도메인에 한정하고, 일반 가입과 유료 주문을 열지 않는다',()=>{
+  const {env,reviewed}=target();
+  const e={...env,PRIVATE_BETA_ENABLED:'true',PUBLIC_SIGNUP_ENABLED:'false',EMAIL_FROM:'beta@example.org'};
+  const c=config(e),r={...reviewed,...c.target,privateBeta:'beta-only',verifiedSender:'domain-reviewed',isolatedBeta:'dedicated-db'};
+  assert(reviewedAuth(c,'signup',r));
+  assert(reviewedStagePayment(c,e,r));
+  assert(!reviewedSocial(c,e,'kakao',r));
+  assert(!reviewedAuth({...c,privateBeta:false},'signup',r));
+  for(const key of ['privateBeta','verifiedSender','isolatedBeta','storage','legal','signup']){
+    assert(!reviewedAuth(c,'signup',{...r,[key]:undefined}));
+    assert(!reviewedStagePayment(c,e,{...r,[key]:undefined}));
+  }
+  for(const patch of [{EMAIL_FROM:env.EMAIL_FROM},{PUBLIC_SIGNUP_ENABLED:'true'},{PAYMENT_MODE:'PRODUCTION'},
+    {PAYMENT_TEST_APPROVED:'false'},{KAKAO_OWNER_SIGNUP:'true'}])assert.throws(()=>config({...e,...patch}));
+  assert(!privateBetaApproved(c));
+  assert(!authorized(c,'signup'));
+  assert(!stagingPaymentApproved(c,e));
 });

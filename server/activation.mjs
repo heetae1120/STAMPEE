@@ -33,6 +33,12 @@ export function reviewedAuth(c,capability,review){
   if(!c.hosted||!['staging','production'].includes(c.mode)||!review||review.mode!==c.mode||
     !c.target||!['origin','project','database','sender'].every(k=>c.target[k]&&review[k]===c.target[k])||
     !['isolation','directSignupBlocked','domain','identity','email'].every(k=>evidence(review[k])))return false;
+  // An invite-only review must never enable the ordinary public path, or vice versa.
+  if(c.privateBeta||review.privateBeta!==undefined){
+    if(!c.privateBeta||c.mode!=='staging'||c.target.sender==='onboarding@resend.dev'||
+       !/^[^@\s,]+@[^@\s,]+\.[a-z]{2,}$/i.test(c.target.sender)||
+       !['privateBeta','verifiedSender','isolatedBeta','storage'].every(k=>evidence(review[k])))return false;
+  }
   if(capability==='identity'||capability==='email')return true;
   return capability==='signup'&&evidence(review.signup)&&evidence(review.mailReceipt)&&evidence(review.legal)
     &&(c.mode==='staging'||evidence(review.publicMail))
@@ -91,10 +97,13 @@ function reviewedStage(c,review){
     c.ssl==='verify-full'&&c.schema==='stampy'&&c.selected?.AUTH==='supabase'&&
     c.selected.EMAIL==='resend'&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(c.target.project)&&
     /^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(c.origin)&&
-    c.target.sender==='onboarding@resend.dev';
+    (c.privateBeta===true||c.target.sender==='onboarding@resend.dev');
+}
+export function privateBetaApproved(c){
+  return c.privateBeta===true&&c.selected?.STORAGE==='supabase'&&reviewedStage(c,releases.staging);
 }
 export function reviewedSocial(c,e,name,review){
-  if(!['kakao','naver'].includes(name)||!reviewedStage(c,review))return false;
+  if(c.privateBeta||!['kakao','naver'].includes(name)||!reviewedStage(c,review))return false;
   const app=review.social?.[name],prefix=name.toUpperCase();
   return !!app&&evidence(app.callback)&&evidence(app.privacy)&&
     !!app.clientId&&app.clientId===e[prefix+'_CLIENT_ID']&&!!e[prefix+'_CLIENT_SECRET']&&

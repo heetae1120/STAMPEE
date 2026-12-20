@@ -60,8 +60,11 @@ export function config(e=process.env) {
     database:new URL(url).host+new URL(url).pathname+'/'+schema}):null;
   if(e.PRIVATE_BETA_ENABLED && !['true','false'].includes(e.PRIVATE_BETA_ENABLED))throw Error('Invalid private beta mode');
   const privateBeta=e.PRIVATE_BETA_ENABLED==='true';
+  // Even a zero-total order needs a fully reviewed TEST gateway. OFF is signup-only.
+  const betaOrders=selected.PAYMENT==='toss'&&e.PAYMENT_ENABLED==='true'&&
+    e.PAYMENT_MODE==='TEST'&&e.PAYMENT_TEST_APPROVED==='true';
   if(privateBeta&&(mode!=='staging'||selected.AUTH!=='supabase'||selected.EMAIL!=='resend'||
-      e.PUBLIC_SIGNUP_ENABLED!=='false'||e.PAYMENT_ENABLED!=='false'||selected.PAYMENT!=='disabled'||
+      e.PUBLIC_SIGNUP_ENABLED!=='false'||(!betaOrders&&(e.PAYMENT_ENABLED!=='false'||selected.PAYMENT!=='disabled'))||
       e.KAKAO_OWNER_SIGNUP==='true'||e.SEARCH_INDEXING==='enabled'||e.APPROVE_OWNER_INVITE||
       e.EMAIL_FROM==='onboarding@resend.dev'||e.AUTH_SEND_ENABLED!=='true'||!e.AUTH_TEST_RECIPIENTS))
     throw Error('Dedicated private beta configuration required');

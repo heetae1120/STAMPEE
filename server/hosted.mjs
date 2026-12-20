@@ -1,4 +1,4 @@
-import {authorized} from './activation.mjs';
+import {privateBetaApproved} from './activation.mjs';
 import {attachAuth} from './providers.mjs';
 import {config} from './config.mjs';
 import {connect} from './postgres.mjs';
@@ -13,7 +13,7 @@ let phase='config';
 async function main(){
   const runtime=config();
   if(!runtime.hosted)throw Error('Hosted configuration required');
-  if(runtime.privateBeta&&!authorized(runtime,'signup'))throw Error('Private enrollment review required');
+  if(runtime.privateBeta&&!privateBetaApproved(runtime))throw Error('Private enrollment review required');
   phase='bundle';
   await access('dist/index.html');
   phase='database';

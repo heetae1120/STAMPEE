@@ -26,7 +26,9 @@ test('033 → 034 · 직전 릴리스의 시작 검사, 카카오 연결과 회�
  const port=docker(['port',name,'5432/tcp']).toString().trim();
  assert.match(port,/^127\.0\.0\.1:\d+$/);
  function connect(database){
-   const p=postgres({url:'postgresql://postgres:'+secret+'@'+port+'/'+database,max:2,ssl:'disable'},'stampy');
+   const url=new URL('postgresql://postgres@'+port+'/'+database);
+   url.password=secret;
+   const p=postgres({url:url.href,max:2,ssl:'disable'},'stampy');
    pools.push(p);return p;
  }
  const db=connect('postgres');
