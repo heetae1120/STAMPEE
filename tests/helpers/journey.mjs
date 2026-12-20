@@ -7,7 +7,7 @@ import {chromium,until} from './chromium.mjs';
 
 const q=JSON.stringify;
 export const widths=[320,375,390,430,768,1024,1440,1920];
-export async function profile(t,lab,id,width=1440){
+export async function profile(t,lab,id,width=1440,password=randomUUID()){
   const {origin}=lab;
   // Six profiles share one loopback address. Respect the server's unmodified 300/minute budget.
   const hits=lab.hits??=[];
@@ -41,7 +41,7 @@ export async function profile(t,lab,id,width=1440){
   }
   const {evaluate:js,cdp,widthFits,exceptions}=await chromium(t,null,{origin,observe});
   const email=id+'@stampy.test';
-  let password=randomUUID(),secret;
+  let secret;
   await cdp('Network.enable');
   await cdp('Page.setLifecycleEventsEnabled',{enabled:true});
   await cdp('Runtime.enable');
