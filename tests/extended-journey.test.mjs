@@ -118,6 +118,81 @@ test('Delivery · protected shipping, preparation, tracking, receipt, rejection 
   await noRewards();await finish();
 });
 
+test('Business detail keeps private review correspondence and operator notes inside their intended roles',async t=>{
+  const {r,exp,apps,submit}=await scenario(t,'editorial');
+  const a=apps[0],path='/campaigns/'+a.campaign_id;
+  await exp(0,'completed');
+  await r('ops','/manage/applications/'+a.id+'/note',{reason:'운영자만 보는 기록'});
+  const item=await submit(0,200,{message:'운영자에게 보낸 글'});
+  const decision='/admin/reviews/'+item.id+'/decision';
+  await r('ops',decision,{...approval,decision:'changes',reason:'본인 보완 안내'});
+  const own=await r('one','/reviewer/applications/'+a.id);
+  assert.equal(own.review_reason,'본인 보완 안내');
+  assert.equal(own.content.message,'운영자에게 보낸 글');
+  const ops=await r('ops','/manage'+path);
+  assert(ops.audit.some(e=>e.reason==='운영자만 보는 기록'));
+  assert.equal(ops.applicants.find(row=>row.id===a.id).decisions[0].reason,own.review_reason);
+  for(const prefix of ['/manage','/business']){
+    const detail=await r('brand',prefix+path);
+    assert(!JSON.stringify(detail).match(/운영자만 보는 기록|운영자에게 보낸 글|본인 보완 안내|정원에 따른 검토/));
+    const selected=detail.applicants.find(row=>row.id===a.id);
+    assert.equal(selected.content.url,entry.url);
+    assert.equal(selected.channel_url,request.channelUrl);
+    assert(!selected.public_profile);
+    assert(!('reviewer_id' in selected));
+    assert(!('decisions' in selected));
+  }
+});
+
+test('Reviewer draft, dashboard, correction and submission share the same campaign deadline',async t=>{
+  const {r,exp,apps,index,submit,noRewards,advance,finish}=await scenario(t,'editorial');
+  const detail='/reviewer/applications/'+apps[0].id;
+  await exp(0,'completed');await exp(index,'completed');
+  const item=await submit(0);
+  await r('ops','/admin/reviews/'+item.id+'/decision',{...approval,decision:'changes'});
+  const draft={...entry,message:'수정 중'};
+  advance(48);
+  await r('one',detail+'/draft',draft,200,'PATCH');
+  assert.equal((await r('one',detail)).draft.message,draft.message);
+  advance(49);
+  await r('one',detail+'/draft',{...draft,message:'덮어쓰기'},409,'PATCH');
+  await submit(0,409);await submit(index,409);
+  const after=await r('one',detail);
+  assert.equal(after.draft.message,draft.message);
+  assert.equal(after.review_overdue,true);
+  for(const path of ['/me/activity','/reviewer/dashboard'])
+    assert.equal((await r('one',path)).applications[0].review_overdue,true);
+  await finish();await noRewards();
+});
+
+test('Saved channels are tied to a reviewer, revision and channel, and never part of the public campaign',async t=>{
+  const ctx=await setup(t),{request:r,member,at,clock,db}=ctx;
+  await member('reader');await member('second');
+  const profile='/reviewer/profile',url='https://example.test/private-blog';
+  const before=await r('reader',profile);
+  const saved=await r('reader',profile,{...before,links:[{name:'등록 채널',type:'blog',url}]},200,'PATCH');
+  await r('ops',desk+'catalog',coupon);
+  const c=await approve(ctx,{channels:['blog','instagram']});
+  const {path}=await prepare(ctx,c,coupon.code);
+  await r('brand',path+'/publish',{});
+  clock.now=new Date(at(1));
+  const detail='/campaigns/'+c.id,apply=detail+'/applications';
+  const data={...request,channelUrl:url,profileRevision:saved.revision};
+  for(const [who,delta] of [['second',{}],['reader',{profileRevision:before.revision}],['reader',{channel:'instagram'}],['reader',{channelUrl:request.channelUrl}]]){
+    assert.equal((await r(who,apply,{...data,...delta},409)).code,'PROFILE_CHANGED');
+  }
+  assert.equal((await db.query('SELECT 1 FROM applications')).rowCount,0);
+  const a=await r('reader',apply,data);
+  assert.equal(a.channel_url,url);
+  for(const who of ['guest','second','reader','brand']){
+    const publicView=await r(who,detail);
+    assert(!JSON.stringify(publicView).includes(url));
+    assert.equal(publicView.application?.id,who==='reader'?a.id:undefined);
+  }
+  assert(!(JSON.stringify(await r('brand','/business'+detail))).includes(url));
+  assert.equal((await r('second',apply,request)).channel_url,request.channelUrl);
+});
+
 test('Publication · first purchase limit, revoked verification, no PG, no unauthorized applicant',async t=>{
   const ctx=await setup(t),{request:r,member,brand,at,db}=ctx;
   await member('one');
@@ -130,6 +205,7 @@ test('Publication · first purchase limit, revoked verification, no PG, no unaut
   ctx.clock.now=new Date(at(1));
   await r('one','/campaigns/'+c.id);
   await r('ops',review+brand.organization_id+'/decision',{revision:1,version:4,action:'revoke',reason});
+  assert((await r('one','/campaigns/'+c.id)).applicationBlock);
   await r('one','/campaigns/'+c.id+'/applications',request,403);
   assert.equal((await db.query('SELECT 1 FROM simulated_pg UNION ALL SELECT 1 FROM sale_payments')).rowCount,0);
 });

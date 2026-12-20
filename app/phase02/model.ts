@@ -20,7 +20,7 @@ export interface DisclosureInfo {guides?:{channel:ChannelKey;guidance:string}[];
 export interface Campaign extends DisclosureInfo, Record<keyof typeof timing,string> {
   id:string; title:string; state:string; version:number; organization_id:string; kind:Kind; category:keyof typeof categories;
   quota:number; stamps:number; sticker_id:string; channels:ChannelKey[]; applicants?:number; distanceKm?:number|null; mapEligible?:boolean;
-  application?:{id:string;status:string};
+  application?:{id:string;status:string}; applicationBlock?:string;
   details:{brand:string;venue:string;offering?:string;image:string;gallery:string[];offer:string;benefit:string;eligibility:string[];conditions:string[];
     mission:string[];keywords:string[];notices:string[];region:string;
     visit?:{address:string;latitude:number;longitude:number;naverUrl:string;hours:string;reservation:boolean;companions:number;excludedDays:number[];menu:string;extraCost:string};
@@ -32,7 +32,7 @@ export interface Application extends DisclosureInfo {
  message:string; plan:string; availability:string; created_at:string; title:string; kind:Kind;
  mission:string[]; benefit?:string; campaign_state?:string; experience_state?:string; scheduled_at?:string; tracking?:string; schedule_request?:string; shipping_registered?:boolean;
  preferred_at?:string; public_profile?:{avatar:string;bio:string;region:string;categories:string[];links:{name:string;url:string;type:string}[];rank:string};
- review_id?:string; review_status?:string; revision?:number; review_reason?:string; review_due?:string;
+ review_id?:string; review_status?:string; revision?:number; review_reason?:string; review_due?:string; review_overdue?:boolean;
  content?:{url:string; additional:string[]; message:string; experienced:boolean;disclosed:boolean;missions:number[]};
  candidate?:{bookmarked:boolean;submitted_at:string|null};
  participated?:number; approved?:number; history?:{title:string;category:string;region?:string;review:string}[];

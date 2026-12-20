@@ -1,18 +1,20 @@
 
 import { admin, getCampaign, manageable } from './campaigns.mjs';
 import { one } from './records.mjs';
+import { reviewOverdue } from './reviewer-profile.mjs';
 
 const submissions = `LEFT JOIN reviews r ON r.application_id=a.id
  LEFT JOIN review_submissions s ON s.review_id=r.id AND s.revision=r.revision
  LEFT JOIN review_decisions d ON d.review_id=r.id AND d.revision=r.revision`;
 
-export async function activity(tx,actor) {
+export async function activity(tx,actor,now) {
   const id=actor.id;
   const applications=(await tx.query(`SELECT a.*, c.title,c.kind,c.state AS campaign_state,c.review_due,c.details->'mission' AS mission,
     o.state AS experience_state,o.scheduled_at,o.tracking,c.recruit_end,c.announce_at,c.details->>'benefit' AS benefit,
     r.id AS review_id,r.status AS review_status,r.revision,s.content,d.reason AS review_reason
     FROM applications a JOIN campaigns c ON c.id=a.campaign_id LEFT JOIN operations o ON o.application_id=a.id
     ${submissions} WHERE a.reviewer_id=$1 ORDER BY a.created_at DESC,a.id`,[id])).rows;
+  for(const a of applications)a.review_overdue=reviewOverdue(a,now);
   const ledger=(await tx.query('SELECT * FROM stamp_ledger WHERE account_id=$1 ORDER BY created_at DESC,id',[id])).rows;
   const stickers=(await tx.query('SELECT sticker_id,campaign_id,awarded_at FROM user_stickers WHERE account_id=$1 ORDER BY awarded_at DESC',[id])).rows;
   return {applications,ledger,stickers,balance:ledger.reduce((total,row)=>total+row.amount,0)};
@@ -21,6 +23,17 @@ export async function manageList(tx,actor) {
   if(actor.role==='business')return (await tx.query('SELECT * FROM campaigns WHERE organization_id=$1 ORDER BY created_at DESC,id',[actor.organization_id])).rows;
   admin(actor);
   return (await tx.query('SELECT * FROM campaigns ORDER BY created_at DESC,id')).rows;
+}
+// Member-facing responses must not inherit newly added operator fields.
+function businessApplicant(a){
+  const {id,nickname,channel,status,created_at,completed,approved,mission_rate}=a;
+  const brief={id,nickname,channel,status,created_at,completed,approved,mission_rate};
+  if(status!=='selected')return brief;
+  const {channel_url,message,plan,availability,public_profile,experience_state,scheduled_at,
+    schedule_request,preferred_at,tracking,shipping_registered,review_id,review_status,submitted_at}=a;
+  const content=a.content?{url:a.content.url,additional:a.content.additional,missions:a.content.missions}:null;
+  return {...brief,channel_url,message,plan,availability,public_profile,experience_state,scheduled_at,
+    schedule_request,preferred_at,tracking,shipping_registered,review_id,review_status,submitted_at,content};
 }
 export async function manageDetail(tx,actor,id,query) {
   const campaign=await getCampaign(tx,id);
@@ -50,21 +63,20 @@ export async function manageDetail(tx,actor,id,query) {
     ${submissions} WHERE a.campaign_id=$1 AND ($2='' OR a.status=$2)
       AND (u.nickname ILIKE $3 OR a.channel ILIKE $3) ORDER BY a.created_at DESC,a.id`,[id,status,q])).rows;
   if(tx.vault&&actor.role==='business'){
-    if(actor.verification!=='verified'&&applicants.length)applicants.length=0;
-    for(const a of applicants){
-      delete a.reviewer_id;
-      if(a.status!=='selected'){
-        for(const k of ['channel_url','plan','availability','message','history','public_profile','tracking','preferred_at','schedule_request','content'])delete a[k];
-      }
-    }
+    const visible=actor.verification==='verified'?applicants.map(businessApplicant):[];
     const rights=(await tx.query(`SELECT DISTINCT ON(review_id) review_id,allowed AND expires_at>now() AS allowed,
       purpose,channel,expires_at,conditions FROM usage_events WHERE campaign_id=$1 ORDER BY review_id,id DESC`,[id])).rows;
-    for(const a of applicants)a.usage=rights.find(r=>r.review_id===a.review_id&&r.allowed)??null;
+    for(const a of visible)a.usage=rights.find(r=>r.review_id===a.review_id&&r.allowed)??null;
+    // Only the correction request is addressed to the brand. Keep the full audit trail for operators.
+    const audit=(await tx.query(`SELECT action,created_at,
+      CASE WHEN action='campaign.state' AND changes->>'to'='changes' THEN reason END AS reason
+      FROM audit_events WHERE campaign_id=$1 AND action IN ('campaign.state','application.decision','experience.schedule_request')
+      ORDER BY created_at DESC,id LIMIT 100`,[id])).rows;
+    return {campaign,applicants:visible,audit};
   }
   const audit=(await tx.query(`SELECT actor_id,action,target,reason,changes,created_at FROM audit_events
     WHERE campaign_id=$1 AND ($2 OR action IN ('campaign.state','application.note','application.decision','experience.schedule_request'))
     ORDER BY created_at DESC,id LIMIT 100`,[id,actor.role==='admin'])).rows;
-  if(tx.vault&&actor.role==='business')for(const e of audit)delete e.actor_id;
   return {campaign,applicants,audit};
 }
 export async function report(tx,actor,id) {

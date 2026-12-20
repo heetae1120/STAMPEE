@@ -40,4 +40,4 @@ export function campaignTime(j,real){
 }
 
 // Keep identity, MFA, purchases, quotes, privacy, audit and commerce deadlines on wall time.
-export const campaignRoute=/^\/(?:campaigns|manage|me\/(?:applications|activity|notifications)|business\/(?:campaigns|notifications|commerce\/orders\/[^/]+\/publish)|reviewer\/(?:recommendations|bookmarks|inbox|calendar|applications)|admin\/(?:overview|console\/(?:dashboard|inbox|automation)))(?:\/|$)/;
+export const campaignRoute=/^\/(?:campaigns|manage|me\/(?:applications|activity|notifications)|business\/(?:campaigns|notifications|commerce\/orders\/[^/]+\/publish)|reviewer\/(?:dashboard|recommendations|bookmarks|inbox|calendar|applications)|admin\/(?:overview|console\/(?:dashboard|inbox|automation)))(?:\/|$)/;

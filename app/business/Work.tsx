@@ -79,8 +79,8 @@ function ReportView({id,revision}:{id:string;revision:number}){
    <p>{r.campaign.details.brand} {r.campaign.details.venue&&'· '+r.campaign.details.venue} · {kinds[r.campaign.kind]} · {label(r.state)}</p>
    <p>계획 {displayTime(r.period.start)} ~ {displayTime(r.period.end)}</p>
    <p>실제 공개 {r.publishedAt?displayTime(r.publishedAt):'공개 전'} · 실제 완료 {r.completedAt?displayTime(r.completedAt):'완료 전'}</p>
-   <dl className="biz-values">{Object.entries({'모집 정원':r.quota,'전체 신청':r.total,'최종 선정':r.selected,'유효 신청 경쟁률':r.competition==null?'집계 대기':r.competition.toFixed(1)+':1',
-     '체험 완료':r.experienced,'리뷰 제출':r.submitted,'최종 승인':r.approved,'리뷰 완료율':percent(r.completionRate),'미션 이행률':percent(r.missionRate)})
+   <dl className="biz-values">{Object.entries({'모집 정원':r.quota,'전체 신청':r.total,'신청 취소':r.cancelled,'최종 선정':r.selected,'유효 신청 경쟁률':r.competition==null?'집계 대기':r.competition.toFixed(1)+':1',
+     '체험 완료':r.experienced,'리뷰 제출':r.submitted,'최종 승인':r.approved,'지급 스탬프':r.stamps,'리뷰 완료율':percent(r.completionRate),'미션 이행률':percent(r.missionRate)})
      .map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
    <ul>{Object.entries(channels).map(([key,name])=><li key={key}>{name} {r.byChannel[key]??0}건</li>)}</ul>
    {r.content.length===0?<p>승인된 콘텐츠가 없어요.</p>:<ul>{r.content.map((x,i)=><li key={i}><a href={x.url} target="_blank" rel="noopener noreferrer">{channels[x.channel]} · 콘텐츠 {i+1}</a></li>)}</ul>}

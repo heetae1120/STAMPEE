@@ -45,6 +45,7 @@ export function stage(a:Application) {
  if(a.status==='excluded')return '선정 제외';
  if(a.experience_state==='no_show'||a.experience_state==='disputed'||a.review_status==='rejected')return '미이행·검토';
  if(a.review_status==='approved')return a.campaign_state==='completed'||a.campaign_state==='archived'?'활동 완료':'최종 승인';
+ if(a.review_overdue)return '리뷰 마감';
  if(a.review_status==='changes')return '리뷰 보완 요청';
  if(a.review_status==='submitted')return '리뷰 검수 중';
  if(a.experience_state==='completed')return '리뷰 작성 대기';

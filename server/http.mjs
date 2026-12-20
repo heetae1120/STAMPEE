@@ -82,7 +82,7 @@ route('GET',/^\/meta$/,async({tx,actor})=>({stickers:STICKERS.map(({id,name})=>(
 route('GET',/^\/campaigns$/,({tx,query,now})=>publicCampaigns(tx,query,now),false);
 route('GET',/^\/campaigns\/([^/]+)$/,({tx,m,actor})=>publicDetail(tx,m[1],actor),false);
 route('POST',/^\/campaigns\/([^/]+)\/applications$/,({tx,m,actor,b,now})=>apply(tx,actor,m[1],b,now));
-route('GET',/^\/me\/activity$/,({tx,actor})=>activity(tx,actor));
+route('GET',/^\/me\/activity$/,({tx,actor,now})=>activity(tx,actor,now));
 route('POST',/^\/me\/applications\/([^/]+)\/cancel$/,({tx,actor,m})=>cancelApplication(tx,actor,m[1]));
 route('POST',/^\/me\/applications\/([^/]+)\/experience$/,({tx,actor,m,b})=>updateExperience(tx,actor,m[1],b));
 route('POST',/^\/me\/applications\/([^/]+)\/review$/,({tx,actor,m,b,now})=>submitReview(tx,actor,m[1],b,now));

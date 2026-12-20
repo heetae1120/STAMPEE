@@ -1,5 +1,6 @@
 import {Disclosure} from '../compliance/Campaign';
 
+import type { ReviewerProfile } from '../reviewer/model';
 import { BookmarkButton } from '../reviewer/Discovery';
 import { useEffect,useMemo,useState } from 'react';
 import { Link,useLocation,navigate } from '../router';
@@ -16,7 +17,9 @@ import { api, label, channels, kinds, categories, timing, timeKeys, displayTime,
 
 // Why the application form is or is not shown. Every date comes from the campaign record.
 function StateNote({c}:{c:Campaign}){
+ if(c.application?.status==='cancelled')return <p className="notice info">이미 신청한 체험단에서 신청을 취소했어요. 같은 공고에 다시 신청할 수 없어요.</p>;
  if(c.application)return <p className="notice ok">이미 신청한 체험단이에요 · {label(c.application.status)}. 진행 상황은 마이페이지에서 확인해요.</p>;
+ if(c.applicationBlock)return <p className="notice warn">{c.applicationBlock}</p>;
  if(c.state==='open')return <p className="notice info">모집 중 · {displayTime(c.recruit_end)}에 모집이 끝나요.</p>;
  if(c.state==='scheduled')return <p className="notice info">모집 예정 · {displayTime(c.recruit_start)}부터 신청할 수 있어요.</p>;
  return <p className="notice warn"><span>{label(c.state)} · 신청을 받지 않는 체험단이에요. <Link to="/experiences?state=open">모집 중인 체험단 보기</Link></span></p>;
@@ -37,11 +40,41 @@ function ApplyJump(){
  }}>체험단 신청하기</button></div>;
 }
 
+// Read the member's links only in the signed-in application form. Never add them to a public campaign.
+function ApplicationChannels({options}:{options:ChannelKey[]}){
+ const [channel,setChannel]=useState(options[0]);
+ const [url,setUrl]=useState('');
+ const [profile,setProfile]=useState<ReviewerProfile>();
+ const [failed,setFailed]=useState(false);
+ useEffect(()=>{
+   const controller=new AbortController();
+   api<ReviewerProfile>('/reviewer/profile',undefined,'GET',controller.signal)
+     .then(setProfile).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+   return ()=>controller.abort();
+ },[]);
+ const links=profile?.links.filter(link=>link.type===channel)??[];
+ const saved=links.find(link=>link.url===url);
+ return <>
+   <Select label="콘텐츠 채널" name="channel" options={Object.fromEntries(options.map(k=>[k,channels[k]]))}
+     onChange={value=>{setChannel(value as ChannelKey);setUrl('');}}/>
+   {links.length>0&&<label>내 프로필에서 채널 선택
+     <select value={saved?.url??''} onChange={e=>setUrl(e.target.value)}>
+       <option value="">직접 입력</option>
+       {links.map(link=><option key={link.url} value={link.url}>{link.name} · {link.url}</option>)}
+     </select>
+   </label>}
+   {saved&&profile?.revision&&<input type="hidden" name="profileRevision" value={profile.revision}/>}
+   {failed&&<p role="status">저장한 채널을 불러오지 못했어요. 주소를 직접 입력할 수 있어요.</p>}
+   <label>채널 HTTPS 주소<input name="channelUrl" type="url" required value={url} onChange={e=>setUrl(e.target.value)}/></label>
+   {__HOSTED__&&<p>최종 선정되면 신청한 채널 주소와 메시지, 제작 계획이 담당 브랜드에 전달돼요. 등록한 채널은 소유 인증을 거치지 않았어요.</p>}
+ </>;
+}
+
 export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:Actor;reload:()=>void;bookmarked?:boolean}){
  const d=c.details, visit=d.visit, delivery=d.delivery;
  const sticker=STICKERS.find(s=>s.id===c.sticker_id);
  const checks=[...d.eligibility,...d.conditions,...d.notices];
- const canApply=c.state==='open'&&!c.application;
+ const canApply=c.state==='open'&&!c.application&&!c.applicationBlock;
  return <article className="p2-detail">
   <Link to="/experiences">← 체험단 목록</Link>
   <header className="p2-detail-head">
@@ -72,9 +105,8 @@ export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:A
   {canApply&&<ApplyJump/>}
   {c.application?<Link className="btn" to={c.application.id?"/my/experiences/"+c.application.id:"/my/experiences"}>내 신청 확인</Link>:canApply&&<section id="application-form" className="card p2-panel">
    <h2>체험단 신청</h2>
-   {actor?.role==='reviewer'?<ActionForm button="신청 제출" onDone={reload} run={f=>api('/campaigns/'+c.id+'/applications',{...Object.fromEntries(f),agree:f.has('agree')})}>
-    <Select label="콘텐츠 채널" name="channel" options={Object.fromEntries(c.channels.map(k=>[k,channels[k]]))}/>
-    <Field label="채널 HTTPS 주소" name="channelUrl" type="url" required/>
+   {actor?.role==='reviewer'?<ActionForm key={actor.id+':'+c.id} button="신청 제출" onDone={reload} run={f=>api('/campaigns/'+c.id+'/applications',{...Object.fromEntries(f),agree:f.has('agree')})}>
+    <ApplicationChannels options={c.channels}/>
     <Area label="신청 메시지" name="message" required/><Area label="콘텐츠 제작 계획" name="plan" required/>
     {c.kind==='visit'&&<Field label="방문 가능 일정" name="availability" required/>}
     <label><input type="checkbox" name="agree" required/> 신청 조건과 운영 안내를 확인했어요</label>

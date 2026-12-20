@@ -48,7 +48,7 @@ export default function Profile({profile:p,refresh}:{profile:ReviewerProfile;ref
       </div>)}
       {count<8&&<button className="btn btn-sm" type="button" onClick={()=>setCount(count+1)}>채널 추가</button>}
     </fieldset>
-    <label><input type="checkbox" name="share" defaultChecked={p.share}/> 신청한 체험단의 담당 사업자에게 사진, 소개, 활동 지역·카테고리, 등록 채널과 현재 활동 등급 공개</label>
+    <label><input type="checkbox" name="share" defaultChecked={p.share}/> 최종 선정된 체험단의 담당 사업자에게 사진, 소개, 활동 지역·카테고리, 등록 채널과 현재 활동 등급 공개</label>
   </ActionForm>
   {conflict&&<button type="button" className="btn" onClick={()=>location.reload()}>최신 프로필 다시 불러오기</button>}
  </>;

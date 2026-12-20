@@ -1,5 +1,5 @@
-import {conversion} from './measurement.mjs';
-import {permit} from './commerce/publication.mjs';
+import {conversion,paused} from './measurement.mjs';
+import {permit,canApply} from './commerce/publication.mjs';
 
 import {assertCampaign,disclosure} from './compliance/campaigns.mjs';
 import {randomUUID} from 'node:crypto';
@@ -99,7 +99,7 @@ export async function moveCampaign(tx,actor,id,body,now) {
   if (['experiencing','reviewing','completed','cancelled'].includes(next)) {
     const data = (await tx.query(`SELECT count(*) FILTER(WHERE a.status='selected')::int AS selected,
       count(*) FILTER(WHERE a.status='selected' AND o.state NOT IN ('completed','no_show','disputed'))::int AS active,
-      count(*) FILTER(WHERE r.status='submitted' OR r.status='changes' AND $2::timestamptz < c.review_due)::int AS pending,
+      count(*) FILTER(WHERE r.status='submitted' OR r.status='changes' AND $2::timestamptz <= c.review_due)::int AS pending,
       count(*) FILTER(WHERE a.status='selected' AND o.state='completed' AND r.id IS NULL)::int AS missing,
       count(*) FILTER(WHERE r.status='approved')::int AS approved
       FROM applications a JOIN campaigns c ON c.id=a.campaign_id
@@ -109,7 +109,7 @@ export async function moveCampaign(tx,actor,id,body,now) {
     if (next === 'reviewing') requireThat(!data.active,'진행 중인 체험을 먼저 처리해 주세요.');
     if (next === 'completed') {
       requireThat(!data.active && !data.pending,'처리 중인 체험 또는 리뷰가 남아 있어요.');
-      requireThat(!data.missing || Date.parse(now) >= Date.parse(c.review_due),'리뷰 제출을 기다리고 있어요.');
+      requireThat(!data.missing || new Date(now) > new Date(c.review_due),'리뷰 제출을 기다리고 있어요.');
     }
     if (next === 'cancelled') requireThat(!data.approved,'승인된 리뷰가 있어 캠페인을 취소할 수 없어요.');
   }
@@ -185,5 +185,11 @@ export async function publicDetail(tx,id,actor) {
   requireThat(publicStates.includes(c.state),'체험단을 찾을 수 없어요.',404,'NOT_FOUND');
   const applicants = (await tx.query("SELECT count(*)::int AS n FROM applications WHERE campaign_id=$1 AND status<>'cancelled'",[id])).rows[0].n;
   const application = actor?.role === 'reviewer' ? (await tx.query('SELECT id,status FROM applications WHERE campaign_id=$1 AND reviewer_id=$2',[id,actor.id])).rows[0] : null;
-  return {...c,applicants,application,...(tx.vault?await disclosure(tx,c):{})};
+  let applicationBlock;
+  if(tx.vault&&actor?.role==='reviewer'&&!application&&c.state==='open'){
+    if(await paused(tx,'recruitment')||!await canApply(tx,c))applicationBlock='현재 이 공고는 신규 신청을 받지 않아요.';
+    else if((await tx.query('SELECT activity_restricted FROM reviewer_profiles WHERE account_id=$1',[actor.id])).rows[0]?.activity_restricted)
+      applicationBlock='현재 새 체험단 신청이 제한돼 있어요. 운영자에게 문의해 주세요.';
+  }
+  return {...c,applicants,application,applicationBlock,...(tx.vault?await disclosure(tx,c):{})};
 }

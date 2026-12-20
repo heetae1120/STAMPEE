@@ -30,6 +30,13 @@ export async function apply(tx,actor,id,b,now) {
   requireThat(b.agree===true,'필수 조건에 동의해 주세요.',422,'VALIDATION');
   const channel=choice(b.channel,'channel',c.channels);
   if(tx.vault)requireThat(await permittedChannels(tx,[channel]),'현재 모집이 중단된 채널입니다.',403,'CHANNEL');
+  // A saved channel may have been removed, or the session changed in another tab.
+  if(b.profileRevision!=null){
+    const profile=(await tx.query(`SELECT preferences FROM reviewer_profiles
+      WHERE account_id=$1 AND revision=$2 FOR SHARE`,[actor.id,uuid(b.profileRevision,'profileRevision')])).rows[0];
+    requireThat(profile?.preferences.links?.some(link=>link.type===channel&&link.url===b.channelUrl),
+      '저장한 채널이 변경됐어요. 프로필을 확인하고 공고를 새로고침해 주세요.',409,'PROFILE_CHANGED');
+  }
   const row=(await tx.query(`INSERT INTO applications(id,campaign_id,reviewer_id,channel,channel_url,message,plan,availability)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(campaign_id,reviewer_id) DO NOTHING RETURNING *`,
   [randomUUID(),id,actor.id,channel,https(b.channelUrl,'channelUrl'),text(b.message,'message',2000),
@@ -151,7 +158,7 @@ export async function submitReview(tx,actor,id,b,now) {
   owner(actor,a);
   const op=await one(tx,'SELECT state FROM operations WHERE application_id=$1',[id]);
   requireThat(a.status==='selected'&&op.state==='completed'&&['experiencing','reviewing'].includes(c.state)&&
-    Date.parse(now)<=Date.parse(c.review_due),'체험 완료 후 리뷰 마감 전까지 제출할 수 있어요.');
+    new Date(now)<=new Date(c.review_due),'체험 완료 후 리뷰 마감 전까지 제출할 수 있어요.');
   const existing=(await tx.query('SELECT * FROM reviews WHERE application_id=$1 FOR UPDATE',[id])).rows[0];
   requireThat(!existing||existing.status==='changes','제출된 리뷰는 보완 요청을 받은 후 다시 제출할 수 있어요.');
   const channel=choice(b.channel,'channel',channels);

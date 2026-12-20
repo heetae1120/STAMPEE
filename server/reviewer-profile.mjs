@@ -39,6 +39,10 @@ export async function saveProfile(tx,actor,b){
   await tx.query('UPDATE accounts SET nickname=$2 WHERE id=$1',[actor.id,nickname]);
   return {...preferences,nickname,revision:saved.rows[0].revision};
 }
+export function reviewOverdue(a,now){
+  return a.status==='selected'&&a.experience_state==='completed'&&(!a.review_status||a.review_status==='changes')
+    &&new Date(now)>new Date(a.review_due);
+}
 export async function ownApplication(tx,actor,id,lock=false){
   reviewer(actor);
   return one(tx,`SELECT a.*,c.state AS campaign_state,c.kind,c.details,c.review_due,c.experience_start,c.experience_end,o.state AS experience_state,

@@ -23,7 +23,7 @@ export function ActivityList({rows,current='',listPath='/my/experiences'}:{rows:
 function Mission({a,refresh}:{a:ApplicationDetail;refresh:()=>void}){
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const initial=a.draft??a.content;
- const canSubmit=a.status==='selected'&&a.experience_state==='completed'&&['experiencing','reviewing'].includes(a.campaign_state??'')&&(!a.review_status||a.review_status==='changes');
+ const canSubmit=!a.review_overdue&&a.status==='selected'&&a.experience_state==='completed'&&['experiencing','reviewing'].includes(a.campaign_state??'')&&(!a.review_status||a.review_status==='changes');
  async function submit(e:FormEvent<HTMLFormElement>){
    e.preventDefault();
    if(busy)return;
@@ -48,6 +48,7 @@ function Mission({a,refresh}:{a:ApplicationDetail;refresh:()=>void}){
    <p>콘텐츠에 광고·상품 제공 사실을 표시하고, 실제 경험을 바탕으로 작성해 주세요.</p>
    {a.review_reason&&<p className="rv-highlight">운영자 안내 · {a.review_reason}</p>}
    {a.content&&<p><a href={a.content.url} target="_blank" rel="noopener noreferrer">제출한 콘텐츠</a></p>}
+   {a.review_overdue&&<p className="notice warn">리뷰 마감이 지나 제출과 임시저장이 끝났어요. 도움이 필요하면 이 활동 관련 문의를 이용해 주세요.</p>}
    {canSubmit?<form className="form p2-form" onSubmit={submit} noValidate>
      <fieldset><legend>필수 미션 체크리스트</legend>{a.details.mission.map((mission,i)=><label key={i}>
        <input name="missions" type="checkbox" value={i} defaultChecked={initial?.missions.includes(i)}/> {mission}</label>)}
@@ -73,7 +74,7 @@ export function ActivityDetail({id,revision,refresh}:{id:string;revision:number;
       <p>신청 {displayTime(a.created_at)} · 발표 {timeOr(a.announce_at)}</p>
       {a.status==='reserve'&&<p>예비 후보예요. 최종 선정 결과는 알림에서 확인하세요.</p>}
       {['excluded','cancelled'].includes(a.status)&&<p>이번 신청은 종료됐어요. <Link to="/experiences">다른 체험단 찾기</Link></p>}
-      {isSelected(a)&&<p>다음 할 일 · {a.review_status==='changes'?'보완 의견 확인':a.experience_state==='completed'&&!a.review_status?'리뷰 미션 작성':
+      {isSelected(a)&&!a.review_overdue&&<p>다음 할 일 · {a.review_status==='changes'?'보완 의견 확인':a.experience_state==='completed'&&!a.review_status?'리뷰 미션 작성':
         ['submitted','approved','rejected'].includes(a.review_status??'')?'리뷰 상태 확인':a.kind==='visit'?'방문 일정과 매장 안내 확인':'체험 진행 상태 확인'}</p>}
     </header>
     {['applied','reserve'].includes(a.status)&&['open','closed','selecting'].includes(a.campaign_state??'')&&<ActionForm button="신청 취소"
@@ -104,7 +105,7 @@ export function ActivityDetail({id,revision,refresh}:{id:string;revision:number;
         run={()=>api('/me/applications/'+id+'/experience',{action:'received',reason:'리뷰어 수령 확인'})} onDone={refresh}>{null}</ActionForm>}
     </section>}
     <Mission a={a} refresh={refresh}/>
-    <div className="rv-actions"><Link to={'/my/support?application='+id+'&kind='+(a.kind==='visit'?'venue':'shipping')}>이 활동 관련 문의</Link>
+    <div className="rv-actions"><Link to={'/my/support?application='+id+'&kind='+(a.kind==='visit'?'venue':a.kind==='delivery'?'shipping':'mission')}>이 활동 관련 문의</Link>
       <Link to={'/my/notifications?campaign='+a.campaign_id}>관련 알림</Link><Link to={'/experiences/'+a.campaign_id}>공고 보기</Link></div>
  </>}</DataState>;
 }

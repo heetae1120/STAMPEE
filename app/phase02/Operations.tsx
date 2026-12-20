@@ -2,7 +2,8 @@ import AdminBusiness from '../business/AdminBusiness';
 import AdminConsole,{sectionFor} from '../admin/Console';
 import {consolePages} from '../admin/pages';
 import { BannerList, usePublishedBanners } from '../admin/Published';
-import {useEffect,useState} from 'react';
+import {useContext,useEffect,useState} from 'react';
+import { AuthNav } from '../auth/navigation';
 import {Link,useLocation} from '../router';
 import ReviewerWorkspace from '../reviewer/Workspace';
 import AdminReviewer from '../reviewer/AdminReviewer';
@@ -32,7 +33,9 @@ export default function Operations(){
  const {path,query}=useLocation();
  const [rev,setRev]=useState(0);
  const refresh=()=>setRev(n=>n+1);
- const identity=useRemote<Actor>('/me',rev);
+ // Public campaign pages also render for guests. Wait for the gate before reading private data.
+ const session=useContext(AuthNav);
+ const identity=useRemote<Actor>(!__HOSTED__||session?.role?'/me':'',rev);
  const actor=identity.data;
  const browse=path==='/experiences', detail=path.startsWith('/experiences/');
  const adminPath=path==='/admin'||path.startsWith('/admin/');

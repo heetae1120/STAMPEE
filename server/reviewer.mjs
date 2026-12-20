@@ -31,13 +31,13 @@ export function registerReviewerRoutes(route){
   };
   route('GET',/^\/reviewer\/profile$/,profile);
   route('PATCH',/^\/reviewer\/profile$/,profile);
-  route('GET',/^\/reviewer\/dashboard$/,({tx,actor})=>reviewerDashboard(tx,actor));
+  route('GET',/^\/reviewer\/dashboard$/,({tx,actor,now})=>reviewerDashboard(tx,actor,now));
   route('GET',/^\/reviewer\/calendar$/,({tx,actor})=>calendar(tx,actor));
   route('GET',/^\/reviewer\/recommendations$/,({tx,actor,query,now})=>recommendations(tx,actor,query,now));
   route('GET',/^\/reviewer\/bookmarks$/,({tx,actor,query})=>bookmarks(tx,actor,query));
   route('POST',/^\/reviewer\/bookmarks\/([^/]+)$/,({tx,actor,m,b,now})=>setBookmark(tx,actor,m[1],b,now));
-  route('GET',/^\/reviewer\/applications\/([^/]+)$/,({tx,actor,m})=>applicationDetail(tx,actor,m[1]));
-  route('PATCH',/^\/reviewer\/applications\/([^/]+)\/draft$/,({tx,actor,m,b})=>saveDraft(tx,actor,m[1],b));
+  route('GET',/^\/reviewer\/applications\/([^/]+)$/,({tx,actor,m,now})=>applicationDetail(tx,actor,m[1],now));
+  route('PATCH',/^\/reviewer\/applications\/([^/]+)\/draft$/,({tx,actor,m,b,now})=>saveDraft(tx,actor,m[1],b,now));
   route('POST',/^\/reviewer\/applications\/([^/]+)\/visit$/,({tx,actor,m,b})=>suggestVisit(tx,actor,m[1],b));
   route('GET',/^\/reviewer\/inbox$/,async({tx,actor,now})=>{
     reviewer(actor);
