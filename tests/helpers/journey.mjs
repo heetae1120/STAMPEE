@@ -126,9 +126,22 @@ export async function profile(t,lab,id,width=1440,password=randomUUID()){
     }
     await resize(width);
   }
-  async function login(){
+  // Use the same browser session for denial checks. Account for each expected error
+  // individually so that a failed UI request or unexpected response still fails the test.
+  async function denied(path,status,code,body,method=body===undefined?'GET':'POST'){
+    await pace();
+    const url=origin+'/api/v1'+path;
+    const options={method,headers:{'Content-Type':'application/json','X-Stampy':'1'},body:JSON.stringify(body)};
+    const result=await js(`fetch(${q(url)},${q(options)}).then(async r=>{
+      const json=await r.json();
+      return [r.status,json.error?.code,'data' in json,r.headers.get('cache-control')];
+    })`);
+    assert.deepEqual(result,[status,code,false,'no-store'],safePath(url));
+    assert.equal(errors.shift(),status+' '+safePath(url));
+  }
+  async function login(onLoginPage=false){
     const admin=id==='owner';
-    await open(admin?'/admin-login':'/login');
+    if(!onLoginPage)await open(admin?'/admin-login':'/login');
     await submit('login',{email,password});
     if(admin){
       await has('[data-action=mfa]');
@@ -148,7 +161,10 @@ export async function profile(t,lab,id,width=1440,password=randomUUID()){
     await login();
   }
   async function logout(){
-    await open('/account');await submit('logout');await has('[data-action=login]');
+    await open('/account');await has('[data-action=logout]');
+    // Let the account page finish its private reads before revoking the session.
+    await waitForIdle();
+    await submit('logout');await has('[data-action=login]');
   }
   async function signup(business,nickname,full=false){
     await open('/signup');
@@ -187,15 +203,18 @@ export async function profile(t,lab,id,width=1440,password=randomUUID()){
     await submit('onboard',business?{nickname,organization:'가상조직'+id}:{nickname,region:'가상구',interest:'cafe',url:'https://blog.naver.com/stampy_'+id});
     await has(business?'.biz-environment':'.rv-profile');
   }
-  async function park(){
-    // Let logout navigation finish loading its split bundles before taking the server offline.
-    if(await js('location.href==="about:blank"'))return;
+  async function waitForIdle(){
     // Chromium can omit terminal events for speculative loads from discarded documents.
     // Require Chromium's networkIdle signal for this document and a quiet request window.
     const {frameTree}=await cdp('Page.getFrameTree');
     await until(()=>idle.has(frameTree.frame.loaderId)&&Date.now()-lastRequest>600,'pending browser request');
+  }
+  async function park(){
+    // Let logout navigation finish loading its split bundles before taking the server offline.
+    if(await js('location.href==="about:blank"'))return;
+    await waitForIdle();
     await cdp('Page.navigate',{url:'about:blank'});
     await check('location.href==="about:blank"&&document.readyState==="complete"','parked');
   }
-  return {js,cdp,park,resize,click,has,check,text,value,open,fields,choose,submit,sweep,login,enroll,logout,signup,exceptions,errors};
+  return {js,cdp,park,denied,resize,click,has,check,text,value,open,fields,choose,submit,sweep,login,enroll,logout,signup,exceptions,errors};
 }
