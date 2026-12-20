@@ -1,5 +1,24 @@
 # STAMPY 스탬피
 
+## 국내 상용화 3단계 · 모의 결제와 구매 권리
+
+[3단계 결과와 실습 순서](docs/KR_STAGE_3_REPORT.md) · [최초 관리자 등록과 사업자 검증](docs/JOURNEY_PREVIEW.md) · [출시 로드맵](docs/LAUNCH_ROADMAP.md)
+
+`feature/kr-stage-3-payments`에서 Node.js 24, Docker Compose v2와 브라우저를 준비한다. 개인 PC에서 Docker를 켠 뒤 저장소 루트에서 실행한다.
+
+```sh
+npm ci
+npm run journey:preview -- --owner --mock-card
+```
+
+- **브랜드** · [브랜드 센터](http://127.0.0.1:3500/business)에서 검수 승인된 공고의 확정 견적을 연다. 시험 상품 STARTER와 빈 쿠폰으로 주문하고 [주문 내역](http://127.0.0.1:3500/business/orders)에서 모의 결제를 진행한다. 모집 공개·예약과 환불 요청은 별도 동작이다.
+- **운영자** · 인증 앱으로 [관리자 로그인](http://127.0.0.1:3500/admin-login) 후 [상품 등록](http://127.0.0.1:3500/admin/commerce), [주문·환불](http://127.0.0.1:3500/admin/orders), [매출·정산](http://127.0.0.1:3500/admin/finance)을 확인한다. 시험 정산 한 건을 입력하거나 JSON으로 누적 자료를 등록할 수 있다.
+- **체험단** · 별도 프로필에서 [공고](http://127.0.0.1:3500/experiences)에 신청한 뒤 [나의 체험단](http://127.0.0.1:3500/my/experiences)에서 기록을 확인한다. 모집 중 전액 환불이 확정되면 새 신청을 막고 기존 신청은 유지한다.
+
+위 주소는 실행한 PC에서만 열린다. 실제 카드·계좌·개인정보를 입력하지 않는다. 시험 금액은 운영 가격이 아니다. `--mock-card` 없이 시작하면 0원 주문만 새로 처리한다. 같은 3500번 실습의 회원과 주문은 보존된다. `npm run journey:stop`으로 종료한다. 3600번 회원 서버와 정적 데모는 분리되어 있다. 외부 PG 연결과 운영 배포는 보류했다.
+
+격리된 로컬 인증 DB와 Chromium을 준비한 뒤 `npm run build:production`과 `npm run test:payments`로 자동 검사한다. 자동 검사용 DB는 수동 실습용 DB와 별도다.
+
 ## 국내 상용화 2단계 · 캠페인 운영
 
 [검증 결과와 남은 작업](docs/KR_STAGE_2_REPORT.md) · [역할별 사용법과 실습 시각](docs/JOURNEY_PREVIEW.md) · [출시 로드맵](docs/LAUNCH_ROADMAP.md)
