@@ -80,7 +80,9 @@ export async function catalog({tx,actor,now}){
 export async function history({tx}){
   secure(tx);
   return {versions:await rows(tx,'SELECT * FROM commerce_versions ORDER BY created_at DESC'),
-    claims:await rows(tx,'SELECT code,version,organization_id,state,changed_at FROM coupon_claims WHERE length(code)>0 ORDER BY changed_at DESC LIMIT 300')};
+    claims:await rows(tx,`SELECT c.code,c.version,c.organization_id,c.state,c.changed_at FROM coupon_claims c
+      JOIN sale_orders o ON o.quote_id=c.quote_id WHERE length(c.code)>0 AND o.mode=$1
+      ORDER BY c.changed_at DESC LIMIT 300`,[tx.gateway?.mode??'OFF'])};
 }
 export function examples(){
   return [['STARTER',49000,5,7],['STANDARD',79000,10,14],['PREMIUM',149000,20,14]].map(([id,price,count,days],i)=>({

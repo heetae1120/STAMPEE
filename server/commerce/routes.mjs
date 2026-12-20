@@ -1,4 +1,4 @@
-import {cost,finance,statements} from './finance.mjs';
+import {cost,finance,statements,statementHistory} from './finance.mjs';
 import {requestRefund,decide,response,evidence,policy} from './refunds.mjs';
 import {publish} from './publication.mjs';
 import {checkout,confirm,recover} from './payments.mjs';
@@ -26,6 +26,7 @@ export function commerceRoutes(route){
   admin('POST','policy','commerce.manage',policy);
   admin('GET','finance','finance.read',finance);
   admin('POST','orders/([^/]+)/cost','finance.cost',cost);
+  admin('GET','orders/([^/]+)/statements','finance.reconcile',statementHistory);
   admin('POST','statements','finance.reconcile',statements);
   admin('GET','catalog','commerce.manage',history);
   admin('POST','catalog','commerce.manage',edit);

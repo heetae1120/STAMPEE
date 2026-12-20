@@ -64,7 +64,7 @@ export async function release(tx,o,state,now,actor=null){
 }
 export async function expire(tx,now,org=null){
  const due=await rows(tx,`SELECT * FROM sale_orders WHERE state='pending' AND expires_at<=$1 AND ($2::text IS NULL OR organization_id=$2)
-  ORDER BY id FOR UPDATE SKIP LOCKED`,[now,org]);
+  AND ($3::text IS NULL OR mode=$3) ORDER BY id FOR UPDATE SKIP LOCKED`,[now,org,tx.gateway?.mode??null]);
  for(const o of due)await release(tx,o,'expired',now);
 }
 // The persistent journey may contain a pending order from an earlier run.
@@ -77,14 +77,26 @@ function allowedAmount(tx,total){
 export function checkJourneyAmount(tx,total){
  requireThat(allowedAmount(tx,total),'로컬 실습에서는 0원 쿠폰만 사용할 수 있어요.',422,'PROMOTION_ONLY');
 }
+// A pending order can expire before the discrepancy is investigated. The hold
+// belongs to the campaign and merchant mode, not just to that checkout page.
+export async function paymentHold(tx,campaign){
+ return !!await oneRow(tx,`SELECT 1 FROM sale_orders o JOIN sale_alerts a ON a.order_id=o.id
+   WHERE o.campaign_id=$1 AND o.mode=$2 AND a.kind='unexpected_approval' AND a.resolved_at IS NULL`,
+   [campaign,tx.gateway.mode]);
+}
+export async function requireNoHold(tx,campaign){
+ requireThat(!await paymentHold(tx,campaign),'승인 내역 확인이 필요합니다. 재결제하지 말고 운영자에게 문의하세요.',409,'UNEXPECTED_APPROVAL');
+}
 export async function createOrder({tx,actor,b,now}){
  const org=await buyer(tx,actor);
  const q=await one(tx,'SELECT * FROM commerce_quotes WHERE id=$1 AND organization_id=$2 AND buyer=$3',[uuid(b.quote),org,actor.id]);
  requireThat(q.campaign_id&&b.accept===true&&b.amount===q.snapshot.total,'확정 금액과 구매 조건을 확인하세요.',422,'PRICE');
  checkJourneyAmount(tx,q.snapshot.total);
  const c=await one(tx,'SELECT * FROM campaigns WHERE id=$1 AND organization_id=$2 FOR UPDATE',[q.campaign_id,org]);
- const prior=await oneRow(tx,'SELECT id,state FROM sale_orders WHERE quote_id=$1',[q.id]);
+ const prior=await oneRow(tx,'SELECT id,state FROM sale_orders WHERE quote_id=$1 AND mode=$2',[q.id,tx.gateway.mode]);
  if(prior)return prior;
+ requireThat(q.snapshot.mode===tx.gateway.mode,'결제 환경이 바뀌었어요. 견적을 다시 확인하세요.',409,'REQUOTE');
+ await requireNoHold(tx,c.id);
  await guard(tx,'orders');
  requireThat(await approved(tx,c,now),'승인된 캠페인과 브랜드·매장을 확인하세요.',409,'REVIEW');
  await expire(tx,now,org);
@@ -103,9 +115,9 @@ export async function createOrder({tx,actor,b,now}){
  }
  return {id:o.id,state:o.state};
 }
-export async function lockOrder(tx,id,org=null){
+export async function lockOrder(tx,id,org=null,mode=tx.gateway?.mode??'OFF'){
  // All writers acquire campaign first, then order and payment. Never call a gateway while locked.
- const ref=await one(tx,'SELECT campaign_id FROM sale_orders WHERE id=$1 AND ($2::text IS NULL OR organization_id=$2)',[uuid(id),org]);
+ const ref=await one(tx,'SELECT campaign_id FROM sale_orders WHERE id=$1 AND ($2::text IS NULL OR organization_id=$2) AND mode=$3',[uuid(id),org,mode]);
  const c=await one(tx,'SELECT * FROM campaigns WHERE id=$1 FOR UPDATE',[ref.campaign_id]);
  const o=await one(tx,'SELECT * FROM sale_orders WHERE id=$1 FOR UPDATE',[id]);
  const p=await oneRow(tx,'SELECT * FROM sale_payments WHERE order_id=$1 FOR UPDATE',[id]);
@@ -116,6 +128,7 @@ export async function cancel({tx,actor,m,now}){
  forbidden(actor.owner);
  const {o}=await lockOrder(tx,m[1],org);
  if(o.state==='cancelled')return {state:o.state};
+ await requireNoHold(tx,o.campaign_id);
  return release(tx,o,'cancelled',now,actor.id);
 }
 export async function orders({tx,actor,m,now,query}){
@@ -123,29 +136,35 @@ export async function orders({tx,actor,m,now,query}){
  const org=admin?null:organization(tx,actor);
  forbidden(admin||actor.owner);
  await expire(tx,now,org);
+ const mode=tx.gateway?.mode??'OFF';
  const select=`SELECT o.*,q.snapshot,p.state AS payment,p.receipt,p.approved_at,p.approved_amount,r.state AS entitlement,r.consumed_at,
    c.state AS campaign_state,c.version AS campaign_version,
    coalesce((SELECT sum(amount)::int FROM sale_refunds f WHERE f.order_id=o.id AND state='succeeded'),0) AS refunded,
    coalesce((SELECT sum(amount)::int FROM sale_refunds f WHERE f.order_id=o.id AND state NOT IN ('succeeded','rejected')),0) AS reserved,
-   (SELECT state FROM sale_refunds f WHERE f.order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) AS refund,
+   (SELECT f.state FROM sale_refunds f JOIN sale_events e ON e.order_id=f.order_id AND e.kind='requested' AND e.ref=f.id::text
+    WHERE f.order_id=o.id ORDER BY e.id DESC LIMIT 1) AS refund,
+   EXISTS(SELECT 1 FROM sale_alerts a WHERE a.order_id=o.id AND a.kind IN ('mismatch','refund') AND a.resolved_at IS NULL) AS needs_lookup,
    (SELECT state FROM sale_evidence WHERE order_id=o.id) AS evidence FROM sale_orders o JOIN commerce_quotes q ON o.quote_id=q.id
    JOIN campaigns c ON c.id=o.campaign_id LEFT JOIN sale_payments p ON p.order_id=o.id LEFT JOIN sale_rights r ON r.order_id=o.id
-   WHERE ($1::text IS NULL OR o.organization_id=$1)`;
+   WHERE ($1::text IS NULL OR o.organization_id=$1) AND o.mode=$2`;
  if(m[1]){
-  const item=await one(tx,select+' AND o.id=$2',[org,uuid(m[1])]);
+  const item=await one(tx,select+' AND o.id=$3',[org,mode,uuid(m[1])]);
   item.events=await rows(tx,'SELECT kind,amount,created_at FROM sale_events WHERE order_id=$1 ORDER BY id',[item.id]);
   item.refunds=(await refunds(tx,item.id)).map(({id,state,amount,reason,decision,context,created_at,completed_at})=>({id,state,amount,reason,decision,context,created_at,completed_at}));
   item.progress=await stats(tx,await one(tx,'SELECT * FROM campaigns WHERE id=$1',[item.campaign_id]));
   if(admin)item.alerts=await rows(tx,'SELECT kind,created_at FROM sale_alerts WHERE order_id=$1 AND resolved_at IS NULL',[item.id]);
   if(admin)item.hints=await rows(tx,'SELECT state,attempts,created_at FROM pg_inbox WHERE order_id=$1 ORDER BY created_at DESC LIMIT 20',[item.id]);
-  item.checkout_available=trading(tx.mode,tx.gateway)&&item.mode===tx.gateway?.mode&&
+  item.payment_hold=await paymentHold(tx,item.campaign_id);
+  item.checkout_available=!item.payment_hold&&trading(tx.mode,tx.gateway)&&item.mode===tx.gateway?.mode&&
     (item.state!=='pending'||allowedAmount(tx,item.total));
+  item.refundable=item.checkout_available&&['paid','partial'].includes(item.state)&&!item.needs_lookup&&!item.reserved
+    ?item.approved_amount-item.refunded:0;
   return item;
  }
  const period=resolvePeriod(query,now,'all');
- return rows(tx,`SELECT * FROM (${select}) ord WHERE ($2::timestamptz IS NULL OR created_at>=$2) AND created_at<$3
-  AND ($4::text IS NULL OR snapshot->'campaign'->>'title' ILIKE '%'||$4||'%')
-  AND ($5::text IS NULL OR snapshot->'product'->>'code'=$5)
-  AND ($6::text IS NULL OR payment=$6 OR state=$6)
-  AND ($7::text IS NULL OR refund=$7) ORDER BY created_at DESC`,[org,period.start,period.end,...['campaign','product','payment','refund'].map(k=>query.get(k)||null)]);
+ return rows(tx,`SELECT * FROM (${select}) ord WHERE ($3::timestamptz IS NULL OR created_at>=$3) AND created_at<$4
+  AND ($5::text IS NULL OR snapshot->'campaign'->>'title' ILIKE '%'||$5||'%')
+  AND ($6::text IS NULL OR snapshot->'product'->>'code'=$6)
+  AND ($7::text IS NULL OR state=$7 OR (payment=$7 AND $7 IN ('unknown','failed','confirming','approved','created')))
+  AND ($8::text IS NULL OR refund=$8) ORDER BY created_at DESC`,[org,mode,period.start,period.end,...['campaign','product','payment','refund'].map(k=>query.get(k)||null)]);
 }

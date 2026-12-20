@@ -1,18 +1,20 @@
 import {trading} from './gateway.mjs';
 import {guard} from '../measurement.mjs';
-import {syncRefunds} from './refunds.mjs';
+import {refundVersion,syncRefunds} from './refunds.mjs';
+import {compare} from './finance.mjs';
 import {AfterCommit} from '../http-results.mjs';
 import {one} from '../records.mjs';
 import {requireThat,uuid} from '../validation.mjs';
 import {oneRow,forbidden} from '../auth/security.mjs';
 import {entitlement} from '../compliance/campaigns.mjs';
 import {organization} from './catalog.mjs';
-import {alert,approved,buyer,checkJourneyAmount,event,issue,lockOrder,release} from './orders.mjs';
+import {alert,approved,buyer,checkJourneyAmount,event,issue,lockOrder,release,requireNoHold} from './orders.mjs';
 import {reprice} from './pricing.mjs';
 import {validKey} from './gateway.mjs';
 
 async function before(tx,o,c,now){
  checkJourneyAmount(tx,o.total);
+ await requireNoHold(tx,c.id);
  await guard(tx,'payment');
  requireThat(o.mode===tx.gateway.mode&&o.state==='pending'&&Date.parse(now)<+new Date(o.expires_at),'현재 결제할 수 없는 주문입니다.');
  requireThat(await approved(tx,c,now),'캠페인 승인 조건을 다시 확인하세요.');
@@ -47,25 +49,26 @@ export async function confirm({tx,actor,b,now}){
  return new AfterCommit(async db=>{
    let result;
    try{result=await gateway.confirmPayment(o,p,now)}catch{result={state:'unknown'}}
-   return finish(db,o.id,result,now,actor.id);
+   return finish(db,o.id,result,now,actor.id,o.mode);
  });
 }
 export function matches(o,p,r){
  return r&&r.number===o.number&&r.key===p.payment_key&&r.total===o.total&&Number.isSafeInteger(r.balance)&&r.balance>=0&&r.balance<=o.total;
 }
-async function finish(db,id,r,now,actor){
+async function finish(db,id,r,now,actor,mode){
  return db.transaction(async tx=>{
-  const {o,c,p}=await lockOrder(tx,id);
+  const {o,c,p}=await lockOrder(tx,id,null,mode);
   if(o.state!=='processing')return {id,state:o.state};
   if(r?.state==='failed'&&matches(o,p,r)){
    await tx.query("UPDATE sale_payments SET state='failed' WHERE order_id=$1",[id]);
    await tx.query("UPDATE sale_orders SET state='cancelled' WHERE id=$1",[id]);
    await tx.query("UPDATE coupon_claims SET state='released',changed_at=$2 WHERE quote_id=$1",[o.quote_id,now]);
    await event(tx,o,'failed',actor,now);
+   await tx.query("UPDATE sale_alerts SET resolved_at=$2 WHERE order_id=$1 AND kind='payment' AND resolved_at IS NULL",[id,now]);
    return {id,state:'cancelled'};
   }
   const at=+new Date(r?.approvedAt);
-  if(!matches(o,p,r)||r.state!=='approved'||r.balance!==o.total||!Number.isFinite(at)||at<+new Date(o.created_at)-60000||at>Date.parse(now)+60000){
+  if(!matches(o,p,r)||r.state!=='approved'||r.balance!==o.total||r.cancellations?.length||!Number.isFinite(at)||at<+new Date(o.created_at)-60000||at>Date.parse(now)+60000){
    await tx.query("UPDATE sale_payments SET state='unknown' WHERE order_id=$1",[id]);
    await event(tx,o,'unknown',actor,now);
    await alert(tx,o,'payment',now);
@@ -77,28 +80,36 @@ async function finish(db,id,r,now,actor){
   const active=at<+new Date(o.expires_at)&&(await entitlement(tx,o.organization_id)).verified&&await approved(tx,c,now);
   await event(tx,o,'approved',actor,r.approvedAt,o.total,p.operation);
   await issue(tx,o,now,active);
+  if(await oneRow(tx,'SELECT 1 FROM sale_statements WHERE order_id=$1',[id]))await compare(tx,o,now);
   await tx.query("UPDATE sale_alerts SET resolved_at=$2 WHERE order_id=$1 AND kind='payment'",[id,now]);
   return {id,state:'paid'};
  });
 }
-async function checkPaid(db,o,p,r,now){
- if(!p.approved_amount)return o.state!=='processing';
- return syncRefunds(db,o.id,r,now);
-}
 export async function reconcile(db,gateway,id,now,actor=null){
- const {o,p}=await db.transaction(tx=>lockOrder(tx,id));
- if(!p||o.mode!==gateway?.mode)return {id,state:o.state,verified:false};
+ const mode=gateway?.mode;
+ const {o,p,version}=await db.transaction(async tx=>{
+  const locked=await lockOrder(tx,id,null,mode);
+  return {...locked,version:locked.p?.approved_amount?await refundVersion(tx,id):null};
+ });
+ if(!p)return {id,state:o.state,verified:false};
  let r;
  try{r=await gateway.reconcilePayment(o)}catch{r={state:'unknown'}}
  if(o.state==='processing'){
-  const result=await finish(db,id,r,now,actor);
+  const result=await finish(db,id,r,now,actor,mode);
   return {...result,verified:result.state!=='processing'};
  }
  if(o.state==='pending'||!p.payment_key||!p.approved_amount){
-  if(r?.state==='approved')await db.transaction(tx=>alert(tx,o,'unexpected_approval',now));
+  if(['approved','partial'].includes(r?.state)){
+   return db.transaction(async tx=>{
+    // An approval might have started or finished while we were awaiting the PG.
+    const current=await lockOrder(tx,id,null,mode);
+    if(!current.p.approved_amount&&current.o.state!=='processing')await alert(tx,current.o,'unexpected_approval',now);
+    return {id,state:current.o.state,verified:false};
+   });
+  }
   return {id,state:o.state,verified:r?.state==='failed'&&matches(o,p,r)};
  }
- const verified=await checkPaid(db,o,p,r,now);
+ const verified=await syncRefunds(db,id,r,now,mode,version);
  const updated=await one(db,'SELECT state FROM sale_orders WHERE id=$1',[id]);
  return {id,state:updated.state,verified};
 }

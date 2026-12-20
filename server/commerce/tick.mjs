@@ -9,7 +9,7 @@ export async function commerceTick(db,gateway,mode,now=new Date().toISOString(),
    await refreshStates(tx,campaignNow);
    await expire(tx,now);
  });
- for(const {digest} of (await db.query("SELECT digest FROM pg_inbox WHERE state='waiting' AND retry_at<=now() ORDER BY retry_at LIMIT 20")).rows)
+ for(const {digest} of (await db.query("SELECT digest FROM pg_inbox WHERE state='waiting' AND retry_at<=now() AND order_id IN (SELECT id FROM sale_orders WHERE mode=$1) ORDER BY retry_at LIMIT 20",[gateway.mode])).rows)
    await processHint(db,gateway,digest,now);
  for(const {id} of (await db.query(`SELECT o.id FROM sale_orders o JOIN sale_payments p ON o.id=p.order_id
     WHERE o.mode=$1 AND (p.retry_at IS NULL OR p.retry_at<=$2) AND

@@ -3,7 +3,7 @@ import {paused} from '../measurement.mjs';
 import {oneRow} from '../auth/security.mjs';
 import {audit} from '../records.mjs';
 import {requireThat} from '../validation.mjs';
-import {approved,buyer,alert,event,lockOrder} from './orders.mjs';
+import {approved,buyer,alert,event,lockOrder,paymentHold} from './orders.mjs';
 import {publicationAllowed,entitlement} from '../compliance/campaigns.mjs';
 import {catalog} from '../compliance/policies.mjs';
 import {duration} from './pricing.mjs';
@@ -13,11 +13,12 @@ export async function permit(tx,c,next,now,id){
  const o=await oneRow(tx,`SELECT o.*,q.snapshot,r.state AS right_state,p.approved_amount FROM sale_orders o
    JOIN commerce_quotes q ON q.id=o.quote_id JOIN sale_rights r ON r.order_id=o.id
    LEFT JOIN sale_payments p ON p.order_id=o.id WHERE o.campaign_id=$1 AND o.organization_id=$2
-   AND o.state IN ('paid','partial','promotion') AND ($3::uuid IS NULL OR o.id=$3) FOR UPDATE OF o,r`,[c.id,c.organization_id,id??null]);
+   AND o.state IN ('paid','partial','promotion') AND ($3::uuid IS NULL OR o.id=$3) AND o.mode=$4 FOR UPDATE OF o,r`,[c.id,c.organization_id,id??null,tx.gateway?.mode]);
  if(!o)return false;
  const {input,campaign,product,policies,coupon}=o.snapshot;
  const current=await catalog(tx);
  const valid=o.mode===tx.gateway?.mode&&trading(tx.mode,tx.gateway)&&o.right_state==='assigned'
+  &&!await paymentHold(tx,c.id)
   &&(o.total?o.total===o.approved_amount:o.state==='promotion'&&coupon?.spec.free)
   &&['approved','scheduled'].includes(c.state)&&campaign.version+(c.state==='scheduled'?1:0)===c.version
   &&campaign.brand===c.brand_id&&campaign.venue===c.venue_id&&campaign.id===c.id&&input.kind===c.kind
@@ -51,6 +52,8 @@ export async function publish({tx,actor,m,now}){
  return {state:next};
 }
 export async function canApply(tx,c){
- return publicationAllowed(await entitlement(tx,c.organization_id))&&!!await oneRow(tx,`SELECT 1 FROM sale_rights r
- JOIN sale_orders o ON o.id=r.order_id WHERE r.campaign_id=$1 AND r.state='consumed' AND o.mode=$2 AND o.state IN ('paid','partial','promotion')`,[c.id,tx.gateway?.mode]);
+ return trading(tx.mode,tx.gateway)&&!await paymentHold(tx,c.id)&&publicationAllowed(await entitlement(tx,c.organization_id))&&!!await oneRow(tx,`SELECT 1 FROM sale_rights r
+ JOIN sale_orders o ON o.id=r.order_id WHERE r.campaign_id=$1 AND r.state='consumed' AND o.mode=$2 AND o.state IN ('paid','partial','promotion')
+ AND NOT EXISTS(SELECT 1 FROM sale_alerts a WHERE a.order_id=o.id AND a.kind IN ('refund','mismatch') AND a.resolved_at IS NULL)
+ AND NOT EXISTS(SELECT 1 FROM sale_refunds f WHERE f.order_id=o.id AND f.state IN ('processing','unknown'))`,[c.id,tx.gateway.mode]);
 }

@@ -1,6 +1,6 @@
 import {trading} from './gateway.mjs';
 import {audit,one,notify} from '../records.mjs';
-import {can} from '../admin-permissions.mjs';
+import {can,requirePermission} from '../admin-permissions.mjs';
 import {choice,requireThat,uuid} from '../validation.mjs';
 import {resolvePeriod,kstDateText} from '../analytics/period.mjs';
 import {rows,secure} from '../compliance/common.mjs';
@@ -35,7 +35,7 @@ export async function statements({tx,actor,b,now}){
  const list=b.rows;
  requireThat(Array.isArray(list)&&list.length>0&&list.length<=100&&list.every(x=>typeof x?.number==='string'&&/^ST_[a-f0-9-]{36}$/.test(x.number))&&
    new Set(list.map(x=>x.number)).size===list.length,'주문별 누적 정산 자료를 확인하세요.',422);
- const orders=await rows(tx,'SELECT * FROM sale_orders WHERE number=ANY($1) ORDER BY campaign_id',[list.map(x=>x.number)]);
+ const orders=await rows(tx,'SELECT * FROM sale_orders WHERE number=ANY($1) AND mode=$2 ORDER BY campaign_id,id',[list.map(x=>x.number),tx.gateway?.mode]);
  requireThat(orders.length===list.length,'미등록 주문이 포함되어 있습니다.',422);
  for(const order of orders){
   const {o}=await lockOrder(tx,order.id);
@@ -51,6 +51,14 @@ export async function statements({tx,actor,b,now}){
   await compare(tx,o,now);
  }
  return {count:list.length};
+}
+export async function statementHistory({tx,actor,m}){
+ secure(tx);
+ requirePermission(actor,'finance.read');
+ requirePermission(actor,'finance.cost');
+ const order=await one(tx,'SELECT id FROM sale_orders WHERE id=$1 AND mode=$2',[uuid(m[1]),tx.gateway?.mode]);
+ return rows(tx,`SELECT reference,approved,cancelled,fee,expected,actual,due_date::text,received_date::text,created_at
+  FROM sale_statements WHERE order_id=$1 ORDER BY id DESC`,[order.id]);
 }
 async function portfolio(tx,mode,start,end,id=null){
  return rows(tx,`SELECT o.id,o.number,o.campaign_id,o.state,o.total,p.approved_amount,r.state AS entitlement,
@@ -71,7 +79,7 @@ function reconcile(row,costs){
  if(row.reference){
    if(!row.approved_amount&&row.approved)errors.push('내부 승인 누락');
    if(row.approved_amount&&!row.approved)errors.push('PG 승인 누락');
-   if(row.approved!==row.approved_amount)errors.push(row.approved>row.total?'중복 승인 의심':'승인 차이');
+   if(row.approved!==(row.approved_amount??0))errors.push(row.approved>row.total?'중복 승인 의심':'승인 차이');
    if(row.cancelled!==row.refunded)errors.push(row.cancelled>row.refunded?'누락 또는 중복 환불 의심':'PG 환불 차이');
    if(row.approved-row.cancelled-row.fee!==row.expected||fees.length&&sum(fees)!==row.fee)errors.push('수수료 차이');
    if(row.actual!==null&&row.actual!==row.expected)errors.push('입금 차이');

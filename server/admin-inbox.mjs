@@ -5,16 +5,16 @@ import { choice, date, invalid, requireThat, text } from './validation.mjs';
 // Each source turns live records into actionable work. `permission` is what a person needs both to see the
 // item and to triage it; the actual decision still happens in the owning screen and its own API.
 export const inboxSources = [
-  {kind:'pg_alert',permission:'finance.reconcile',label:'결제 및 대사 확인',sql:`
+  {kind:'pg_alert',payment:true,permission:'finance.reconcile',label:'결제 및 대사 확인',sql:`
     SELECT order_id::text||'_'||kind AS target,'거래 확인' AS title,kind AS detail,created_at AS since,
-      '/admin/orders?id='||order_id AS link FROM sale_alerts WHERE resolved_at IS NULL`},
-  {kind:'sale_refund',permission:'refund.review',label:'환불 요청',sql:`
+      '/admin/orders?id='||order_id AS link FROM sale_alerts WHERE resolved_at IS NULL AND order_id IN (SELECT id FROM sale_orders WHERE mode=$1)`},
+  {kind:'sale_refund',payment:true,permission:'refund.review',label:'환불 요청',sql:`
     SELECT id::text AS target,'환불 검토' AS title,state AS detail,created_at AS since,
-      '/admin/orders?id='||order_id AS link FROM sale_refunds WHERE state NOT IN ('succeeded','rejected')`},
-  {kind:'shortfall',permission:'refund.review',label:'모집 미달',sql:`
+      '/admin/orders?id='||order_id AS link FROM sale_refunds WHERE state NOT IN ('succeeded','rejected') AND order_id IN (SELECT id FROM sale_orders WHERE mode=$1)`},
+  {kind:'shortfall',payment:true,permission:'refund.review',label:'모집 미달',sql:`
     SELECT o.id::text AS target,c.title,'미달 검토' AS detail,c.recruit_end AS since,
       '/admin/orders?id='||o.id AS link FROM sale_orders o JOIN campaigns c ON c.id=o.campaign_id
-      WHERE c.state IN ('closed','selecting') AND o.state IN ('paid','partial','promotion')
+      WHERE o.mode=$1 AND c.state IN ('closed','selecting') AND o.state IN ('paid','partial','promotion')
       AND c.quota>(SELECT count(*) FROM applications a WHERE a.campaign_id=c.id AND
         CASE WHEN c.state='closed' THEN a.status NOT IN ('cancelled','excluded') ELSE a.status='selected' END)`},
   {kind:'verification',permission:'verification.review',label:'사업자 인증',sql:`
@@ -78,7 +78,7 @@ export async function inboxItems(tx, actor, now, onlyKind) {
   const sources = inboxSources.filter(s => can(actor, s.permission) && (!onlyKind || s.kind === onlyKind));
   const items = [];
   for (const source of sources) {
-    const rows = (await tx.query(source.sql, source.sql.includes('$1') ? [now] : [])).rows;
+    const rows = (await tx.query(source.sql, source.payment ? [tx.gateway?.mode??'OFF'] : source.sql.includes('$1') ? [now] : [])).rows;
     for (const row of rows) items.push({ kind: source.kind, label: source.label, ...row });
   }
   if (!items.length) return items;

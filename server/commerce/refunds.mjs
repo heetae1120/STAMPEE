@@ -7,7 +7,7 @@ import {forbidden,oneRow} from '../auth/security.mjs';
 import {rows} from '../compliance/common.mjs';
 import {requirePermission} from '../admin-permissions.mjs';
 import {organization,saveVersion} from './catalog.mjs';
-import {alert,event,lockOrder} from './orders.mjs';
+import {alert,event,lockOrder,requireNoHold} from './orders.mjs';
 import {duration} from './pricing.mjs';
 import {publicationAllowed,entitlement,permittedChannels} from '../compliance/campaigns.mjs';
 
@@ -35,24 +35,40 @@ async function context(tx,c,o,cause){
  const ruleset=new Set(keys.map(k=>rules[k]??'review'));
  return {...info,cause,campaign:c.state,policy:snapshot.refund?.version??null,suggestion:ruleset.size===1?[...ruleset][0]:'review'};
 }
-export const refunds=(tx,id)=>rows(tx,'SELECT * FROM sale_refunds WHERE order_id=$1 ORDER BY created_at,id',[id]);
+export const refunds=(tx,id)=>rows(tx,`SELECT f.* FROM sale_refunds f LEFT JOIN sale_events e
+ ON e.order_id=f.order_id AND e.kind='requested' AND e.ref=f.id::text WHERE f.order_id=$1 ORDER BY e.id,f.created_at,f.id`,[id]);
+// Compare a committed operation sequence across the unlocked PG round trip.
+// A lookup started before another cancellation must not change its outcome.
+export async function refundVersion(tx,id){
+ return (await one(tx,`SELECT max(id) AS version FROM sale_events WHERE order_id=$1
+   AND kind IN ('refunding','retry_refund','refunded')`,[id])).version;
+}
+async function requireBalance(tx,o){
+ await requireNoHold(tx,o.campaign_id);
+ requireThat(!await oneRow(tx,`SELECT 1 FROM sale_alerts WHERE order_id=$1 AND kind IN ('mismatch','refund')
+   AND resolved_at IS NULL`,[o.id]),'PG 상태를 재조회한 뒤 환불을 진행하세요.',409,'BALANCE_UNKNOWN');
+}
 export const succeeded=x=>x.state==='succeeded';
 export const openRefund=x=>!succeeded(x)&&x.state!=='rejected';
 export const sum=xs=>xs.reduce((n,x)=>n+x.amount,0);
 export async function requestRefund({tx,actor,b,m,now}){
  const {o,c,p}=await lockOrder(tx,m[1],organization(tx,actor));
  forbidden(actor.owner&&trading(tx.mode,tx.gateway)&&o.mode===tx.gateway.mode);
- const entries=await refunds(tx,o.id),key=uuid(b.key);
+ const entries=await refunds(tx,o.id),key=uuid(b.key).toLowerCase();
+ const cause=choice(b.cause??'other','cause',['other','brand','reviewer','system','shortfall']);
+ const reason=text(b.reason,'reason',300);
  const prior=entries.find(x=>x.request_key===key);
  if(prior){
-  requireThat(prior.amount===b.amount&&prior.reason===b.reason,'다른 요청에 사용된 번호입니다.');
+  requireThat(prior.requested_by===actor.id&&prior.amount===b.amount&&prior.reason===reason&&prior.context.cause===cause,
+   '다른 요청에 사용된 번호입니다.',409,'REFUND_CONFLICT');
   return {id:prior.id,state:prior.state};
  }
  requireThat(p?.approved_amount&&['paid','partial'].includes(o.state)&&!entries.some(openRefund),'환불 가능 상태를 확인하세요.');
  const amount=integer(b.amount,'amount',1,p.approved_amount-sum(entries.filter(succeeded)));
- const info=await context(tx,c,o,choice(b.cause??'other','cause',['other','brand','reviewer','system','shortfall']));
+ await requireBalance(tx,o);
+ const info=await context(tx,c,o,cause);
  const result=await one(tx,`INSERT INTO sale_refunds(order_id,request_key,requested_by,amount,reason,created_at,state,context)
-  VALUES($1,$2,$3,$4,$5,$6,'requested',$7) RETURNING id,state`,[o.id,key,actor.id,amount,text(b.reason,'reason',300),now,JSON.stringify(info)]);
+  VALUES($1,$2,$3,$4,$5,$6,'requested',$7) RETURNING id,state`,[o.id,key,actor.id,amount,reason,now,JSON.stringify(info)]);
  await event(tx,o,'requested',actor.id,now,amount,result.id);
  return result;
 }
@@ -75,6 +91,7 @@ export async function decide({tx,actor,m,b,now}){
   return {state};
  }
  const {snapshot}=await one(tx,'SELECT snapshot FROM commerce_quotes WHERE id=$1',[o.quote_id]);
+ if(!retry)await requireBalance(tx,o);
  if(!retry&&snapshot.refund?.spec.separate)forbidden(f.state==='reviewing'&&f.operator_id!==actor.id);
  requireThat(b.protect===true&&b.amount===f.amount&&b.campaign===c.state&&f.amount<=p.approved_amount-sum(list.filter(succeeded)),
   '최신 캠페인, 금액과 기존 참여자 보호를 확인하세요.');
@@ -83,6 +100,7 @@ export async function decide({tx,actor,m,b,now}){
  await tx.query("UPDATE sale_refunds SET state='processing',decision=$2,operator_id=$3,started_at=coalesce(started_at,$4) WHERE id=$1",[f.id,note,actor.id,now]);
  if(retry)await event(tx,o,'retry_refund',actor.id,now,f.amount,tx.requestId);
  else await event(tx,o,'refunding',actor.id,now,f.amount,f.id);
+ const version=await refundVersion(tx,o.id);
  return new AfterCommit(async db=>{
   let r;
   try{
@@ -94,14 +112,17 @@ export async function decide({tx,actor,m,b,now}){
     r=await gateway.cancelPayment(o,p,f,now);
    }
   }catch{r=undefined}
-  const verified=await syncRefunds(db,o.id,r,now);
-  return {verified,state:verified?'succeeded':'unknown'};
+  if(await syncRefunds(db,o.id,r,now,o.mode,version))return {verified:true,state:'succeeded'};
+  // A concurrent lookup may already have recorded the same cancellation.
+  const {state}=await one(db,'SELECT state FROM sale_refunds WHERE id=$1',[f.id]);
+  return {verified:state==='succeeded',state};
  });
 }
 // Compare all previous cancellation references, not just the latest difference.
-export async function syncRefunds(db,id,r,now){
+export async function syncRefunds(db,id,r,now,mode,version){
  return db.transaction(async tx=>{
-  const {o,p,c}=await lockOrder(tx,id);
+  const {o,p,c}=await lockOrder(tx,id,null,mode);
+  if(version!==await refundVersion(tx,id))return false;
   const entries=await refunds(tx,id),past=entries.filter(succeeded),f=entries.find(x=>['processing','unknown'].includes(x.state));
   const all=r?.cancellations??[],fresh=all.filter(x=>!past.some(y=>y.transaction_ref===x.ref&&y.amount===x.amount));
   const total=sum(past)+(f?.amount??0);

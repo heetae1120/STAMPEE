@@ -41,7 +41,9 @@ async function capacity(tx,org,coupon,ignore){
   count(*) FILTER(WHERE organization_id=$2)::int AS purchases,
   count(*) FILTER(WHERE organization_id=$2 AND state='reserved' AND (v.spec->>'first')::boolean)::int AS waiting
   FROM coupon_claims c LEFT JOIN commerce_versions v ON v.family='coupon' AND v.code=c.code AND v.version=c.version
-  WHERE state<>'released' AND c.quote_id IS DISTINCT FROM $3::uuid`,[coupon?.code??'',org,ignore??null]);
+  WHERE state<>'released' AND c.quote_id IS DISTINCT FROM $3::uuid
+  AND EXISTS(SELECT 1 FROM sale_orders o WHERE o.quote_id=c.quote_id AND o.mode=$4)`,
+  [coupon?.code??'',org,ignore??null,tx.gateway?.mode??'OFF']);
  const s=coupon?.spec;
  requireThat(!row.waiting&&(!s||row.used<s.limit&&row.own<s.perOrg&&(!s.first||!row.purchases)),
   '첫 구매 조건이나 쿠폰 사용 한도를 확인하세요.',409,'COUPON_LIMIT');
@@ -66,7 +68,7 @@ export async function compute(tx,org,b,c,now,ignore){
   const {policy,version,title,body}=await currentPolicy(tx,key);
   policies.push({policy,version,title,body});
  }
- return {...pricing,policies,refund:await latest(tx,'refund','DEFAULT')??null,
+ return {...pricing,mode:tx.gateway?.mode??'OFF',policies,refund:await latest(tx,'refund','DEFAULT')??null,
   campaign:c?{id:c.id,title:c.title,version:c.version,brand:c.brand_id,venue:c.venue_id,start:c.recruit_start,end:c.recruit_end}:null};
 }
 export async function quote({tx,actor,b,now}){
@@ -84,6 +86,9 @@ export async function reprice(tx,q,c,now,reserved=false){
  requireThat(+new Date(q.expires_at)>Date.parse(now),'견적 기한이 지나 새 견적이 필요해요.',409,'QUOTE_EXPIRED');
  await lock(tx,'buyer:'+q.organization_id);
  const computed=await compute(tx,q.organization_id,q.snapshot.input,c,now,reserved?q.id:null);
+ // Previously accepted orders already bind the mode in sale_orders. Unused
+ // quotes from before this field was added require a fresh price confirmation.
+ if(reserved&&!Object.hasOwn(q.snapshot,'mode'))delete computed.mode;
  requireThat(computed.total!==null&&isDeepStrictEqual(JSON.parse(JSON.stringify(computed)),q.snapshot),
   '조건 또는 금액이 바뀌었습니다. 견적을 다시 확인하세요.',409,'REQUOTE');
  return computed;
