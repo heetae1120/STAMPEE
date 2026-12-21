@@ -64,6 +64,32 @@ async function scenario(t,kind){
   return {r,exp,apps,index,submit,noRewards,advance,at,db,finish};
 }
 
+test('Selection · repeated nominations count only new candidates and withdrawn applications cannot be flagged',async t=>{
+  const ctx=await setup(t),{request:r,member,at,clock,db}=ctx;
+  await member('one');await member('two');
+  await r('ops',desk+'catalog',coupon);
+  let c=await approve(ctx,{channels:['blog']});
+  const {path}=await prepare(ctx,c,coupon.code);
+  await r('brand',path+'/publish',{});
+  const detail='/campaigns/'+c.id,nominate=ids=>r('brand','/business'+detail+'/candidates',{ids});
+  clock.now=new Date(at(1));
+  const [first,second]=await Promise.all(['one','two'].map(who=>r(who,detail+'/applications',request)));
+  clock.now=new Date(at(6));
+  c=(await r('ops','/manage'+detail)).campaign;
+  await r('ops','/manage'+detail+'/state',{version:c.version,state:'selecting',reason});
+  const flagged='/business/applicants/'+first.id+'/bookmark';
+  await r('brand',flagged,{bookmarked:true});
+  const counts=await Promise.all([nominate([first.id]),nominate([first.id])]);
+  assert.deepEqual(counts.map(x=>x.count).sort(),[0,1]);
+  assert.equal((await nominate([first.id,second.id])).count,1);
+  await r('one','/me/applications/'+first.id+'/cancel',{});
+  await r('brand',flagged,{bookmarked:false});
+  await r('brand',flagged,{bookmarked:true},409);
+  await r('brand','/business'+detail+'/candidates',{ids:[first.id]},404);
+  await r('ops','/manage'+detail+'/selection',{ids:[first.id],status:'selected',reason},409);
+  assert.equal((await db.query("SELECT 1 FROM audit_events WHERE action='application.candidates'")).rowCount,2);
+});
+
 test('Visit · schedule change, no-show/dispute, version checks and concurrent single grant',async t=>{
   const {r,exp,apps,index,submit,noRewards,at,db,finish}=await scenario(t,'visit');
   for(const i of [0,index])await exp(i,'scheduled',{scheduledAt:at(9)});

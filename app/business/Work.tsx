@@ -44,6 +44,7 @@ function Experience({application:a,c,change}:{application:WorkApplication;c:Busi
    <Link to={'/business/inquiries?campaign='+c.id+'&application='+a.id+'&kind=operation'}>운영자에게 문의</Link>
  </article>;
 }
+const canNominate=(a:WorkApplication)=>['applied','reserve'].includes(a.status)&&!a.candidate?.submitted_at;
 function Applicant({a,change,selection}:{a:WorkApplication;change:Change;selection:boolean}){
  return <details className="biz-item">
    <summary><strong>{a.nickname}</strong> · {channels[a.channel]} · {label(a.status)} {a.candidate?.submitted_at?'· 후보 제출됨':''}</summary>
@@ -52,9 +53,27 @@ function Applicant({a,change,selection}:{a:WorkApplication;change:Change;selecti
    <p>이전 체험 완료 {a.completed}회 · 승인 이력 {a.approved??0}회 · 이전 승인 리뷰 미션 이행률 {percent(a.mission_rate)}</p>
    {a.message===undefined?<p>최종 선정 후에 신청 메시지와 제작 계획을 확인할 수 있어요.</p>:<><p>신청 메시지 · {a.message}</p><p>콘텐츠 계획 · {a.plan}</p></>}{a.availability&&<p>가능 일정 · {a.availability}</p>}
    {a.history?.length?<ul>{a.history.map((h,i)=><li key={i}>{h.title} · {categories[h.category as keyof typeof categories]??h.category}{h.region?' · '+h.region:''} · {h.review?label(h.review):'리뷰 기록 없음'}</li>)}</ul>:null}
-   <ActionForm button={a.candidate?.bookmarked?'관심 해제':'관심 저장'} run={()=>change('/business/applicants/'+a.id+'/bookmark',{bookmarked:!a.candidate?.bookmarked})}>{null}</ActionForm>
-   {selection&&['applied','reserve'].includes(a.status)&&<label><input type="checkbox" name="ids" value={a.id} form="biz-candidates"/> 선정 요청에 포함</label>}
+   {(a.status!=='cancelled'||a.candidate?.bookmarked)&&<ActionForm button={a.candidate?.bookmarked?'관심 해제':'관심 저장'} run={()=>change('/business/applicants/'+a.id+'/bookmark',{bookmarked:!a.candidate?.bookmarked})}>{null}</ActionForm>}
+   {selection&&canNominate(a)&&<label><input type="checkbox" name="ids" value={a.id} form="biz-candidates"/> 선정 요청에 포함</label>}
  </details>;
+}
+function Applicants({applicants,selecting,id,change}:{applicants:WorkApplication[];selecting:boolean;id:string;change:Change}){
+ const active=applicants.filter(a=>a.status!=='cancelled');
+ const selection=selecting&&active.some(canNominate);
+ return <Section title="체험단 신청자">
+    {active.length>1&&<details className="biz-comparison"><summary>신청자 비교 · 취소 제외 {active.length}명</summary>
+      <ul className="biz-compare">{active.map(a=><li key={a.id}><strong>{a.nickname}</strong>
+       <span>{channels[a.channel]}</span><span>{label(a.status)}</span>
+       <span>{a.participated==null?'이력 비공개':`체험 ${a.participated}건`}</span>
+       <span>{a.candidate?.submitted_at?'후보 제출됨':'후보 미제출'}</span></li>)}</ul>
+    </details>}
+    {!applicants.length&&<p>조건에 맞는 신청자가 없어요.</p>}
+    {selection&&<form id="biz-candidates" onSubmit={e=>e.preventDefault()}/>}
+    {applicants.map(a=><Applicant key={a.id} a={a} change={change} selection={selection}/>)}
+    {selection&&<ActionForm button="선정 후보 제출" run={()=>change(root+id+'/candidates',{ids:new FormData(document.getElementById('biz-candidates') as HTMLFormElement).getAll('ids')})}>
+     <p>운영자가 후보를 검토한 뒤 최종 선정합니다.</p>
+    </ActionForm>}
+ </Section>;
 }
 function Content({a,c}:{a:WorkApplication;c:BusinessCampaign}){
  const [status,setStatus]=useState('');
@@ -123,20 +142,7 @@ export function CampaignWork({id,query,refresh,revision,brands,venues,meta,verif
      <Select label="검수 상태" name="review" options={{'':'전체',submitted:'검수 대기',approved:'승인',changes:'보완 요청',rejected:'반려'}} value={query.get('review')??''}/>}
     <button type="submit">필터 적용</button>
    </form>}
-   {tab==='applicants'&&<Section title="체험단 신청자">
-    {applicants.length>1&&<details className="biz-comparison"><summary>신청자 비교 · 현재 목록 {applicants.length}명</summary>
-      <ul className="biz-compare">{applicants.map(a=><li key={a.id}><strong>{a.nickname}</strong>
-       <span>{channels[a.channel]}</span><span>{label(a.status)}</span>
-       <span>{a.participated==null?'이력 비공개':`체험 ${a.participated}건`}</span>
-       <span>{a.candidate?.submitted_at?'후보 제출됨':'후보 미제출'}</span></li>)}</ul>
-    </details>}
-    {!applicants.length&&<p>조건에 맞는 신청자가 없어요.</p>}
-    {c.state==='selecting'&&<form id="biz-candidates" onSubmit={e=>e.preventDefault()}/>}
-    {applicants.map(a=><Applicant key={a.id} a={a} change={change} selection={c.state==='selecting'}/>)}
-    {c.state==='selecting'&&<ActionForm button="선정 후보 제출" run={()=>change(root+id+'/candidates',{ids:new FormData(document.getElementById('biz-candidates') as HTMLFormElement).getAll('ids')})}>
-     <p>운영자가 후보를 검토한 뒤 최종 선정합니다.</p>
-    </ActionForm>}
-   </Section>}
+   {tab==='applicants'&&<Applicants applicants={applicants} selecting={c.state==='selecting'} id={id} change={change}/>}
    {tab==='progress'&&<Section title="선정 리뷰어 체험 진행">
     {!applicants.some(a=>a.status==='selected')&&<p>선정된 리뷰어가 없어요.</p>}
     {applicants.filter(a=>a.status==='selected').map(a=><Experience key={a.id+'-'+a.experience_state} application={a} c={c} change={change}/>)}

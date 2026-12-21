@@ -87,10 +87,12 @@ export async function campaignDetail(tx,actor,id,query) {
 }
 export async function bookmark(tx,actor,id,b) {
   const org=business(actor);
-  await one(tx,`SELECT a.id FROM applications a JOIN campaigns c ON c.id=a.campaign_id
-    WHERE a.id=$1 AND c.organization_id=$2`,[uuid(id),org]);
+  const {status}=await one(tx,`SELECT a.status FROM applications a JOIN campaigns c ON c.id=a.campaign_id
+    WHERE a.id=$1 AND c.organization_id=$2 FOR UPDATE OF a`,[uuid(id),org]);
+  const bookmarked=yes(b.bookmarked,'bookmarked');
+  requireThat(!bookmarked||status!=='cancelled','취소된 신청은 관심 목록에 추가할 수 없어요.');
   return one(tx,`INSERT INTO business_candidates(application_id,bookmarked) VALUES($1,$2)
-    ON CONFLICT(application_id) DO UPDATE SET bookmarked=excluded.bookmarked RETURNING *`,[id,yes(b.bookmarked,'bookmarked')]);
+    ON CONFLICT(application_id) DO UPDATE SET bookmarked=excluded.bookmarked RETURNING *`,[id,bookmarked]);
 }
 export async function candidates(tx,actor,id,b) {
   business(actor);
@@ -106,7 +108,7 @@ export async function candidates(tx,actor,id,b) {
     ON CONFLICT(application_id) DO UPDATE SET submitted_at=excluded.submitted_at,submitted_by=excluded.submitted_by
     WHERE business_candidates.submitted_at IS NULL RETURNING application_id`,[ids,actor.id]);
   if(changed.rows.length)await audit(tx,actor.id,id,'application.candidates',id,'선정 후보 제출',{ids:changed.rows.map(a=>a.application_id)});
-  return {count:ids.length};
+  return {count:changed.rows.length};
 }
 const csvRow=(values)=>values.map(value=>'"'+String(value??'').replace(/^[\s\uFEFF]*[=+\-@\u0009\u000D\u000A]/u,match=>"'"+match).replaceAll('"','""')+'"').join(',');
 export async function contentCsv(tx,actor,id,query) {
