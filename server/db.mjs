@@ -61,30 +61,39 @@ export async function seed(db) {
   });
 }
 
+// The readiness probe runs the same history check as startup inside its own
+// read-only snapshot. Only migrate() acquires the writer lock and can apply SQL.
+export function verifyMigrationHistory(tx){
+  return migrationHistory(tx,{through:'~',checkOnly:true});
+}
+async function migrationHistory(tx,{through,checkOnly}){
+  const dir = new URL('./migrations/', import.meta.url);
+  const migrations=(await readdir(dir)).filter(file=>/^\d+_.+\.sql$/.test(file)).sort();
+  // An older build must not start against a newer or divergent schema.
+  if(through==='~'){
+    const {rows}=await tx.query('SELECT name FROM schema_migrations');
+    if(rows.some(row=>!migrations.includes(row.name)))throw Error('Unexpected migration in database');
+  }
+  for (const name of migrations) {
+    if(name>through) break;
+    const sql = await readFile(new URL(name, dir), 'utf8');
+    const checksum = createHash('sha256').update(sql).digest('hex');
+    const record = (await tx.query('SELECT checksum FROM schema_migrations WHERE name=$1', [name])).rows[0];
+    if (record) {
+      if (record.checksum !== checksum) throw new Error('Migration checksum changed: ' + name);
+      continue;
+    }
+    if(checkOnly) throw Error('Pending migration: '+name);
+    await tx.exec(sql);
+    await tx.query('INSERT INTO schema_migrations(name,checksum) VALUES($1,$2)', [name, checksum]);
+  }
+}
+
 export async function migrate(db,{through='~',checkOnly=false,mode}={}){
   await db.transaction(async tx=>{
     if(tx.native) await tx.query('SELECT pg_advisory_xact_lock(925091)');
     if(!checkOnly) await tx.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
-    const dir = new URL('./migrations/', import.meta.url);
-    const migrations=(await readdir(dir)).filter(file=>/^\d+_.+\.sql$/.test(file)).sort();
-    // An older build must not start against a newer or divergent schema.
-    if(through==='~'){
-      const {rows}=await tx.query('SELECT name FROM schema_migrations');
-      if(rows.some(row=>!migrations.includes(row.name)))throw Error('Unexpected migration in database');
-    }
-    for (const name of migrations) {
-      if(name>through) break;
-      const sql = await readFile(new URL(name, dir), 'utf8');
-      const checksum = createHash('sha256').update(sql).digest('hex');
-      const record = (await tx.query('SELECT checksum FROM schema_migrations WHERE name=$1', [name])).rows[0];
-      if (record) {
-        if (record.checksum !== checksum) throw new Error('Migration checksum changed: ' + name);
-        continue;
-      }
-      if(checkOnly) throw Error('Pending migration: '+name);
-      await tx.exec(sql);
-      await tx.query('INSERT INTO schema_migrations(name,checksum) VALUES($1,$2)', [name, checksum]);
-    }
+    await migrationHistory(tx,{through,checkOnly});
     if(mode){
       if(!checkOnly){
         const created=await tx.query('INSERT INTO runtime_environment(mode) VALUES($1) ON CONFLICT DO NOTHING RETURNING mode',[mode]);

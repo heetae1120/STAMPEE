@@ -1,3 +1,4 @@
+import {checkIsolation} from './auth/isolation.mjs';
 import {assertWorkerTarget} from './worker-safety.mjs';
 import {assertBetaRuntime,assertBetaDatabase} from './beta-boundary.mjs';
 import {campaignTime} from './journey.mjs';
@@ -25,6 +26,7 @@ async function main(){
   const db=await connect(c);
   try{
     await assertWorkerTarget(db,c.mode);
+    if(c.hosted&&c.selected.AUTH==='supabase')await db.transaction(checkIsolation);
     await assertBetaDatabase(db,c);
   }
   catch(error){await db.close();throw error}

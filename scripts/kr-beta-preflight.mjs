@@ -1,6 +1,8 @@
 // Never authorize a release, send mail or contact a merchant. The optional DB
 // pass only runs against a reviewed invitation target, using the runtime role.
-import {config,requirements} from '../server/config.mjs';
+import {verifyMigrationHistory} from '../server/db.mjs';
+import {assertBetaDatabase} from '../server/beta-boundary.mjs';
+import {config,requirements,isolatedInvitation} from '../server/config.mjs';
 import {matchesBetaProject,privateBetaApproved,authorized,permittedRecipient} from '../server/activation.mjs';
 import {address} from '../server/auth/accounts.mjs';
 import {checkIsolation} from '../server/auth/isolation.mjs';
@@ -36,6 +38,8 @@ export async function inspectDatabase(db,c){
     await tx.exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     await tx.exec("SET LOCAL statement_timeout='5s'");
     await checkIsolation(tx);
+    await verifyMigrationHistory(tx);
+    await assertBetaDatabase(tx,c);
     return observations(await launchStatus({...tx,runtime:c},null));
   });
 }
@@ -46,8 +50,7 @@ export async function preflight(e,{database=false}={}){
   let c;
   try{c=config(e)}catch{issues.push('CONFIG')}
   need(c?.hosted&&c.mode==='staging'&&c.privateBeta&&c.schema==='stampy'&&c.ssl==='verify-full','PRIVATE_STAGING');
-  need(e.PUBLIC_SIGNUP_ENABLED==='false'&&e.SEARCH_INDEXING!=='enabled'&&e.TRANSACTION_SEND_ENABLED!=='true'&&
-    !['KAKAO_ADMIN_TEST','KAKAO_OWNER_SIGNUP','KAKAO_TRIAL_CAMPAIGNS'].some(k=>e[k]==='true')&&!e.STAGING_SOCIAL_INVITE,'ISOLATION');
+  need(isolatedInvitation(e),'ISOLATION');
   const target=matchesBetaProject(c);
   need(target,'DATABASE_TARGET');
   const keys=[...requirements.AUTH,...requirements.EMAIL,'RESEND_WEBHOOK_SECRET','AUTH_TEST_RECIPIENTS','RESEND_ACCOUNT_EMAIL'];
@@ -63,7 +66,7 @@ export async function preflight(e,{database=false}={}){
   // Constructing the gateway sends no request. Use the same capability as buyer().
   if(!reviewed||!trading('staging',paymentGateway({native:true},c,e)))orders.push('TEST_GATEWAY');
   let signals=null;
-  if(database&&reviewed&&target){
+  if(database&&reviewed&&target&&!issues.length){
     let db;
     try{
       db=postgres({...c,max:1});

@@ -21,6 +21,11 @@ export function hostedOrigin(e){
   if(typeof host==='string'&&/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.onrender\.com$/.test(host)&&
      e.RENDER_EXTERNAL_URL==='https://'+host)return e.RENDER_EXTERNAL_URL;
 }
+export function isolatedInvitation(e){
+  return e.PUBLIC_SIGNUP_ENABLED==='false'&&e.SEARCH_INDEXING!=='enabled'&&
+    !['KAKAO_ADMIN_TEST','KAKAO_OWNER_SIGNUP','KAKAO_TRIAL_CAMPAIGNS','TRANSACTION_SEND_ENABLED']
+      .some(k=>e[k]==='true')&&!e.STAGING_SOCIAL_INVITE;
+}
 export function config(e=process.env,{ownerInvite=false}={}) {
   const mode=e.APP_ENV || e.STAMPY_ENV || 'development';
   const hosted=['staging','production'].includes(mode);
@@ -68,11 +73,13 @@ export function config(e=process.env,{ownerInvite=false}={}) {
   const ownerSetup=ownerInvite===true&&e.APPROVE_OWNER_INVITE==='staging'&&
     !!e.ADMIN_INVITE_EMAIL&&e.ADMIN_INVITE_EMAIL===e.RESEND_ACCOUNT_EMAIL&&
     e.PAYMENT_ENABLED==='false'&&selected.PAYMENT==='disabled';
-  if(privateBeta&&(mode!=='staging'||selected.AUTH!=='supabase'||selected.EMAIL!=='resend'||
-      e.PUBLIC_SIGNUP_ENABLED!=='false'||(!betaOrders&&(e.PAYMENT_ENABLED!=='false'||selected.PAYMENT!=='disabled'))||
-      e.KAKAO_OWNER_SIGNUP==='true'||e.SEARCH_INDEXING==='enabled'||
+  const betaOff=selected.PAYMENT==='disabled'&&e.PAYMENT_ENABLED==='false'&&
+    (!e.PAYMENT_MODE||e.PAYMENT_MODE==='OFF')&&(!e.PAYMENT_TEST_APPROVED||e.PAYMENT_TEST_APPROVED==='false');
+  if(privateBeta&&(mode!=='staging'||schema!=='stampy'||selected.STORAGE!=='supabase'||
+      selected.AUTH!=='supabase'||selected.EMAIL!=='resend'||
+      !isolatedInvitation(e)||(!betaOrders&&!betaOff)||
       ((ownerInvite||e.APPROVE_OWNER_INVITE||e.ADMIN_INVITE_EMAIL)&&!ownerSetup)||
-      e.EMAIL_FROM==='onboarding@resend.dev'||e.AUTH_SEND_ENABLED!=='true'||!e.AUTH_TEST_RECIPIENTS))
+      e.EMAIL_FROM?.trim().toLowerCase()==='onboarding@resend.dev'||e.AUTH_SEND_ENABLED!=='true'||!e.AUTH_TEST_RECIPIENTS))
     throw Error('Dedicated private beta configuration required');
   return {privateBeta,journey:localJourney(e),mode,hosted,origin,port,max,ssl,url,selected,schema,target,
     mapKey:selected.MAP==='naver'?e.NAVER_MAP_CLIENT_ID||'':'',

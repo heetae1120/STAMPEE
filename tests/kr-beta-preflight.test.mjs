@@ -64,3 +64,11 @@ test('일시 중지·약관 누락을 신청 단계별로 구분하고 운영 �
   status.controlsValid=false;
   assert(!observations(status).enrollmentOpen);
 });
+
+import {config} from '../server/config.mjs';
+test('서버도 사전 점검과 동일하게 초대 전용 환경과 충돌하는 설정을 거부한다',()=>{
+  for(const patch of [{KAKAO_ADMIN_TEST:'true'},{KAKAO_TRIAL_CAMPAIGNS:'true'},{STAGING_SOCIAL_INVITE:key()},
+    {TRANSACTION_SEND_ENABLED:'true'},{PAYMENT_MODE:'PRODUCTION'},{PAYMENT_TEST_APPROVED:'true'},
+    {EMAIL_FROM:'Onboarding@Resend.dev'},{DATABASE_SCHEMA:'public'},{STORAGE_PROVIDER:'disabled'}])
+    assert.throws(()=>config({...target(),...patch}),/Dedicated private beta/,Object.keys(patch)[0]);
+});

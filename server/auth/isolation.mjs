@@ -3,18 +3,21 @@
 export async function checkIsolation(tx){
   const {rows:[state]}=await tx.query(`
     SELECT current_schema()='stampy' AND current_user='stampy_runtime'
-      AND NOT (rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole)
+      AND NOT (rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolreplication)
       AND NOT has_schema_privilege('stampy','CREATE')
-      AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid)
+      AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid)
       AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role')
         AND has_schema_privilege(oid,'stampy','USAGE'))
       AND NOT EXISTS(
         SELECT FROM pg_class t WHERE t.relnamespace='stampy'::regnamespace AND t.relkind IN ('r','p')
           AND (t.relowner=r.oid OR NOT t.relrowsecurity OR NOT has_table_privilege(t.oid,'SELECT')
-           OR NOT EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=t.oid AND p.polroles=ARRAY[r.oid])
-           OR EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=t.oid AND p.polroles<>ARRAY[r.oid])))
-      AND NOT has_table_privilege('schema_migrations','INSERT,UPDATE,DELETE')
-      AND NOT has_table_privilege('admin_roles','INSERT,UPDATE,DELETE')
+           OR NOT EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=t.oid AND p.polroles=ARRAY[r.oid]
+             AND p.polcmd='*' AND p.polpermissive AND pg_get_expr(p.polqual,p.polrelid)='true'
+             AND pg_get_expr(p.polwithcheck,p.polrelid)='true')
+           OR EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=t.oid AND (p.polroles<>ARRAY[r.oid] OR NOT p.polpermissive))))
+      AND NOT EXISTS(SELECT FROM unnest(ARRAY['schema_migrations','runtime_environment','admin_roles','dev_sessions']) AS t(name)
+        WHERE has_table_privilege(name,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
+          OR has_any_column_privilege(name,'INSERT,UPDATE,REFERENCES'))
       AND NOT has_table_privilege('members','DELETE,TRUNCATE') AS ok
     FROM pg_roles r WHERE rolname=current_user`);
   if(!state?.ok)throw Error('Private STAMPY database grants and RLS required');
