@@ -2,6 +2,8 @@
 
 **로컬 검증 통과 · 외부 베타와 상용 출시 보류**
 
+[최신 5단계 재검증](KR_STAGE_5_RECHECK.md)에서 제어 경로, 동시 가입과 복원 격리 결과를 확인한다. 아래 실습은 재검증 브랜치 기준이며 검증 수치는 최초 5단계 기록이다.
+
 원격 `feature/kr-stage-4-rewards`와 로컬 기준 커밋 `bf575ec0babc8766c2efde663f6cb079594acb99`가 일치함을 확인하고 `feature/kr-stage-5-launch-readiness`에서 작업했다. [국내 출시 로드맵](LAUNCH_ROADMAP.md)에 따라 기존 관리자 콘솔, 인증 서버, 운영 설정, PostgreSQL과 작업자를 보완했다. 신규 테이블이나 데이터 이전은 없다. 기존 회원과 원장, 정적 데모와 3600번 회원 서버, 환경별 활성화 승인 기록은 유지했다.
 
 ## 직접 확인하기
@@ -9,7 +11,7 @@
 Node.js 24와 Docker Compose v2를 설치한 개인 PC에서 Docker를 켠다. 새 폴더에서 다음 명령을 사용한다. 기존 실습을 이어갈 때는 같은 작업 폴더와 DB 볼륨을 유지한다.
 
 ```sh
-git clone --branch feature/kr-stage-5-launch-readiness --single-branch https://github.com/heetae1120/STAMPY.git STAMPY-launch
+git clone --branch feature/kr-stage-5-launch-readiness-recheck --single-branch https://github.com/heetae1120/STAMPY.git STAMPY-launch
 cd STAMPY-launch
 npm ci
 npm run journey:preview -- --owner --beta

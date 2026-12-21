@@ -1,6 +1,6 @@
 # STAMPY 로컬 통합 검수판 사용법
 
-[5단계 제한 가입 실습](BETA_OPERATION_PLAN.md)은 아래 복제 명령의 브랜치를 `feature/kr-stage-5-launch-readiness`로 바꾸고 `npm.cmd run journey:preview -- --owner --beta`로 시작한다. 2절에서 최고 관리자를 등록한 뒤 3절로 넘어가기 전에 시스템·연동 상태에서 회원별 이메일과 유형을 허용한다.
+[5단계 제한 가입 실습](BETA_OPERATION_PLAN.md)은 아래 복제 명령의 브랜치를 `feature/kr-stage-5-launch-readiness-recheck`로 바꾸고 `npm.cmd run journey:preview -- --owner --beta`로 시작한다. 2절에서 최고 관리자를 등록한 뒤 3절로 넘어가기 전에 시스템·연동 상태에서 회원별 이메일과 유형을 허용한다.
 
 [4단계 보상과 알림 실습](KR_STAGE_4_REPORT.md)은 아래 복제 명령에서 브랜치만 `feature/kr-stage-4-rewards-recheck`로 바꾼다. [035 이관 안내](KR_STAGE_4_RECHECK.md)를 확인한다. 기본 0원 실습으로 4절의 리뷰 승인까지 진행한 다음 보상 실습으로 돌아간다.
 

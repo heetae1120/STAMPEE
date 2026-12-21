@@ -5,7 +5,7 @@
 실제 참가자 모집과 외부 전송은 보류한다. 아래는 로컬 이메일 가입만 제한하는 연습이다. 기존 3500번 DB에 저장된 계정은 계속 로그인할 수 있다. 별도 실습이 필요하면 새 폴더에서 시작한다.
 
 ```sh
-git clone --branch feature/kr-stage-5-launch-readiness --single-branch https://github.com/heetae1120/STAMPY.git STAMPY-launch
+git clone --branch feature/kr-stage-5-launch-readiness-recheck --single-branch https://github.com/heetae1120/STAMPY.git STAMPY-launch
 cd STAMPY-launch
 npm ci
 npm run journey:preview -- --owner --beta
@@ -14,7 +14,7 @@ npm run journey:preview -- --owner --beta
 1. Node.js 24와 Docker Compose v2가 필요하다. [통합 실습 2절](JOURNEY_PREVIEW.md)에서 작업 폴더 이름을 `STAMPY-launch`로 바꿔 최고 관리자를 준비한다. 기존 관리자라면 [관리자 로그인](http://127.0.0.1:3500/admin-login)에서 로그인한다. 앱 재확인은 새 인증 코드로 진행한다.
 2. **최고 관리자**가 [시스템·연동 상태](http://127.0.0.1:3500/admin/operations)에서 **제한 가입 실습**을 펼친다. 예를 들어 `studio@stampy.test`를 브랜드로, `paper@stampy.test`를 체험단으로 각각 허용한다. 이미 사용한 주소라면 다른 가상 주소를 쓴다. 관리자 전용 주소는 쓸 수 없다. 허용을 취소하려면 같은 주소와 유형을 고르고 **허용 철회**를 저장한다.
 3. **브랜드와 체험단**은 각자 별도 브라우저 프로필에서 [회원가입](http://127.0.0.1:3500/signup)을 연다. 각자 지정된 회원 유형과 이메일로 신청하고 개인용 `.stampy-local/journey/start.html`의 최신 인증 링크를 연다. 실습용 새 비밀번호를 설정한다. 허용 기한 24시간과 인증 링크 기한 30분은 별도다.
-4. 가입 신청이 저장되면 허용 1건이 소진된다. 약관 검증에 실패한 신청은 재시도할 수 있다. 미인증 상태에서 링크가 만료되면 인증 메일 재발송을 이용한다. 이미 신청을 마친 계정의 접근 차단은 관리자 회원 관리 절차를 따른다.
+4. 서버는 같은 주소에 대한 처리 순서를 기다린 뒤 가입 중지 여부와 허용 기한을 다시 확인한다. 중지 중에는 기존 허용만 철회할 수 있다. 가입 신청이 저장되면 허용 1건이 소진된다. 약관 검증에 실패한 신청은 재시도할 수 있다. 미인증 상태에서 링크가 만료되면 인증 메일 재발송을 이용한다. 이미 신청을 마친 계정의 접근 차단은 관리자 회원 관리 절차를 따른다.
 5. 0원 주문과 공고 검수는 [통합 실습 4절](JOURNEY_PREVIEW.md)을 따른다. 신규 접수 중지 훈련은 [장애 대응 순서](LAUNCH_RUNBOOK.md)에 따라 진행한다. 종료는 `npm run journey:stop`이다.
 
 `--beta`는 매번 명시한다. 이 옵션은 개인 PC의 통합 실습에서만 적용하며 `--mock-card`, `--social` 및 회원 전용 서버와 조합할 수 없다. 브라우저는 가입 유형을 보낼 수 있지만 승인 여부는 서버에서 확인한다. 허용된 이메일 목록은 화면에 표시하지 않는다. 가족·공용 PC에서 수신함을 공유하지 않는다.
