@@ -61,9 +61,9 @@ npm run journey:preview -- --owner
 
 ## 국내 상용화 3단계 · 모의 결제와 구매 권리
 
-[3단계 결과와 실습 순서](docs/KR_STAGE_3_REPORT.md) · [최초 관리자 등록과 사업자 검증](docs/JOURNEY_PREVIEW.md) · [출시 로드맵](docs/LAUNCH_ROADMAP.md)
+[3단계 재검증](docs/KR_STAGE_3_RECHECK.md) · [모의 결제 실습](docs/KR_STAGE_3_REPORT.md) · [최초 관리자 등록과 사업자 검증](docs/JOURNEY_PREVIEW.md) · [출시 로드맵](docs/LAUNCH_ROADMAP.md)
 
-`feature/kr-stage-3-payments`에서 Node.js 24, Docker Compose v2와 브라우저를 준비한다. 개인 PC에서 Docker를 켠 뒤 저장소 루트에서 실행한다.
+`feature/kr-stage-3-payments-recheck`에서 Node.js 24, Docker Compose v2와 브라우저를 준비한다. 개인 PC에서 Docker를 켠 뒤 저장소 루트에서 실행한다.
 
 ```sh
 npm ci

@@ -4,7 +4,7 @@
 
 [4단계 보상과 알림 실습](KR_STAGE_4_REPORT.md)은 아래 복제 명령에서 브랜치만 `feature/kr-stage-4-rewards`로 바꾼다. 기본 0원 실습으로 4절의 리뷰 승인까지 진행한 다음 보상 실습으로 돌아간다.
 
-[3단계 모의 결제 실습](KR_STAGE_3_REPORT.md)은 `feature/kr-stage-3-payments`를 사용한다. 아래 복제 명령의 브랜치명을 해당 이름으로 바꾸고 `npm.cmd run journey:preview -- --owner --mock-card`로 시작한다. 가입·사업자·공고 검토까지는 아래 순서를 따르고 시험 쿠폰 단계에서 3단계 문서로 돌아간다.
+[3단계 모의 결제 실습](KR_STAGE_3_REPORT.md)은 `feature/kr-stage-3-payments-recheck`를 사용한다. 아래 복제 명령의 브랜치명을 해당 이름으로 바꾸고 `npm.cmd run journey:preview -- --owner --mock-card`로 시작한다. 가입·사업자·공고 검토까지는 아래 순서를 따르고 시험 쿠폰 단계에서 3단계 문서로 돌아간다.
 
 아래 절차는 국내 상용화 2단계의 이메일 가입과 0원 주문 기준이다. 별도 실습용 소셜·카드 옵션은 붙이지 않는다. 3600번 회원 서버에서 만든 계정은 3500번에 자동 등록되지 않는다. [2단계 재검증](KR_STAGE_2_RECHECK.md)
 

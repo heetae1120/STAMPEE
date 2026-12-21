@@ -1,5 +1,7 @@
 # STAMPY 국내 상용화 3단계 · 결제와 구매 권리
 
+[최신 재검증과 추가 시나리오](KR_STAGE_3_RECHECK.md) · 아래 최초 검증 기록을 보존하고 직접 실습 명령은 재검증 브랜치에 맞췄다.
+
 **LOCAL PASS** · 격리한 PostgreSQL과 모의 결제에서 주문, 결제 승인, 모집 권리, 취소, 부분·전액 환불과 정산 대사를 확인했다. 외부 PG 시험과 상용 결제는 보류한다.
 
 기준은 `feature/kr-stage-2-campaigns`의 원격 커밋 `e1eb573b4496178c77eacefdc84cbf32ca75c380`이다. 브랜치 차이와 미커밋 변경이 없는 상태에서 `feature/kr-stage-3-payments`를 만들었다. 기존 서버·React·인증·권리·금액 계산·불변 기록을 재사용했다. 이관 001~034, 운영 승인 설정, 기존 회원 데이터 및 Pages 파일은 변경하지 않았다.
@@ -9,7 +11,7 @@
 개인 PC에서 Node.js 24와 Docker Compose v2를 준비한다. 새 폴더에서 아래 명령을 실행한다. Windows PowerShell에서 npm 실행이 제한되면 `npm.cmd`를 사용한다.
 
 ```sh
-git clone --branch feature/kr-stage-3-payments --single-branch https://github.com/heetae1120/STAMPY.git STAMPY-payments
+git clone --branch feature/kr-stage-3-payments-recheck --single-branch https://github.com/heetae1120/STAMPY.git STAMPY-payments
 cd STAMPY-payments
 npm ci
 npm run journey:preview -- --owner --mock-card
