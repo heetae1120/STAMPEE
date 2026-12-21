@@ -98,7 +98,7 @@ npm run journey:preview -- --owner
 
 ## 국내 상용화 1단계 · 이메일 회원 서버
 
-[상용화 로드맵과 검증 결과](docs/LAUNCH_ROADMAP.md) · [모드와 API](docs/SERVICE_DESIGN.md) · [2단계 Codex 요청문](docs/CODEX_NEXT_TASK.md)
+[1단계 재검증과 실행 방법](docs/KR_STAGE_1_REPORT.md) · [상용화 로드맵과 검증 결과](docs/LAUNCH_ROADMAP.md) · [모드와 API](docs/SERVICE_DESIGN.md) · [2단계 Codex 요청문](docs/CODEX_NEXT_TASK.md)
 
 1단계 `feature/kr-stage-1-members`에서 도입한 회원 서버에서는 **회원가입, 로그인, 프로필 수정, 로그아웃**을 같은 PC의 독립 브라우저에서 시험할 수 있다. Node.js 24 LTS, Docker Desktop(Linux 컨테이너, Compose v2)을 준비한다. 저장소 루트에서 최초 1회 `npm ci`를 실행한 뒤 아래처럼 시작한다. Windows PowerShell에서는 `npm` 대신 `npm.cmd`를 써도 된다.
 

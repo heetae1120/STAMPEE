@@ -162,7 +162,36 @@ test('Brand owner · encrypted profile from another browser, stale form and orga
   await loaded(other,'');
   assert.equal(await other.js("document.body.textContent.includes('가상 문구점')"),false);
   assert.equal((await db.query("SELECT count(*)::int n FROM brand_profiles WHERE sealed NOT LIKE '%첫 전시 연장%'")).rows[0].n,1);
-  await Promise.all([mobile,desktop,other].map(b=>b.park()));
-  assert.deepEqual(mobile.errors,['409 /api/v1/auth/brand-profile']);
-  assert.deepEqual([...desktop.errors,...other.errors,...mobile.exceptions,...desktop.exceptions,...other.exceptions],[]);
+  const {rows:[target]}=await db.query('SELECT organization_id,revision FROM brand_profiles');
+  // Even a valid revision from another organization cannot authorize a write.
+  const cross={method:'POST',headers:{'content-type':'application/json','X-Stampy':'1'},
+    body:JSON.stringify({...target,nickname:'다른 담당',organization:'다른 상점',description:'잘못된 조직'})};
+  assert.deepEqual(await checkRequest(other,'auth/brand-profile',cross),[409,'PROFILE_CHANGED','no-store']);
+  const own=await other.js(`fetch('/api/v1/auth/account?organization_id='+${JSON.stringify(target.organization_id)})
+    .then(r=>r.json()).then(({data})=>data.brand.description??'')`);
+  assert.equal(own,'');
+  await other.submit('brand-profile',{organization:'별도 상점',description:'새 지도 수집'});
+  await loaded(other,'새 지도 수집');
+  const people=[mobile,desktop,other];
+  await Promise.all(people.map(b=>b.park()));
+  await db.close();db=null;
+  await env.stop();await env.start();
+  db=postgres(config(env.env));
+  assert.equal((await db.query('SELECT count(*)::int n FROM brand_profiles')).rows[0].n,2);
+  for(const person of people){
+    await viewAccount(person);
+    await loaded(person,person===other?'새 지도 수집':'첫 전시 연장');
+  }
+  // Timeout is server authoritative even if a client still holds a cookie.
+  await db.query("UPDATE login_sessions SET expires_at=now()-interval '1 second' WHERE organization_id=$1",[target.organization_id]);
+  assert.deepEqual(await checkRequest(desktop,'auth/account'),[401,'AUTH_REQUIRED','no-store']);
+  assert.deepEqual(await checkRequest(mobile,'auth/account'),[401,'AUTH_REQUIRED','no-store']);
+  await desktop.login();await desktop.has('.biz-environment');
+  await viewAccount(desktop);await loaded(desktop,'첫 전시 연장');
+  assert.deepEqual(await checkRequest(other,'auth/account'),[200,null,'no-store']);
+  await Promise.all(people.map(b=>b.park()));
+  assert.deepEqual(mobile.errors,['409 /api/v1/auth/brand-profile','401 /api/v1/auth/account']);
+  assert.deepEqual(desktop.errors,['401 /api/v1/auth/account']);
+  assert.deepEqual(other.errors,['409 /api/v1/auth/brand-profile']);
+  assert.deepEqual([...mobile.exceptions,...desktop.exceptions,...other.exceptions],[]);
 });
