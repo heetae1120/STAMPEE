@@ -22,6 +22,7 @@ test('release capabilities cannot be activated through flags, synthetic secrets 
    const c=config(env);
    for(const key of Object.keys(approvals))assert.equal(authorized(c,key),false);
    assert.throws(()=>identityProvider(c,env));
+   assert.equal(evidenceStorage(c,env).configured,false);
    assert.throws(()=>evidenceStorage(c,env).get(randomUUID()));
    assert.equal(paymentGateway({native:true},c,env).mode,'OFF');
    for(const key of ['PAYMENT_PROVIDER','AUTH_PROVIDER'])assert.throws(()=>config({...env,[key]:'mock'}));
@@ -47,6 +48,7 @@ test('injected identity outage and private storage put/get/delete, failure, redi
    requests.push(options.method);
    return new Response(buffer,{status:options.method==='DELETE'?404:200});
  });
+ assert.equal(storage.configured,true);
  const id=await storage.put(buffer);
  assert.deepEqual(await storage.get(id),buffer);await storage.remove(id);
  await assert.rejects(storage.get('../file'));

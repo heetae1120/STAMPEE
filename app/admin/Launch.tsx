@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {Link} from '../router';
 import {api} from '../phase02/model';
 import {Badge,ConsoleForm} from './ui';
@@ -18,6 +18,11 @@ export function Launch({data:d,refresh,message,onResult}:{
   data:LaunchState;refresh:()=>void;message:string;onResult:(text:string)=>void
 }){
  const [code,setCode]=useState('');
+ const invitation=useRef<HTMLDetailsElement>(null);
+ function dismiss(){
+   setCode('');
+   refresh();
+ }
  const signup=d.switches.find(s=>s.key==='pause.signup');
  const revokeOnly=!signup?.valid||signup.applied;
  return <>
@@ -38,14 +43,16 @@ export function Launch({data:d,refresh,message,onResult}:{
       실제 공급자 연동, 백업 복원과 배포 승인은 별도 검증이 필요해요.</p>
     <Link to="/admin/settings">운영 설정과 정책 결정 보기</Link>
   </details>
-  {d.beta&&d.canStop&&<details>
-    <summary>{d.privateBeta?'비공개 베타 초대':'제한 가입 실습'} · 허용 대기 {d.grants}건</summary>
+  {d.beta&&d.canStop&&<details ref={invitation} onToggle={e=>{
+    if(!e.currentTarget.open&&code)dismiss();
+  }}>
+    <summary>{d.privateBeta?'비공개 베타 초대':'제한 가입 실습'} · {code?'코드 전달 대기':`허용 대기 ${d.grants}건`}</summary>
     <p>초대할 이메일과 회원 유형을 지정하세요. 허용은 24시간 동안 한 번 유효해요. 가입 신청 후에는 철회할 수 없어요.</p>
     {revokeOnly&&<p className="notice warn">신규 가입이 중지되어 허용을 추가할 수 없어요. 기존 허용만 철회할 수 있어요.</p>}
-    <ConsoleForm button={d.privateBeta?'초대 승인 또는 철회':'가입 허용 설정 저장'} onDone={d.privateBeta?undefined:refresh} run={async f=>{
+    {!code&&<ConsoleForm button={d.privateBeta?'초대 승인 또는 철회':'가입 허용 설정 저장'} onDone={d.privateBeta?undefined:refresh} run={async f=>{
       setCode('');
       const result=await api<{code?:string}>('/admin/console/operations/beta',Object.fromEntries(f));
-      if(result.code)setCode(result.code);
+      if(result.code&&invitation.current?.open)setCode(result.code);
       else if(d.privateBeta)refresh();
       onResult(f.get('action')==='allow'?'가입을 한 번 허용했어요.':'가입 허용을 철회했어요.');
     }}>
@@ -53,10 +60,10 @@ export function Launch({data:d,refresh,message,onResult}:{
       <label>회원 유형<select name="role" required defaultValue=""><option value="" disabled>유형 선택</option>
         <option value="business">브랜드</option><option value="reviewer">체험단</option></select></label>
       <label>처리<select name="action" required>{!revokeOnly&&<option value="allow">가입 허용</option>}<option value="revoke">허용 철회</option></select></label>
-    </ConsoleForm>
-    {code&&<div className="ac-invite"><p>초대받은 분에게만 아래 일회용 코드를 전달하세요. 메일은 자동 발송되지 않아요. 이 화면을 벗어나면 다시 볼 수 없어요.</p>
+    </ConsoleForm>}
+    {code&&<div className="ac-invite"><p>초대받은 분에게만 아래 일회용 코드를 전달하세요. 메일은 자동 발송되지 않아요. 초대 창을 접거나 화면을 벗어나면 다시 볼 수 없어요. 분실하면 허용을 철회한 뒤 다시 승인하세요.</p>
       <output data-invitation="">{code}</output>
-      <button type="button" className="btn" onClick={()=>{setCode('');refresh()}}>전달 완료 · 코드 숨기기</button></div>}
+      <button type="button" className="btn" onClick={dismiss}>전달 완료 · 코드 숨기기</button></div>}
   </details>}
   <details>
     <summary>신규 접수 관리 · {d.stopped?'일괄 중지 중':'중지 항목 확인'}</summary>

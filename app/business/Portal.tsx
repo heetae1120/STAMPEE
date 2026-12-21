@@ -157,7 +157,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
        <Link className="btn btn-primary" to="/business/trial">테스트 모집 등록 · 신청자 확인</Link>
      </aside>}
      <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?(session?.privateBeta?'수동 인증 승인 · 베타 무료 모집 전용':document.querySelector('meta[name="stampy-journey"]')?'수동 인증 승인 · 검토를 통과한 모집에 시험 쿠폰을 적용하세요.':'수동 인증 승인 · 결제 준비 중'):'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
-     {__HOSTED__&&group==='verification'&&<Verification owner={actor.owner}/>}
+     {__HOSTED__&&group==='verification'&&<Verification owner={actor.owner} betaEvidence={session?.privateBeta&&session.betaEvidence}/>}
      {listPage&&<>
        <div className="biz-page-heading"><div><h1>{group==='business'?'사업자 대시보드':menus[group as keyof typeof menus]}</h1>
          <p>캠페인의 모집, 체험 및 콘텐츠 현황을 확인하세요.</p></div>{brands.data?.length===0?<Link className="biz-primary" to="/business/brands">첫 브랜드 등록</Link>:<Link className="biz-primary" to="/business/campaigns/new">{trial?'일반 캠페인 초안 작성':'새 캠페인 등록'}</Link>}</div>

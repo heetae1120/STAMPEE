@@ -55,6 +55,8 @@ test('초대 베타 · 최고 관리자 1, 브랜드 3, 체험단 20명의 동�
    return member(id,role,{...b,code});
  }
  const brand=await enroll('brand','business');
+ assert.equal((await r('brand','/auth/status')).betaEvidence,true);
+ for(const id of ['guest','ops'])assert.equal((await r(id,'/auth/status')).betaEvidence,undefined);
  const other=await enroll('other','business');
  await enroll('third','business');
  await verify(ctx,brand);
@@ -119,6 +121,7 @@ test('초대 베타 · 최고 관리자 1, 브랜드 3, 체험단 20명의 동�
  await r('rookie','/me',undefined,401);
  await r('rookie','/auth/login',{email:rookie.email,password:rookie.password});
  assert.equal((await r('rookie','/me')).id,rookie.id);
+ assert.equal((await r('rookie','/auth/status')).betaEvidence,undefined);
 });
 
 test('대표 사진 · 형식과 용량, 초안 격리, 수정 및 재모집 시 안전한 JPEG만 보존한다',async t=>{

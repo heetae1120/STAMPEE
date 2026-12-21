@@ -65,6 +65,7 @@ export function localStorage(root){
 export function evidenceStorage(c,e,root=(c.journey?.dir??'.stampy-local')+'/private-evidence',transport=fetch){
   const idPath=id=>{if(!valid.test(id))deny();return join(root,id)};
   if(!c.hosted&&c.mode==='test')return {
+    configured:true,
     async put(bytes,id=randomUUID()){
       await mkdir(root,{recursive:true,mode:0o700});
       await writeFile(idPath(id),bytes,{flag:'wx',mode:0o600});
@@ -84,8 +85,8 @@ export function evidenceStorage(c,e,root=(c.journey?.dir??'.stampy-local')+'/pri
       if(!res.ok&&!(method==='DELETE'&&res.status===404))deny();
       if(method==='GET')return Buffer.from(await res.arrayBuffer());
     };
-    return {async put(bytes,id=randomUUID()){await request('POST',id,bytes);return id},
+    return {configured:true,async put(bytes,id=randomUUID()){await request('POST',id,bytes);return id},
       get:id=>request('GET',id),remove:id=>request('DELETE',id)};
   }
-  return {put:deny,get:deny,remove:deny};
+  return {configured:false,put:deny,get:deny,remove:deny};
 }
