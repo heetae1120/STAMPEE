@@ -6,16 +6,18 @@
 
 ## 내 PC에서 확인하기
 
+아래 명령은 [4단계 재검증과 035 이관](KR_STAGE_4_RECHECK.md)을 포함하는 브랜치 기준이다. 이 문서의 최초 검증 결과와 기준 커밋은 당시 기록으로 유지한다.
+
 개인 PC에 Node.js 24, Docker Compose v2와 Chromium 계열 브라우저를 준비한다. 새 폴더에서 확인하려면 아래 명령을 사용한다. Windows PowerShell에서는 `npm.cmd`를 사용할 수 있다.
 
 ```sh
-git clone --branch feature/kr-stage-4-rewards --single-branch https://github.com/heetae1120/STAMPY.git STAMPY-rewards
+git clone --branch feature/kr-stage-4-rewards-recheck --single-branch https://github.com/heetae1120/STAMPY.git STAMPY-rewards
 cd STAMPY-rewards
 npm ci
 npm run journey:preview -- --owner
 ```
 
-기존 3500번 실습을 이어가려면 같은 작업 폴더와 Docker 볼륨을 유지하고 해당 브랜치에서 실행한다. 다른 폴더의 실습 데이터는 자동으로 합치지 않는다. 종료 명령은 `npm run journey:stop`이다. 개인용 3500번 서버를 띄운 PC에서 아래 링크를 연다. 3600번 회원 서버와 Pages 데모는 별도로 유지한다.
+기존 실습을 보존하며 새 버전을 따로 시험하려면 위처럼 새 폴더를 사용한다. 같은 폴더의 3500번 실습 DB는 실행 시 035까지 이관되므로 먼저 백업하고 이후 구버전을 같은 DB에 연결하지 않는다. 기존 3500번 실습을 이어가려면 같은 작업 폴더와 Docker 볼륨을 유지하고 해당 브랜치에서 실행한다. 다른 폴더의 실습 데이터는 자동으로 합치지 않는다. 종료 명령은 `npm run journey:stop`이다. 개인용 3500번 서버를 띄운 PC에서 아래 링크를 연다. 3600번 회원 서버와 Pages 데모는 별도로 유지한다.
 
 1. [통합 실습 2~4절](JOURNEY_PREVIEW.md)을 따라 별도 브라우저 프로필로 최고 관리자·브랜드·체험단을 준비한다. `.stampy-local/journey/start.html`에서 개인용 초대와 인증 링크를 확인한다. 관리자에게는 인증 앱이 필요하다. 실제 개인정보·비밀번호·쿠폰 번호를 실습에 사용하지 않는다.
 2. **브랜드**는 [브랜드 센터](http://127.0.0.1:3500/business)에서 수동 사업자 검수, 공고 검토와 시험 쿠폰 0원 주문을 거쳐 모집한다. 체험단 신청, 선정, 체험 완료와 리뷰 검수까지 진행한다. **체험단**은 [스탬프 원장](http://127.0.0.1:3500/my/stamps)의 리뷰 승인 적립과 [스티커북](http://127.0.0.1:3500/my/stickerbook)을 확인한다.

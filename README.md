@@ -40,9 +40,9 @@ npm run journey:preview -- --owner --beta
 
 ## 국내 상용화 4단계 · 보상 운영과 알림
 
-[4단계 결과와 실습 순서](docs/KR_STAGE_4_REPORT.md) · [계정 만들기와 첫 리뷰 승인](docs/JOURNEY_PREVIEW.md) · [거래 메일과 장애 대응](docs/TRANSACTION_NOTIFICATION_GUIDE.md) · [출시 로드맵](docs/LAUNCH_ROADMAP.md)
+[4단계 재검증](docs/KR_STAGE_4_RECHECK.md) · [교환 실습](docs/KR_STAGE_4_REPORT.md) · [계정 만들기와 첫 리뷰 승인](docs/JOURNEY_PREVIEW.md) · [거래 메일과 장애 대응](docs/TRANSACTION_NOTIFICATION_GUIDE.md) · [출시 로드맵](docs/LAUNCH_ROADMAP.md)
 
-`feature/kr-stage-4-rewards`에서 Node.js 24와 Docker Compose v2를 준비한다. 개인 PC에서 Docker를 켠 뒤 저장소 루트에서 실행한다.
+`feature/kr-stage-4-rewards-recheck`에서 Node.js 24와 Docker Compose v2를 준비한다. 개인 PC에서 Docker를 켠 뒤 저장소 루트에서 실행한다.
 
 ```sh
 npm ci
@@ -55,9 +55,11 @@ npm run journey:preview -- --owner
 - **체험단** · [스탬프 원장](http://127.0.0.1:3500/my/stamps)에서 리뷰 적립, 교환 차감, 환급, 보정을 확인한다. [리워드샵](http://127.0.0.1:3500/rewards)에서 신청 후 [교환 내역](http://127.0.0.1:3500/my/redemptions)에서 취소하거나 지급된 시험 쿠폰을 연다. [알림](http://127.0.0.1:3500/my/notifications?group=rewards)에서 수신 항목을 선택한다.
 - **최고 관리자** · [스탬프·리워드](http://127.0.0.1:3500/admin/rewards)에서 시험 상품 등록, 입고, 교환 처리와 사용 확인을 진행한다. [시스템 및 외부 연동](http://127.0.0.1:3500/admin/operations)에서 재고 차이와 거래 메일 상태를 확인한다. 민감 작업에는 최근 10분 이내 관리자 MFA가 필요하다.
 
+상품을 열어 둔 사이 조건이 바뀌면 **최신 상품 확인**으로 다시 검토한다. 교환 내역과 알림은 다음 목록으로 이동할 수 있다. **보상과 업적**에서 **선택한 범위 모두 읽음**을 누르면 다른 활동의 읽음 상태는 유지된다.
+
 실제 쿠폰이나 개인정보를 넣지 않는다. 로컬 시험은 합성 쿠폰과 모의 메일 접수만 사용한다. 외부 공급처, 실제 메일·결제와 운영 배포는 보류했다. `npm run journey:stop`으로 종료한다. 기존 회원 전용 서버와 GitHub Pages 데모는 분리되어 있다.
 
-자동 검사는 별도 로컬 인증 DB와 Chromium을 준비하고 `npm run build:production`, `npm run test:rewards` 순으로 실행한다. [복원 검사와 전체 명령](docs/KR_STAGE_4_REPORT.md)도 참고한다.
+자동 검사는 별도 로컬 인증 DB와 Chromium을 준비하고 `npm run build:production`, `npm run test:rewards`, `npm run test:notification-worker` 순으로 실행한다. [035 이관과 복원 검사](docs/KR_STAGE_4_RECHECK.md)도 참고한다.
 
 ## 국내 상용화 3단계 · 모의 결제와 구매 권리
 
