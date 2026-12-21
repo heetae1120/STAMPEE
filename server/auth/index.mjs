@@ -122,14 +122,13 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
     const {mail}=await db.transaction(tx=>invite(tx,address(email),'SUPER_ADMIN'));
     await provider.deliver(mail,db);
   }
-  async function participant(tx,s){
-    if(c.privateBeta&&s&&s.role!=='admin'){
-      forbidden(await oneRow(tx,`SELECT 1 FROM audit_events WHERE actor_id=$1 AND action='beta.signup'
-        AND changes->>'privateBeta'='true' AND changes->>'role'=$2`,[s.account_id,s.role]));
-    }
+  async function admitted(tx,s){
+    if(!c.privateBeta||!s||s.role==='admin')return true;
+    return !!await oneRow(tx,`SELECT 1 FROM audit_events WHERE actor_id=$1 AND action='beta.signup'
+      AND changes->>'privateBeta'='true' AND changes->>'role'=$2`,[s.account_id,s.role]);
   }
   async function signIn(tx,req,res,s){
-    await participant(tx,s);
+    forbidden(await admitted(tx,s));
     if((!s.verified_at&&!s.social_verified_at)||s.status!=='ACTIVE')deny();
     if(s.role!=='admin'&&!await sec.accepted(tx,s.account_id))deny();
     if(s.role==='admin'&&!(await loadAdminAccess(tx,s.account_id)).adminRoles.length)deny();
@@ -198,7 +197,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
     tx.vault=vault;
     if(c.privateBeta)tx.betaRecipient=email=>permittedRecipient(c,env,email);
     tx.registry=lookup;
-    await participant(tx,s);
+    forbidden(await admitted(tx,s));
     tx.member=s;
     tx.identify?.(s?.account_id??null);
     tx.reauthenticate=current=>reauthenticate(s,current);
@@ -241,8 +240,16 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
         tx.intent=intent;
       }
       tx.requestId=requestId;
-      const s=await sec.load(tx,req,false,sessions);
+      let s=await sec.load(tx,req,false,sessions);
       tx.vault=vault;
+      // Auth endpoints do not pass through actor(). Apply the same admission
+      // check before reading any profile or changing account settings.
+      if(action!=='logout'&&!await admitted(tx,s)){
+        forbidden(action==='status');
+        await stopTracking(tx,s.account_id);
+        await sec.logout(tx,req,res);
+        s=undefined;
+      }
       if(action==='status'){
         const signupEnabled=!privateTrial.enabled&&await signupReady(tx,c,env)&&!await paused(tx,'signup');
         const {docs,version}=signupEnabled?await signupPolicies(tx):{};

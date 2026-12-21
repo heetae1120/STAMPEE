@@ -15,6 +15,17 @@ test('초대 전용 · 승인, 철회, 기한, 주소·역할 결합, 한 번만
  assert.throws(()=>config({...process.env,PRIVATE_BETA_ENABLED:'true'}));
  await member('prior');await admin();runtime.privateBeta=true;
  await r('prior','/me',undefined,403);
+ for(const path of ['/auth/account','/auth/impact']){
+   const res=await raw('prior',path);
+   assert.equal(res.status,403,path);
+   assert.equal(res.headers.get('cache-control'),'no-store');
+   const json=await res.json();
+   assert.equal(json.error.code,'FORBIDDEN');
+   assert(!('data' in json));
+ }
+ await r('prior','/auth/preferences',{notifications:false,marketing:false},403);
+ assert.equal((await r('prior','/auth/status')).user,null);
+ await r('prior','/auth/account',undefined,401);
  const b=form('business');
  const {code}=await issue(r,b);
  assert.match(code,/^[a-f0-9]{32}$/);
