@@ -72,8 +72,8 @@ function LedgerView({account,revision,refresh,session}:{account:string;revision:
  </section>}</DataState>;
 }
 export default function Rewards({query,revision,refresh,session}:{query:URLSearchParams;revision:number;refresh:()=>void;session:ConsoleSession}){
- const id=query.get('id'),status=query.get('status')??'requested', account=query.get('account')??'', q=query.get('q')??'';
- const rewards=useBusinessData<{lowStock:number;items:Item[];redemptions:Redemption[];budget?:{remaining:number}}>(can(session,'reward.read')?'/admin/console/rewards?status='+encodeURIComponent(status)+(id===null?'':'&id='+encodeURIComponent(id)):'',revision);
+ const id=query.get('id'),after=query.get('after'),status=query.get('status')??'requested', account=query.get('account')??'', q=query.get('q')??'';
+ const rewards=useBusinessData<{next:string|null;lowStock:number;items:Item[];redemptions:Redemption[];budget?:{remaining:number}}>(can(session,'reward.read')?'/admin/console/rewards?status='+encodeURIComponent(status)+(id!==null?'&id='+encodeURIComponent(id):after?'&after='+encodeURIComponent(after):''):'',revision);
  const accounts=useBusinessData<{account_id:string;nickname:string;balance:number;entries:number;last_entry:string|null}[]>(
   can(session,'stamp.read')?'/admin/console/stamps?q='+encodeURIComponent(q):'',revision);
  const link=(next:Record<string,string>)=>'/admin/rewards?'+new URLSearchParams(Object.fromEntries(Object.entries({status,account,q,...next}).filter(([,v])=>v)));
@@ -85,6 +85,7 @@ export default function Rewards({query,revision,refresh,session}:{query:URLSearc
      <Link key={key} to={link({status:key})} aria-current={id===null&&key===status?'true':undefined}>{name}</Link>)}</nav></div>
     {id!==null&&<p>선택한 교환 한 건만 표시 중입니다. <Link to={link({status:'all'})}>전체 교환 내역</Link></p>}
     <p className="ac-note">교환 신청 시 스탬프가 차감되고 재고가 예약돼요. 반려하면 같은 수량을 한 번만 환급하고 재고를 되돌려요. 지급 완료는 되돌릴 수 없어요.</p>
+    {after&&<p><Link to={link({status})}>첫 교환 목록</Link></p>}
     {d.redemptions.length?<ul className="ac-rows ac-inbox">{d.redemptions.map(r=><li key={r.id}>
      <div className="ac-inbox-main"><p className="ac-inbox-tags"><Badge tone={tone(r.status)}>{statusNames[r.status]}</Badge></p>
       <p className="ac-inbox-title">{r.item_name} · 스탬프 {r.cost}</p>
@@ -99,6 +100,7 @@ export default function Rewards({query,revision,refresh,session}:{query:URLSearc
        run={f=>send('/admin/console/redemptions/'+r.id+'/rejected',{reason:f.get('reason')})}><TextArea label="반려 사유 (리뷰어에게 안내돼요)" name="reason" required/></ConsoleForm>
      </Disclosure>}
     </li>)}</ul>:<p className="muted">이 상태의 교환 신청이 없어요.</p>}
+    {d.next&&<Link className="btn btn-sm" to={link({after:d.next})}>다음 교환 목록</Link>}
    </section>
    <section className="ac-panel"><h2>리워드 상품과 재고</h2>
     <p className="ac-note">공개 상품의 남은 재고가 {d.lowStock}개 이하면 표시해요. 예약 수량은 이미 재고에서 빠져 있어요.</p>

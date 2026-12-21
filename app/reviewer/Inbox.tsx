@@ -3,7 +3,7 @@ import { Link } from '../router';
 import { ActionForm, Area, Field, Select } from '../phase02/forms';
 import { api, displayTime, type Notice } from '../phase02/model';
 import { DataState, useBusinessData } from '../business/model';
-import { caseKinds, caseStates, groups, noticeGroup, type ReviewerCase, type ReviewerProfile } from './model';
+import { caseKinds, caseStates, groups, type ReviewerCase, type ReviewerProfile } from './model';
 
 export function NoticeLink({notice:n}:{notice:Notice}){
  const to=n.kind.startsWith('reward_')?'/my/redemptions?id='+encodeURIComponent(n.subject):
@@ -13,20 +13,27 @@ export function NoticeLink({notice:n}:{notice:Notice}){
  return <Link to={to}>{n.message}</Link>;
 }
 export function Notifications({enabled,profile,query,revision,refresh}:{enabled:boolean;profile:ReviewerProfile;query:URLSearchParams;revision:number;refresh:()=>void}){
- const data=useBusinessData<Notice[]>('/reviewer/inbox',revision);
- const group=query.get('group')??'', campaign=query.get('campaign');
+ const group=query.get('group')||'all',campaign=query.get('campaign'),after=query.get('after');
+ const scope=new URLSearchParams({group});
+ if(campaign!==null)scope.set('campaign',campaign);
+ const params=new URLSearchParams(scope);
+ if(after)params.set('after',after);
+ params.set('paged','1');
+ const data=useBusinessData<{rows:Notice[];next:string|null}>('/reviewer/inbox?'+params,revision);
  const names={all:'전체',unread:'읽지 않음',...groups};
  return <><h1>리뷰어 알림</h1><div className="rv-tags">{Object.entries(names).map(([tag,name])=><Link key={tag}
-   to={'/my/notifications?group='+tag+(campaign?'&campaign='+campaign:'')} aria-current={(group||'all')===tag?'page':undefined}>{name}</Link>)}
+   to={'/my/notifications?group='+tag+(campaign?'&campaign='+encodeURIComponent(campaign):'')} aria-current={(group||'all')===tag?'page':undefined}>{name}</Link>)}
    {campaign&&<Link to="/my/notifications">전체 캠페인 알림</Link>}</div>
-  <DataState state={data} retry={refresh}>{rows=>{
-   const filtered=rows.filter(n=>(!campaign||n.subject===campaign)&&(group==='unread'?!n.read_at:!group||group==='all'||noticeGroup(n.kind)===group));
+  {after&&<p><Link to={'/my/notifications?'+scope}>최신 알림</Link></p>}
+  <DataState state={data} retry={refresh}>{({rows:filtered,next})=>{
    return <>
-     {rows.some(n=>!n.read_at)&&<ActionForm button="모두 읽음" run={()=>api('/reviewer/inbox/read-all',{})} onDone={refresh}>{null}</ActionForm>}
+     {filtered.some(n=>!n.read_at)&&<ActionForm button={group==='all'&&!campaign?'모두 읽음':'선택한 범위 모두 읽음'}
+       run={()=>api('/reviewer/inbox/read-all',{group,campaign})} onDone={refresh}>{null}</ActionForm>}
      {!filtered.length&&<p className="rv-empty">표시할 알림이 없어요.</p>}
      <ul className="rv-list">{filtered.map(n=><li key={n.id}><NoticeLink notice={n}/> <small>{displayTime(n.created_at)} · {n.read_at?'읽음':'새 알림'}</small>
        {!n.read_at&&<ActionForm button="읽음" run={()=>api('/me/notifications/'+n.id+'/read',{})} onDone={refresh}>{null}</ActionForm>}
      </li>)}</ul>
+     {next&&<Link className="btn btn-sm" to={'/my/notifications?'+scope+'&after='+next}>이전 알림</Link>}
    </>;
   }}</DataState>
   <section className="card p2-panel"><h2>알림 수신 설정</h2>{!enabled?<p className="notice warn">활동 알림이 모두 꺼져 있어요. <Link to="/account">계정 설정</Link>에서 켜면 아래 선택이 적용돼요.</p>:

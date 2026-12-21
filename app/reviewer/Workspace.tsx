@@ -162,7 +162,7 @@ export default function Workspace({path,query,revision,refresh,account}:{path:st
    path==='/my/support'?<Support query={query} revision={revision} refresh={refresh}/>:
    path==='/rewards'?<RewardShop revision={revision} refresh={refresh}/>:
    path.startsWith('/rewards/')?<RewardDetail id={path.split('/')[2]} revision={revision} refresh={refresh}/>:
-   path==='/my/redemptions'?<Redemptions id={query.get('id')} revision={revision} refresh={refresh}/>:
+   path==='/my/redemptions'?<Redemptions query={query} revision={revision} refresh={refresh}/>:
    <DataState state={dashboard} retry={refresh}>{data=>{
      if(path==='/my/profile')return <Profile profile={data.profile} refresh={refresh}/>;
      if(path==='/my/stats')return <StatsPage data={data} query={query}/>;

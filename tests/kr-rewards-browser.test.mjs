@@ -50,8 +50,23 @@ test('Chromium · 리뷰 승인부터 취소·반려 환급, 디지털 지급, �
  await ops.text('재고 기록 합계 1개');
  await second.open('/rewards');
  await second.text('스탬프 3개 부족');
+ // Keep a shop open while the operator changes the offer without increasing its cost.
+ await reader.open('/rewards');
+ await reader.text('다원 산책권');
+ await ops.open(consolePath);
+ await ops.choose('상품 수정','summary');
+ await ops.fields({name:'다원 주말 산책권'},'details[open] form');
+ await ops.choose('상품 저장');
+ await ops.text('다원 주말 산책권');
+ await reader.choose('스탬프 3개로 교환');
+ await reader.text('상품 정보가 바뀌었어요.');
+ assert.equal(reader.errors.shift(),'409 /api/v1/reviewer/rewards/tea/redeem');
+ assert.equal((await dashboard()).balance,3);
+ assert.equal((await db.query('SELECT * FROM reward_redemptions')).rowCount,0);
+ await reader.choose('최신 상품 확인');
+ await reader.text('다원 주말 산책권');
  async function redeem(sweep=false){
-  await reader.open('/rewards');
+  if(!sweep)await reader.open('/rewards');
   await reader.text('재고 1개');
   if(sweep)await reader.sweep('shop','.rv-reward-foot button');
   await reader.choose('스탬프 3개로 교환');
@@ -95,6 +110,18 @@ test('Chromium · 리뷰 승인부터 취소·반려 환급, 디지털 지급, �
  await ops.sweep('fulfill','form:has(input[name=voucher]) button');
  await ops.choose('지급 완료로 처리');
  await ops.text('지급 누계 1개');
+ // A busy activity feed must not bury an older reward or inherit its read status.
+ await db.query(`INSERT INTO notifications(id,account_id,kind,subject,message)
+   SELECT gen_random_uuid(),account_id,'review_due',gen_random_uuid()::text,'기한 안내'
+   FROM reward_redemptions CROSS JOIN generate_series(1,101) WHERE id=$1`,[final]);
+ await reader.open('/my/notifications?group=activity');
+ await reader.choose('이전 알림','a');
+ await reader.text('최신 알림');
+ await reader.text('기한 안내');
+ await reader.choose('보상과 업적','a');
+ await reader.choose('선택한 범위 모두 읽음');
+ await reader.check('!document.body.innerText.includes("선택한 범위 모두 읽음") && document.querySelector(".rv-list small")?.innerText.includes("읽음")','reward read scope');
+ assert.equal((await db.query("SELECT * FROM notifications WHERE message='기한 안내' AND read_at IS NULL")).rowCount,101);
  await reader.open(notices);
  await reader.choose('교환이 완료됐어요','a',true);
  await reader.text('쿠폰 번호 30초 보기');
