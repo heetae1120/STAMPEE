@@ -1,10 +1,14 @@
 # STAMPY 스탬피
 
-## 국내 상용화 7단계 재검증 · 역할별 메뉴와 인증 오류 복구
+## 국내 상용화 8단계 · 외부 비공개 베타 준비
+
+[8단계 검증 결과](docs/KR_STAGE_8_RECHECK.md) · [정책 검토용 워드 파일](docs/BETA_POLICY_WORKSHEET.docx) · [운영자 결정표와 검토 문안](docs/BETA_POLICY_DRAFTS.md) · [외부 설정 순서](docs/EXTERNAL_SETUP_REQUIRED.md)
+
+현재 발신 도메인이 없고 운영 정책은 초안이다. 관리자의 **시스템·연동 상태 → 외부 초대 준비**에서 인증메일 집계와 정책 초안을 확인할 수 있다. 아래 실습은 개인 PC의 가상 수신함을 사용한다.
 
 **로컬 실습 가능 · 외부 초대와 배포 보류**. [7단계 재검증과 실행 명령](docs/KR_STAGE_7_RECHECK.md) · [6단계 이관과 복원](docs/KR_STAGE_6_RECHECK.md) · [세 역할로 직접 사용하기](docs/BETA_READINESS.md) · [변경 전후 PC와 모바일](docs/UI_UX_AUDIT.md#7단계-재검증) · [모바일 검사](docs/MOBILE_QA_REPORT.md)
 
-Node.js 24와 Docker Compose v2를 준비한다. `feature/kr-stage-7-ux-recheck` 작업 폴더에서 외부 서비스 설정이 없는 셸로 실행한다.
+Node.js 24와 Docker Compose v2를 준비한다. `feature/kr-stage-8-private-beta-recheck` 작업 폴더에서 외부 서비스 설정이 없는 셸로 실행한다.
 
 ```sh
 npm ci
@@ -123,7 +127,7 @@ npm run members:start
 
 **범위** · 이메일 확인과 비밀번호 검증은 로컬 GoTrue, 세션과 회원 정보는 PostgreSQL을 사용한다. 메일은 비공개 파일로만 전달한다. 외부 메일 발송과 공개 배포는 별도 단계다. 호스트 주소는 항상 `127.0.0.1`을 사용한다. 다른 PC나 휴대폰에서는 이 주소로 접속할 수 없다. 기존 Pages 데모는 `npm run serve` 후 `http://127.0.0.1:8080/STAMPY/`에서 별도로 확인한다. 회원 서버와 데이터를 주고받지 않는다.
 
-개발 검증은 Chromium 경로를 `STAMPY_CHROME`에 지정하고 `npm run test:members`로 실행한다. Windows의 기본 Chrome 설치 경로는 자동 인식한다. 자동 검사용 포트 3601·3610·55446·59986은 비워 둔다. 아래 문단은 이전 개발 단계의 실행 방법이다.
+개발 검증은 Chromium 경로를 `STAMPY_CHROME`에 지정하고 `npm run test:members`로 실행한다. Windows의 기본 Chrome 설치 경로는 자동 인식한다. 자동 검사용 포트 3601·3610·25446·25986은 비워 둔다. 아래 문단은 이전 개발 단계의 실행 방법이다.
 
 ## Phase 16–17 · 소셜 가입과 모집 1건 결제 시험
 

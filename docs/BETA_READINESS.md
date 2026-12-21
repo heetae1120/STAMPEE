@@ -6,12 +6,16 @@
 
 [7단계 화면 검사](KR_STAGE_7_RECHECK.md)에서 역할별 메뉴와 조회 실패 복구를, [6단계 재검증](KR_STAGE_6_RECHECK.md)에서 가입 초대, 별도 DB 이관, 복원과 차단 조건을 확인한다. `npm run check:beta`는 기본적으로 오프라인 구성만 점검하며 가입과 모집 공개 준비를 따로 판정한다.
 
+[8단계 검증 결과](KR_STAGE_8_RECHECK.md) · [정책 결정표](BETA_POLICY_DRAFTS.md) · [작성용 Word 문서](BETA_POLICY_WORKSHEET.docx)
+
+실습 관리자 로그인 후 **시스템·연동 상태 → 외부 초대 준비 → 베타 정책 초안 검토**에서 서비스·개인정보·마케팅 양식을 연다. 버전, 사유와 검토 중인 시행일을 입력해 새 초안으로 저장한다. 기존 초안은 문서 이력에서 수정한다. 검토가 끝날 때까지 승인·게시하지 않는다.
+
 ## 내 PC에서 세 역할 사용하기
 
 Node.js 24, Docker와 Compose v2가 필요하다. 외부 서비스 환경변수가 없는 터미널에서 저장소를 열고 다음 명령을 실행한다.
 
 ```sh
-git clone --branch feature/kr-stage-7-ux-recheck https://github.com/heetae1120/STAMPY.git STAMPY-beta
+git clone --branch feature/kr-stage-8-private-beta-recheck https://github.com/heetae1120/STAMPY.git STAMPY-beta
 cd STAMPY-beta
 npm ci
 npm run beta:preview

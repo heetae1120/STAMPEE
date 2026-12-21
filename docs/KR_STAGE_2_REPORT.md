@@ -23,7 +23,7 @@ React와 기존 디자인 토큰, 인증과 조직 권한, DB 스키마와 이�
 
 - Node.js 24, Docker Compose v2, 로컬 PostgreSQL 17, GoTrue, Linux Chromium. 회원과 증빙에는 합성 자료를 썼다. 초대·인증은 비공개 파일 수신함에서 확인했다.
 - `npm run members:start`는 3600번에서 결제와 소셜을 차단한다. `npm run journey:preview -- --owner`는 3500번에서 0원 프로모션을 실습한다. 두 환경은 별도 볼륨을 쓴다. 각 서버를 실행한 컴퓨터의 `127.0.0.1`에서만 접속한다.
-- `npm run test:campaigns`는 새 일회용 프로젝트를 만들고 3501·55444·59988번을 사용한다. 테스트 종료 시 자동 검사용 프로젝트만 정리한다. 수동 검수판에서 사용하는 최고관리자 초대는 쓰지 않는다.
+- `npm run test:campaigns`는 새 일회용 프로젝트를 만들고 3501·25444·25988번을 사용한다. 테스트 종료 시 자동 검사용 프로젝트만 정리한다. 수동 검수판에서 사용하는 최고관리자 초대는 쓰지 않는다.
 - 독립 검수는 `npm ci` 후 Chromium 실행 파일 경로를 `STAMPY_CHROME`에 지정해 실행한다. 통합 검수에는 Docker가 필요하다. 추가 회귀에는 `npm run build:production`, `npm run build:phase02`와 전용 로컬 인증 DB가 필요하다. 이번에는 가동 중인 `stampy-auth` 컨테이너에 격리 스키마를 만들었다. 새 환경은 포트를 확인한 뒤 `npm run auth:up`으로 준비한다.
 - `npm run test:journey`는 환경변수를 섞지 않도록 독립 브라우저와 안전 검사부터 실행한 뒤 별도 인증 실습 설정을 사용하는 기존 모의 소셜·카드 검사를 실행한다. 이 추가 회귀와 0원 실습의 거래 내역은 서로 분리돼 있다.
 
