@@ -1,3 +1,4 @@
+import {authMailHealth,invitationIssues} from './beta-readiness.mjs';
 import {workerPulse} from './worker-safety.mjs';
 import {authorized,paymentApproved,reviewedVersions} from './activation.mjs';
 import {can,requirePermission} from './admin-permissions.mjs';
@@ -52,10 +53,15 @@ export async function launchStatus(tx,actor){
   const beta=localBeta(c)||!!c.privateBeta;
   const grants=beta?(await rows(tx,`SELECT count(*)::int AS n FROM auth_links
     WHERE purpose=$1 AND expires_at>statement_timestamp()`,[c.privateBeta?'private-beta':'local-beta']))[0].n:0;
-  return {...signals,worker:pulse.state,seenAt:pulse.seen_at,...await controls(tx),policies,canStop:owner(actor),beta,grants,privateBeta:!!c.privateBeta,
+  const status={...signals,worker:pulse.state,seenAt:pulse.seen_at,...await controls(tx),policies,canStop:owner(actor),beta,grants,privateBeta:!!c.privateBeta,
     decisions:{total:list.length,approved:list.filter(x=>['approved','planned','active'].includes(x.state)).length},
     approvals:{signup:!beta&&authorized(c,'signup'),transactions:authorized(c,'transactions'),
       payment:paymentApproved(c),indexing:authorized(c,'indexing')}};
+  if(!c.privateBeta)return status;
+  const authMail=await authMailHealth(tx);
+  const issues=invitationIssues({...status,authMail});
+  if(!authorized(c,'signup'))issues.push('INVITATION_RELEASE');
+  return {...status,authMail,invitation:{local:!c.hosted,issues}};
 }
 
 function requireOwner(tx,actor){
@@ -79,5 +85,8 @@ export async function emergencyStop({tx,actor,b}){
 }
 export async function betaGrant({tx,actor,b}){
   requireOwner(tx,actor);
-  return changeGrant(tx,actor,b);
+  return changeGrant(tx,actor,b,async()=>{
+    const {invitation}=await launchStatus(tx,actor);
+    return invitation?.issues.length===0;
+  });
 }

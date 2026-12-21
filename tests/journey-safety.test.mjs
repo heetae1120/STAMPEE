@@ -12,6 +12,10 @@ import {paymentGateway} from '../server/commerce/gateway.mjs';
 test('Local only · fixed targets, independent namespaces, no hosted MOCK or environment overrides',()=>{
   const j=journeyTarget('journey'),qa=journeyTarget('qa-0123456789abcdef');
   for(const k of ['port','auth','pg','dir','namespace'])assert.notEqual(j[k],qa[k]);
+  const memberQA=journeyTarget('members-qa-0123456789abcdef');
+  const ports=[qa.auth,qa.pg,memberQA.auth,memberQA.pg];
+  assert.equal(new Set(ports).size,4);
+  assert(ports.every(port=>port>1024&&port<32768));
   assert.throws(()=>journeyTarget('../other'));
   for(const key of ['APP_ENV','DATABASE_URL','SUPABASE_URL','SUPABASE_AUTH_URL','TOSS_CLIENT_KEY','DOCKER_HOST'])
     assert.throws(()=>checkHost({[key]:'external'}));

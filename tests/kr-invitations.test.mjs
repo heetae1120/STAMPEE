@@ -5,6 +5,8 @@ import {lab,signup} from './helpers/identity.mjs';
 import {example,verify} from './helpers/compliance.mjs';
 import {setup,desk,shop,offer,prepare,directory} from './helpers/commerce.mjs';
 import {standardCampaign} from './helpers/server.mjs';
+import {changeGrant} from '../server/local-beta.mjs';
+import {security} from '../server/auth/security.mjs';
 import {config} from '../server/config.mjs';
 
 const invite='/admin/console/operations/beta';
@@ -156,4 +158,73 @@ test('탈퇴한 초대 회원의 세션과 같은 주소의 재초대를 차단�
  await r('leaving','/me',undefined,401);
  await r('leaving','/auth/login',{email:b.email,password:b.password},401);
  await r('ops',invite,{role:b.role,email:b.email,action:'allow'},409);
+});
+
+test('베타 정책 양식은 관리자 전용이며 저장한 미확정 초안은 덮어쓰거나 승인·공개할 수 없다',async t=>{
+ const {request:r,runtime,admin}=await lab(t);
+ const path='/admin/console/policies';
+ await admin();
+ assert.equal((await r('ops',path)).betaDrafts,undefined);
+ runtime.privateBeta=true;
+ const {betaDrafts}=await r('ops',path);
+ assert.deepEqual(betaDrafts.map(d=>d.policy),['service','privacy','marketing']);
+ for(const draft of betaDrafts){
+   const b={...draft,version:'pilot-v1',reason:'가상 검토',impact:draft.policy==='marketing'?'optional':'notice',
+     effective:'2030-01-01',action:'draft',fromBetaTemplate:true};
+   await r('ops',path,b);
+   assert.equal((await r('ops',path,{...b,body:'대체 시도'},409)).code,'VERSION_CONFLICT');
+   for(const action of ['approve','publish'])
+     assert.equal((await r('ops',path,{...b,action},409)).code,'POLICY_INCOMPLETE');
+ }
+ const saved=(await r('ops',path)).policies.filter(p=>p.version==='pilot-v1');
+ assert.equal(saved.length,3);
+ assert(saved.every(p=>p.status==='draft'&&p.body.includes('[[')&&!p.approved_by));
+ const publicDocs=await r('guest','/policies');
+ assert(!JSON.stringify(publicDocs).includes('pilot-v1'));
+ assert.equal(publicDocs.betaDrafts,undefined);
+});
+
+test('인증메일 도착과 지연, 중복 결과, 반송과 발송 실패를 시도 단위로 집계한다',async t=>{
+ const {request:r,db,runtime,admin}=await lab(t);
+ runtime.privateBeta=true;
+ await admin();
+ const summary=async()=> (await r('ops','/admin/console/operations')).launch;
+ const before=await summary();
+ assert.deepEqual(before.authMail,{local:1,accepted:0,delivered:0,issues:0});
+ assert(before.invitation.local&&before.invitation.issues.includes('INVITATION_RELEASE'));
+ const send=async(state,age,...events)=>{
+   const {rows:[{id}]}=await db.query(`INSERT INTO delivery_attempts(template,state,updated_at)
+     VALUES('verify',$1,now()-$2::interval) RETURNING id`,[state,age]);
+   for(const event of events)await db.query(`INSERT INTO auth_mail_results(event_digest,delivery_id,outcome)
+     VALUES(gen_random_uuid()::text,$1,$2) ON CONFLICT DO NOTHING`,[id,event]);
+ };
+ await send('accepted','2 minutes','delivered','delivered','delivery_delayed');
+ await send('accepted','4 minutes','bounced','delivered','complained');
+ await send('accepted','12 minutes');
+ await send('accepted','1 minute','delivery_delayed');
+ await send('accepted','1 minute');
+ await send('failed','1 hour');
+ await send('unknown','1 hour');
+ await send('sending','6 minutes');
+ await send('failed','2 days');
+ const after=await summary();
+ assert.deepEqual(after.authMail,{local:1,accepted:5,delivered:1,issues:6});
+ assert(after.invitation.issues.includes('AUTH_MAIL'));
+ assert.equal(after.mailIssues,0);
+});
+
+test('호스팅 초대는 발급 직전 준비 상태를 검사하고 발송 대상에서 빠진 주소도 철회할 수 있다',async t=>{
+ const {db,admin,runtime}=await lab(t);
+ const operator=await admin();
+ const b={role:'reviewer',action:'allow',email:randomUUID()+'@example.org'};
+ const invoke=(action,allowed,check)=>db.transaction(tx=>changeGrant({...tx,
+   runtime:{privateBeta:true,hosted:true},vault:security(runtime,process.env),
+   betaRecipient:()=>allowed},operator,{...b,action},check));
+ await assert.rejects(invoke('allow',true),{code:'BETA_NOT_READY'});
+ await assert.rejects(invoke('allow',true,async()=>false),{code:'BETA_NOT_READY'});
+ await assert.rejects(invoke('allow',false,async()=>true),{code:'EMAIL'});
+ const {code}=await invoke('allow',true,async()=>true);
+ assert.equal(code.length,32);
+ await invoke('revoke',false,async()=>assert.fail('revoke must be available while paused'));
+ assert.equal((await db.query("SELECT 1 FROM auth_links WHERE purpose='private-beta'")).rowCount,0);
 });

@@ -11,19 +11,23 @@ export function localBeta(c){
 function key(tx,email){
   return tx.vault.digest('local-beta:'+email);
 }
-export async function changeGrant(tx,actor,b){
+export async function changeGrant(tx,actor,b,ready){
   const privateBeta=tx.runtime.privateBeta===true;
   requireThat(privateBeta||localBeta(tx.runtime),'제한 가입 실습에서만 사용할 수 있어요.',403,'BETA_DISABLED');
   const action=choice(b.action,'action',['allow','revoke']);
   const role=choice(b.role,'role',['business','reviewer']);
   const email=address(b.email);
-  requireThat((tx.runtime.hosted?tx.betaRecipient?.(email):email.endsWith('@stampy.test'))&&email!=='owner@stampy.test','실습 회원용 주소를 확인해 주세요.',422,'EMAIL');
+  requireThat((tx.runtime.hosted?(action==='revoke'||tx.betaRecipient?.(email)):email.endsWith('@stampy.test'))&&email!=='owner@stampy.test','초대 대상 이메일을 확인해 주세요.',422,'EMAIL');
   const digest=key(tx,email);
   const purpose=privateBeta?'private-beta':'local-beta';
   // A new approval must recheck membership after any concurrent signup commits.
   await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',[digest]);
   if(action==='allow'){
     await guard(tx,'signup');
+    // Recheck after waiting for the address lock. Revocation stays available
+    // during an incident or after an address leaves the mail allowlist.
+    if(privateBeta&&tx.runtime.hosted)
+      requireThat(await ready?.(),'시스템과 메일 상태를 확인한 뒤 초대를 다시 승인하세요.',409,'BETA_NOT_READY');
     requireThat(!(await tx.query('SELECT 1 FROM members WHERE email=$1',[email])).rowCount,
       '이미 등록된 회원이에요.',409,'DUPLICATE');
     // The keyed digest is lookup-only. Never store the address in the grant or its audit event.

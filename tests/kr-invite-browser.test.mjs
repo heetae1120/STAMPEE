@@ -31,6 +31,17 @@ test('초대 발급부터 두 유형 가입, 재기동과 계정 간 권한까�
    return code;
  };
  await ops.open('/admin/operations');
+ await ops.text('로컬 실습 전용');
+ await ops.text('로컬 수신함 1건');
+ await ops.choose('베타 정책 초안 검토','a');
+ await ops.text('비공개 베타 검토용 초안');
+ assert.equal(await ops.js("document.querySelectorAll('[data-template]').length"),3);
+ await ops.click('[data-template=privacy] summary');
+ await ops.sweep('정책 검토 초안','[data-template=privacy] button');
+ await ops.fields({version:'pilot-check',reason:'합성 문안 검토',effective:'2030-01-01'},'[data-template=privacy]');
+ await ops.click('[data-template=privacy] button');
+ await ops.text('pilot-check · 초안');
+ await ops.open('/admin/operations');
  const first=await issue(form.email,form.role);
  await ops.sweep('invitation','.ac-invite button');
  await ops.choose('비공개 베타 초대','summary',true);
@@ -46,6 +57,7 @@ test('초대 발급부터 두 유형 가입, 재기동과 계정 간 권한까�
    assert(code!==first);
    await ops.choose('전달 완료 · 코드 숨기기');
    await person.signup(role==='business',role==='business'?'연습담당':'연습체험',false,code);
+   await person.denied('/admin/console/policies',403,'FORBIDDEN');
    await person.denied('/admin/console/operations',403,'FORBIDDEN');
    await guest.denied('/auth/signup',403,'BETA_REQUIRED',{...form,email,role,code});
  }

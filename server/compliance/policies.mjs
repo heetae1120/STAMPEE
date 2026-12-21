@@ -1,3 +1,4 @@
+import {betaDrafts,unfinished} from './beta-drafts.mjs';
 import {one,audit} from '../records.mjs';
 import {requireThat,choice,text,yes,channels} from '../validation.mjs';
 import {rows,secure,access} from './common.mjs';
@@ -49,7 +50,7 @@ export async function reaccept(tx,s,b){
 }
 export async function listPolicies({tx}){
   secure(tx);
-  return {policies:await rows(tx,'SELECT *,effective_on::text AS effective FROM policy_versions ORDER BY created_at DESC,policy'),
+  return {betaDrafts:tx.runtime?.privateBeta?betaDrafts:undefined,policies:await rows(tx,'SELECT *,effective_on::text AS effective FROM policy_versions ORDER BY created_at DESC,policy'),
     rules:await channelRules(tx)};
 }
 export async function editPolicy({tx,actor,b}){
@@ -61,6 +62,11 @@ export async function editPolicy({tx,actor,b}){
   await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',['policy:'+name]);
   const previous=await one(tx,"SELECT * FROM policy_versions WHERE policy=$1 AND status='published' ORDER BY published_at DESC LIMIT 1",[name]);
   if(action==='draft'){
+    if(b.fromBetaTemplate===true){
+      requireThat(tx.runtime?.privateBeta&&betaDrafts.some(d=>d.policy===name),'베타 검토 문서를 확인하세요.',403);
+      requireThat(!(await rows(tx,'SELECT 1 FROM policy_versions WHERE policy=$1 AND version=$2',[name,v])).length,
+        '이미 사용 중인 버전이에요. 문서 이력에서 기존 초안을 수정하세요.',409,'VERSION_CONFLICT');
+    }
     const impact=choice(b.impact,'impact',name==='marketing'?['optional']:['notice','preserve','reconsent']);
     const day=text(b.effective,'effective',10);
     requireThat(/^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day,'시행일을 확인하세요.',422);
@@ -72,6 +78,7 @@ export async function editPolicy({tx,actor,b}){
     requireThat(result.rows.length,'이미 승인되었거나 게시된 버전입니다.');
   }else{
     const row=await one(tx,'SELECT * FROM policy_versions WHERE policy=$1 AND version=$2 FOR UPDATE',[name,v]);
+    requireThat(!unfinished(row),'이중 대괄호로 표시한 미확정 항목을 모두 검토해 주세요.',409,'POLICY_INCOMPLETE');
     requireThat(row.previous===previous.version,'기준 버전이 변경됐습니다.');
     if(action==='approve'){
       requireThat(row.status==='draft','초안만 승인할 수 있습니다.');

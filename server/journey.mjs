@@ -5,9 +5,11 @@ export function journeyTarget(name){
   const qa=/^(?:members-)?qa-[a-f0-9]{16}$/.test(name);
   if(typeof name!=='string'||!qa&&!['journey','members','beta'].includes(name))throw Error('Unknown local lab');
   const members=name==='members'||name.startsWith('members-qa-');
+  // Keep disposable QA listeners below Linux's default ephemeral range.
+  // Outbound DB connections can otherwise hold these ports in TIME_WAIT.
   const [port,pg,auth,namespace]=name==='beta'?[3700,55447,59985,'beta_']:members
-    ? (qa?[3601,55446,59986,'members_qa_']:[3600,55445,59987,'members_'])
-    : (qa?[3501,55444,59988,'qa_']:[3500,55443,59989,'journey_']);
+    ? (qa?[3601,25446,25986,'members_qa_']:[3600,55445,59987,'members_'])
+    : (qa?[3501,25444,25988,'qa_']:[3500,55443,59989,'journey_']);
   return {port,pg,auth,dir:'.stampy-local/'+name,namespace,members,
     authUrl:'http://127.0.0.1:'+auth,origin:'http://127.0.0.1:'+port};
 }

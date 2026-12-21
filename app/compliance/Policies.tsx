@@ -25,11 +25,28 @@ export default function Policies(){
  </div>;
 }
 type Managed=Doc&{status:string;reason:string;audience:string;effective:string;created_at:string;approved_by:string};
+type BetaDraft=Pick<Doc,'policy'|'title'|'body'>;
 type Rule={channel:keyof typeof channels;version:number;enabled:boolean;guidance:string;mission_type:string};
 const path=adminPath+'policies';
 export function PolicyAdmin({publish}:{publish:boolean}){
- return <View<{policies:Managed[];rules:Rule[]}> path={path}>{(d,refresh)=><>
+ return <View<{policies:Managed[];rules:Rule[];betaDrafts?:BetaDraft[]}> path={path}>{(d,refresh)=><>
   <h1>정책 문서 및 버전 관리</h1><p>게시 전 사업자 정보, 개인정보 처리 범위, 시행일과 승인 근거를 확인하세요. 가입에 필요한 서비스·개인정보·마케팅 문서는 각각 등록합니다.</p>
+  {d.betaDrafts&&<section className="ac-beta-drafts"><h2>비공개 베타 검토용 초안</h2>
+   <p>이중 대괄호 부분은 운영자가 결정해야 해요. 새 버전으로 저장한 뒤 문서 이력에서 수정하세요. 초안은 회원에게 공개되지 않아요.</p>
+   {d.betaDrafts.map(p=><details key={p.policy} data-template={p.policy}>
+     <summary>{p.title}</summary>
+     <ActionForm secondary button="새 검토 초안 저장" onDone={refresh} run={f=>api(path,{
+       ...Object.fromEntries(f),policy:p.policy,action:'draft',fromBetaTemplate:true
+     })}>
+       <Field name="title" label="제목" value={p.title} required/>
+       <Field name="version" label="새 버전 (영문·숫자·밑줄·하이픈)" required/>
+       <label>검토 문안<textarea name="body" rows={12} defaultValue={p.body} required/></label>
+       <Field name="reason" label="변경 사유" required/>
+       <Select name="impact" label="변경 영향" options={p.policy==='marketing'?{optional:'선택 동의'}:{notice:'개정 안내',reconsent:'필수 재동의',preserve:'기존 계약 보존'}}/>
+       <Field name="effective" type="date" label="검토 중인 시행 예정일" required/>
+     </ActionForm>
+   </details>)}
+  </section>}
   <section><h2>광고 및 리뷰 채널 기준</h2>
    {d.rules.map(r=><details key={r.channel}><summary>{channels[r.channel]} · v{r.version} · {r.enabled?'허용':'중지'}</summary>
     <p>{r.guidance}</p>
