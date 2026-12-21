@@ -266,8 +266,10 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           requireThat(permission,'이 작업을 할 권한이 없어요.',403,'PERMISSION_DENIED');
           requirePermission(actor,permission);
         }
-        // A status read or emergency stop must not first publish a scheduled campaign.
-        if(!path.startsWith('/admin/console/operations')&&(!hosted||auth)&&/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,campaignNow);
+        // Loading the console session or changing a stop switch must not itself
+        // publish a due reservation. Workers and campaign routes advance the clock.
+        const controlPath=/^\/admin\/console\/(session|operations|settings)(\/|$)/.test(path);
+        if(!controlPath&&(!hosted||auth)&&/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,campaignNow);
         if(auth&&req.method==='PATCH'&&['/reviewer/profile','/business/settings'].includes(path))
           await access(tx,actor.id,actor.organization_id??actor.id,path==='/reviewer/profile'?'account.profile':'account.organization');
         return item.fn({tx,actor,mode,m:path.match(item.pattern),b:body,req,res,query:url.searchParams,now});

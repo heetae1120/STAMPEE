@@ -1,3 +1,4 @@
+import {setTimeout as sleep} from 'node:timers/promises';
 import {quarantineCopy} from '../scripts/restore-rehearsal.mjs';
 import {assertWorkerTarget} from '../server/worker-safety.mjs';
 import {config} from '../server/config.mjs';
@@ -35,6 +36,7 @@ test('출시 점검 · 누락된 가입 중지 설정은 기본 차단하고 정
  await r('anon','/auth/signup',signup(),503);
  const d=await summary(r);
  assert.equal(d.controlsValid,false);
+ assert.deepEqual(d.switches.filter(s=>!s.valid).map(s=>s.key),['pause.signup']);
  await r('ops',stop,{reason,versions:d.versions},409);
  assert.equal((await db.query("SELECT value FROM platform_settings WHERE key='pause.orders'")).rows[0].value,false);
 });
@@ -171,4 +173,83 @@ test('복원 보호 · 원본 DB나 잘못 지정한 복원 대상에서는 세�
  url.pathname='/stampy_test_restore_'+randomUUID().replaceAll('-','');
  await assert.rejects(quarantineCopy(db,{...c,url:url.href},schema),/mismatch/);
  assert.equal((await db.query('SELECT 1 FROM login_sessions')).rowCount,1);
+});
+
+for(const route of ['/admin/console/session','/admin/console/settings','/admin/console/settings/pause.recruitment']){
+ test('중지 경로 재검증 · '+route+'에서 예약 공개와 권리 소진을 먼저 실행하지 않는다',async t=>{
+   const ctx=await setup(t),{request:r,clock,at,db}=ctx;
+   const c=await approve(ctx),order=await pay(ctx,c);
+   const p=shop+'orders/'+order.id;
+   await r('brand',p+'/publish',{});
+   clock.now=new Date(at(2));
+   if(route.endsWith('pause.recruitment')){
+     await r('ops',route,{version:1,value:true,reason:'모집 중지 훈련'},200,'PATCH');
+   }else await r('ops',route);
+   await freeze(r);
+   await r('brand',p);
+   const read=async()=> (await db.query(`SELECT c.state,r.state AS entitlement FROM campaigns c JOIN sale_rights r
+     ON r.campaign_id=c.id WHERE c.id=$1`,[c.id])).rows[0];
+   assert.deepEqual(await read(),{state:'scheduled',entitlement:'assigned'});
+   const current=await summary(r);
+   await r('ops','/admin/console/settings/pause.recruitment',
+     {version:current.versions['pause.recruitment'],value:false,reason:'모집만 재개'},200,'PATCH');
+   await r('brand',p);
+   assert.deepEqual(await read(),{state:'open',entitlement:'consumed'});
+   assert.equal((await r('visitor','/auth/status')).signupEnabled,false);
+ });
+}
+
+// Hold only the synthetic address's lock. Wait for the actual HTTP signup
+// to reach the lock before expiring the invitation or committing the stop.
+for(const scenario of ['기한 경과','가입 중지']){
+ test('초대 재검증 · 가입 요청이 허용 기록을 기다리는 중 '+scenario,async t=>{
+   const {db,request:r,raw,admin,runtime}=await lab(t);
+   await admin();
+   runtime.privateBeta=true;
+   const form={...signup(),email:randomUUID()+'@stampy.test'};
+   const allow={action:'allow',email:form.email,role:form.role};
+   const {code}=await r('ops',beta,allow);
+   assert.equal((await db.query("SELECT 1 FROM auth_links WHERE purpose='private-beta' AND expires_at-issued_at=interval '24 hours'")).rowCount,1);
+   let request;
+   await db.transaction(async tx=>{
+     await tx.query("SELECT pg_advisory_xact_lock(hashtext(digest)) FROM auth_links WHERE purpose='private-beta'");
+     request=raw('guest','/auth/signup',{...form,code});
+     const deadline=Date.now()+5000;
+     while(!(await tx.query(`SELECT 1 FROM pg_locks WHERE locktype='advisory' AND NOT granted
+       AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`)).rowCount){
+       assert(Date.now()<deadline,'가입 요청의 잠금 대기 확인');
+       await sleep(10);
+     }
+     if(scenario==='기한 경과')
+       await tx.query("UPDATE auth_links SET expires_at=clock_timestamp() WHERE purpose='private-beta'");
+     else await freeze(r);
+   });
+   const result=await request;
+   assert.equal(result.status,scenario==='기한 경과'?403:503);
+   assert.equal((await result.json()).error.code,scenario==='기한 경과'?'BETA_REQUIRED':'PAUSED');
+   assert.equal((await db.query('SELECT 1 FROM members WHERE email=$1',[form.email])).rowCount,0);
+   if(scenario==='가입 중지'){
+     assert.equal((await summary(r)).grants,1);
+     await r('ops',beta,{...allow,action:'revoke'});
+   }
+   assert.equal((await summary(r)).grants,0);
+ });
+}
+
+test('운영 점검 재검증 · 거래 메일 지연과 처리 중단을 실제 작업 대상별로 구분한다',async t=>{
+ const {db,request:r,admin,member}=await lab(t);
+ await admin();
+ const {id}=await member('reader');
+ for(const [state,delay] of [['queued',11],['queued',-5],['sending',6],['sending',1],['held',15]]){
+   await db.query(`WITH n AS (
+     INSERT INTO notifications(id,account_id,kind,subject,message)
+       VALUES(gen_random_uuid(),$1,'reward_requested','test','가상 안내') RETURNING id)
+     INSERT INTO transaction_mail(notification_id,environment,template,state,due_at,changed_at)
+       SELECT id,'test','reward_requested',$2,now()-$3*interval '1 minute',now()-$3*interval '1 minute' FROM n`,[id,state,delay]);
+ }
+ const info=await r('ops',path);
+ assert.equal(info.launch.mailIssues,2);
+ assert.deepEqual(info.mailAttention.map(row=>row.state).sort(),['queued','sending']);
+ assert(info.mailAttention.every(row=>row.kind==='보상'));
+ assert(!JSON.stringify(info.mailAttention).includes(id));
 });

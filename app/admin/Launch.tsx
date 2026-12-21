@@ -11,13 +11,15 @@ export interface LaunchState {
   policies:{policy:keyof typeof policyLabels;ready:boolean}[];
   decisions:{approved:number;total:number};approvals:Record<keyof typeof approvalLabels,boolean>;
   canStop:boolean;controlsValid:boolean;stopped:boolean;versions:Record<string,number>;
-  switches:{key:string;label:string;applied:boolean}[];beta:boolean;privateBeta:boolean;grants:number;
+  switches:{key:string;label:string;applied:boolean;valid:boolean}[];beta:boolean;privateBeta:boolean;grants:number;
 }
 
 export function Launch({data:d,refresh,message,onResult}:{
   data:LaunchState;refresh:()=>void;message:string;onResult:(text:string)=>void
 }){
  const [code,setCode]=useState('');
+ const signup=d.switches.find(s=>s.key==='pause.signup');
+ const revokeOnly=!signup?.valid||signup.applied;
  return <>
   <div className="ac-head"><h2>출시 준비 점검</h2>
     <button className="btn btn-sm" onClick={refresh}>상태 확인</button></div>
@@ -39,6 +41,7 @@ export function Launch({data:d,refresh,message,onResult}:{
   {d.beta&&d.canStop&&<details>
     <summary>{d.privateBeta?'비공개 베타 초대':'제한 가입 실습'} · 허용 대기 {d.grants}건</summary>
     <p>초대할 이메일과 회원 유형을 지정하세요. 허용은 24시간 동안 한 번 유효해요. 가입 신청 후에는 철회할 수 없어요.</p>
+    {revokeOnly&&<p className="notice warn">신규 가입이 중지되어 허용을 추가할 수 없어요. 기존 허용만 철회할 수 있어요.</p>}
     <ConsoleForm button={d.privateBeta?'초대 승인 또는 철회':'가입 허용 설정 저장'} onDone={d.privateBeta?undefined:refresh} run={async f=>{
       setCode('');
       const result=await api<{code?:string}>('/admin/console/operations/beta',Object.fromEntries(f));
@@ -49,7 +52,7 @@ export function Launch({data:d,refresh,message,onResult}:{
       <label>{document.querySelector('meta[name="stampy-journey"]')?'실습 이메일 (@stampy.test)':'초대 이메일'}<input name="email" type="email" autoComplete="off" required maxLength={254}/></label>
       <label>회원 유형<select name="role" required defaultValue=""><option value="" disabled>유형 선택</option>
         <option value="business">브랜드</option><option value="reviewer">체험단</option></select></label>
-      <label>처리<select name="action" required><option value="allow">가입 허용</option><option value="revoke">허용 철회</option></select></label>
+      <label>처리<select name="action" required>{!revokeOnly&&<option value="allow">가입 허용</option>}<option value="revoke">허용 철회</option></select></label>
     </ConsoleForm>
     {code&&<div className="ac-invite"><p>초대받은 분에게만 아래 일회용 코드를 전달하세요. 메일은 자동 발송되지 않아요. 이 화면을 벗어나면 다시 볼 수 없어요.</p>
       <output data-invitation="">{code}</output>
@@ -60,7 +63,7 @@ export function Launch({data:d,refresh,message,onResult}:{
     <p>가입·모집·신청·주문·결제·리워드 교환과 선택 분석을 중지하고 점검 안내를 표시해요.
       기존 로그인과 내역 조회, 환급·환불 처리는 유지돼요.</p>
     <ul className="ac-rows">{d.switches.map(s=><li key={s.key}>{s.label}
-      <Badge tone={s.applied?'info':undefined}>{s.applied?'적용':'미적용'}</Badge></li>)}</ul>
+      <Badge tone={!s.valid?'bad':s.applied?'info':undefined}>{!s.valid?'설정 확인 필요':s.applied?'적용':'미적용'}</Badge></li>)}</ul>
     {!d.controlsValid?<p role="alert">설정 누락 또는 형식 오류가 있어요. DB 설정과 변경 이력을 대조하세요.</p>:
       d.canStop&&!d.stopped&&<ConsoleForm button="신규 접수 일괄 중지" confirm="신규 접수를 중지하고 점검 안내를 표시할까요? 재개할 때는 항목별 확인이 필요해요."
         onDone={refresh} run={async f=>{

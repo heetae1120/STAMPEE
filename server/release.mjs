@@ -1,4 +1,4 @@
-import {launchStatus,emergencyStop,betaGrant} from './launch.mjs';
+import {launchStatus,emergencyStop,betaGrant,mailAttentionWhere} from './launch.mjs';
 import {authorized} from './activation.mjs';
 import {readDecisions,recordDecision} from './decisions.mjs';
 import {can,requirePermission} from './admin-permissions.mjs';
@@ -62,7 +62,7 @@ async function operations({tx,actor,now}){
  const mail=await rows(tx,'SELECT state,count(*)::int AS count FROM transaction_mail WHERE environment=$1 GROUP BY state ORDER BY state',[runtime.mode]);
  const mailAttention=await rows(tx,`SELECT CASE WHEN template ~ '^(reward_|stamps_|sticker_)' THEN '보상'
    WHEN template ~ '^review_' THEN '리뷰' ELSE '서비스' END AS kind,state,attempts,changed_at
-   FROM transaction_mail WHERE environment=$1 AND state IN ('failed','unknown','bounced')
+   FROM transaction_mail WHERE environment=$1 AND ${mailAttentionWhere}
    ORDER BY changed_at DESC LIMIT 20`,[runtime.mode]);
  const jobs=await rows(tx,'SELECT kind,status,count(*)::int AS count FROM background_jobs GROUP BY kind,status ORDER BY kind,status');
  const recent=await rows(tx,"SELECT kind,attempts FROM background_jobs WHERE last_error IS NOT NULL ORDER BY run_at DESC LIMIT 8");

@@ -51,7 +51,7 @@ export function Operations(){
    {d.mail.length?d.mail.map(r=><p key={r.state}>{mailStates[r.state]} · {r.count}건</p>):<p>처리 이력 없음</p>}
    {d.mailAttention.length>0&&<>
      <h3>점검할 발송 기록 · 최근 20건</h3>
-     <p className="ac-note">접수 불명은 중복 발송을 막기 위해 자동으로 다시 보내지 않아요. 공급처 기록을 먼저 확인하세요. 실패는 발신 설정을 확인하고 반송은 발송 제한을 유지하세요.</p>
+     <p className="ac-note">예정 시각이 10분 넘게 지난 대기 건과 5분 넘게 처리 중인 건은 작업자와 접수 기록을 확인하세요. 접수 불명은 자동으로 다시 보내지 않아요. 공급처 기록을 먼저 확인하세요. 실패는 발신 설정을 확인하고 반송은 발송 제한을 유지하세요.</p>
      <ul className="ac-rows">{d.mailAttention.map((r,i)=><li key={i}>{r.kind} · {mailStates[r.state]} · {r.attempts}회 시도 · {date(r.changed_at)}</li>)}</ul>
    </>}
    <p>배포 대상 PDF 작업자 검증 대기</p>

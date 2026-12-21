@@ -37,7 +37,7 @@ export default function Settings({revision,refresh,session}:{revision:number;ref
   <h1 className="h1">운영 설정</h1>
   <p className="muted">정해진 항목만 바꿀 수 있어요. 바꿀 때마다 사유와 버전이 남아요.</p>
   {__HOSTED__&&<Decisions revision={revision} refresh={refresh} session={session}/>}
-  <DataState state={data} retry={refresh}>{rows=><section className="ac-panel"><ul className="ac-rows ac-inbox">{rows.map(s=><li key={s.key}>
+  <DataState state={data} retry={refresh}>{rows=><section className="ac-panel"><ul className="ac-rows ac-inbox">{rows.map(s=><li key={s.key+':'+s.version} data-setting={s.key}>
    <div className="ac-inbox-main"><p className="ac-inbox-title">{s.label} · {value(s)}</p>
     <p className="ac-note">{s.key} · 버전 {s.version}{s.updated_by?' · '+s.updated_by:''} · {displayTime(s.updated_at)}</p></div>
    {can(session,'settings.manage')&&<Disclosure className="ac-more" summary="변경">

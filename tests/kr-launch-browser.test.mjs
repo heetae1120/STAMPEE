@@ -46,11 +46,20 @@ test('제한 가입 실습 · 최고 관리자, 브랜드와 체험단 브라우
  await reader.denied('/admin/console/operations/stop',403,'FORBIDDEN',{reason:'drill'});
  await ops.open('/admin/operations');
  await ops.text('허용 대기 0건');
+ await grant('visitor','reviewer','allow',1);
  await ops.choose('신규 접수 관리','summary',true);
  await ops.fields({reason:'drill'},'details[open] form');
  await ops.sweep('stop','form:has([name=reason]) button');
  await ops.choose('신규 접수 일괄 중지');
  await ops.text('일괄 중지 중');
+ await ops.choose('신규 접수 관리','summary',true);
+ await ops.text('리워드 교환 중지');
+ await ops.choose('제한 가입 실습','summary',true);
+ await ops.text('기존 허용만 철회할 수 있어요.');
+ assert.equal(await ops.value('details[open] select[name=action]'),'revoke');
+ await ops.fields({email:'visitor@stampy.test',role:'reviewer'},'details[open] form');
+ await ops.choose('가입 허용 설정 저장');
+ await ops.text('허용 대기 0건');
  await guest.open('/signup?role=business');
  await guest.text('가입 준비 중');
  await guest.denied('/auth/signup',503,'PAUSED',{...signup(),email:'visitor@stampy.test'});
@@ -61,9 +70,29 @@ test('제한 가입 실습 · 최고 관리자, 브랜드와 체험단 브라우
  await reader.logout();
  await reader.login();
  await reader.has('.rv-profile');
+ // The stop survives a cold restart. Resume just one service, with a recorded reason.
+ for(const person of [guest,reader,brand,ops])await person.park();
+ await lab.stop();await lab.start();
+ await ops.open('/admin/operations');
+ await ops.text('일괄 중지 중');
+ await ops.open('/admin/settings');
+ const setting='[data-setting="reward.redemption_enabled"]';
+ await ops.click(setting+' details summary');
+ await ops.fields({value:true,reason:'교환만 재개하는 훈련'},setting+' form');
+ await ops.sweep('resume',setting+' form button');
+ await ops.choose('설정 저장');
+ await ops.text('리뷰어 리워드 교환 허용 · 켜짐');
+ await reader.open('/rewards');
+ await reader.text('지금 교환할 수 있는 리워드가 없어요');
+ assert(!await reader.js('document.body.innerText.includes("교환을 잠시 멈췄어요")'));
+ await guest.open('/signup');
+ await guest.text('가입 준비 중');
+ const pauses=await db.query("SELECT value FROM platform_settings WHERE key LIKE 'pause.%'");
+ assert.equal(pauses.rowCount,6);
+ assert(pauses.rows.every(s=>s.value===true));
  const {rows}=await db.query(`SELECT action,count(*)::int AS n FROM audit_events
    WHERE action LIKE 'beta.%' OR action='operations.stop' GROUP BY action`);
- assert.deepEqual(Object.fromEntries(rows.map(r=>[r.action,r.n])),{'beta.allow':3,'beta.revoke':1,'beta.signup':2,'operations.stop':1});
+ assert.deepEqual(Object.fromEntries(rows.map(r=>[r.action,r.n])),{'beta.allow':4,'beta.revoke':2,'beta.signup':2,'operations.stop':1});
  assert.equal((await db.query("SELECT 1 FROM members WHERE status='ACTIVE'")).rowCount,3);
  assert.equal((await db.query('SELECT 1 FROM sale_payments')).rowCount,0);
  for(const person of [guest,reader,brand,ops]){

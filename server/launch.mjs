@@ -10,10 +10,14 @@ import {audit} from './records.mjs';
 import {choice,requireThat} from './validation.mjs';
 
 // Fixed stop direction. Resumption requires a separate review of each versioned setting.
-const halted={
+export const halted=Object.freeze({
   'pause.signup':true,'pause.recruitment':true,'pause.orders':true,'pause.payment':true,
   'pause.tracking':true,'reward.redemption_enabled':false,'pause.maintenance':true
-};
+});
+// Both the aggregate and the redacted work list must use the same thresholds.
+export const mailAttentionWhere=`(state IN ('failed','unknown','bounced')
+  OR (state='sending' AND changed_at<now()-interval '5 minutes')
+  OR (state='queued' AND due_at<now()-interval '10 minutes'))`;
 const reasons={service:'서비스 장애',security:'보안 점검',integrity:'원장·거래 대조',drill:'중지 훈련'};
 const owner=actor=>can(actor,'settings.manage')&&actor.adminRoles.includes('SUPER_ADMIN');
 async function controls(tx,lock=false){
@@ -21,7 +25,11 @@ async function controls(tx,lock=false){
     WHERE key=ANY($1::text[]) ORDER BY key ${lock?'FOR UPDATE':''}`,[Object.keys(halted)]);
   const controlsValid=result.length===Object.keys(halted).length&&result.every(r=>typeof r.value==='boolean');
   const versions=Object.fromEntries(result.map(r=>[r.key,r.version]));
-  const switches=result.map(r=>({key:r.key,label:SETTINGS[r.key].label,applied:r.value===halted[r.key]}));
+  const switches=Object.keys(halted).map(key=>{
+    const row=result.find(r=>r.key===key);
+    const label=key==='reward.redemption_enabled'?'리워드 교환 중지':SETTINGS[key].label;
+    return {key,label,valid:typeof row?.value==='boolean',applied:row?.value===halted[key]};
+  });
   return {controlsValid,versions,switches,stopped:controlsValid&&switches.every(s=>s.applied)};
 }
 
@@ -37,13 +45,13 @@ export async function launchStatus(tx,actor){
     (SELECT count(*)::int FROM background_jobs WHERE status='pending'
       AND run_at<now()-interval '10 minutes' AND (lease_until IS NULL OR lease_until<=now())) AS overdue,
     (SELECT count(*)::int FROM transaction_mail WHERE environment=$1 AND
-      (state='sending' AND changed_at<now()-interval '5 minutes' OR state IN ('failed','unknown','bounced'))) AS "mailIssues"`,[c.mode]);
+      ${mailAttentionWhere}) AS "mailIssues"`,[c.mode]);
   const pulse=await workerPulse(tx);
   const policies=await signupReview(tx,reviewedVersions(c));
   const list=await decisions(tx);
   const beta=localBeta(c)||!!c.privateBeta;
   const grants=beta?(await rows(tx,`SELECT count(*)::int AS n FROM auth_links
-    WHERE purpose=$1 AND expires_at>now()`,[c.privateBeta?'private-beta':'local-beta']))[0].n:0;
+    WHERE purpose=$1 AND expires_at>statement_timestamp()`,[c.privateBeta?'private-beta':'local-beta']))[0].n:0;
   return {...signals,worker:pulse.state,seenAt:pulse.seen_at,...await controls(tx),policies,canStop:owner(actor),beta,grants,privateBeta:!!c.privateBeta,
     decisions:{total:list.length,approved:list.filter(x=>['approved','planned','active'].includes(x.state)).length},
     approvals:{signup:!beta&&authorized(c,'signup'),transactions:authorized(c,'transactions'),
