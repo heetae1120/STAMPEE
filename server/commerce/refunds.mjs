@@ -9,7 +9,9 @@ import {requirePermission} from '../admin-permissions.mjs';
 import {organization,saveVersion} from './catalog.mjs';
 import {alert,event,lockOrder,requireNoHold} from './orders.mjs';
 import {duration} from './pricing.mjs';
-import {publicationAllowed,entitlement,permittedChannels} from '../compliance/campaigns.mjs';
+import {permittedChannels} from '../compliance/campaigns.mjs';
+import {canApply} from './publication.mjs';
+import {guard} from '../measurement.mjs';
 
 const stages=['unpaid','before','open','closed','selected','experience','reviews','completed','shortfall','brand','reviewer','system'];
 export function policy(ctx){
@@ -145,12 +147,13 @@ export async function syncRefunds(db,id,r,now,mode,version){
   if(full){
    await tx.query("UPDATE coupon_claims SET state='refunded',changed_at=$2 WHERE quote_id=$1",[o.quote_id,now]);
    await tx.query('UPDATE sale_rights SET state=$2 WHERE order_id=$1',[id,used?'review_required':'revoked']);
+   if(!used)await tx.query("UPDATE sale_alerts SET resolved_at=$2 WHERE order_id=$1 AND kind='publication' AND resolved_at IS NULL",[id,now]);
    if(!used&&c.state==='scheduled'){
     await tx.query("UPDATE campaigns SET state='cancelled',version=version+1 WHERE id=$1",[c.id]);
     await audit(tx,f.operator_id,c.id,'campaign.state',c.id,'모집 전 전액 취소',{from:c.state,to:'cancelled'});
    }
   }
-  if(used||!['scheduled','approved'].includes(c.state))await alert(tx,o,'participants',now);
+  if(used||!['scheduled','approved','closed'].includes(c.state))await alert(tx,o,'participants',now);
   await event(tx,o,'refunded',f.operator_id,x.at,f.amount,f.id);
   await compare(tx,o,now);
   return true;
@@ -163,11 +166,12 @@ export async function response({tx,actor,m,b,now}){
  const note=text(b.reason,'reason',300);
  requireThat(['paid','partial','promotion'].includes(o.state)&&b.version===c.version&&info.shortage>0&&b.protect===true,'미달 인원, 기존 참여자 보호 및 최신 일정을 확인하세요.');
  if(['extend','reopen'].includes(action)){
+  await guard(tx,'recruitment');
+  requireThat(await canApply(tx,c,o.id),'결제와 구매 권리를 확인한 뒤 모집을 재개하세요.',409,'NO_ENTITLEMENT');
   const end=date(b.end,'end');
   const q=await one(tx,'SELECT snapshot FROM commerce_quotes WHERE id=$1',[o.quote_id]);
   requireThat(c.state===(action==='extend'?'open':'closed')&&Date.parse(end)>Math.max(Date.parse(now),+new Date(c.recruit_end))&&Date.parse(end)<+new Date(c.announce_at)
-   &&duration({...c,recruit_end:end})<=q.snapshot.input.days&&!info.selected&&publicationAllowed(await entitlement(tx,c.organization_id))&&await permittedChannels(tx,c.channels)
-   &&await oneRow(tx,"SELECT 1 FROM sale_rights WHERE order_id=$1 AND state='consumed'",[o.id]),'구매 기간과 발표 일정을 확인하세요.');
+   &&duration({...c,recruit_end:end})<=q.snapshot.input.days&&!info.selected&&await permittedChannels(tx,c.channels),'구매 기간과 발표 일정을 확인하세요.');
   await tx.query("UPDATE campaigns SET recruit_end=$2,state='open',version=version+1 WHERE id=$1",[c.id,end]);
  }
  if(action==='stop'){

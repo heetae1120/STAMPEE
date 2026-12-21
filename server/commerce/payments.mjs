@@ -55,11 +55,16 @@ export async function confirm({tx,actor,b,now}){
 export function matches(o,p,r){
  return r&&r.number===o.number&&r.key===p.payment_key&&r.total===o.total&&Number.isSafeInteger(r.balance)&&r.balance>=0&&r.balance<=o.total;
 }
+// A contradictory denial must not release the order for another charge.
+function confirmedFailure(o,p,r){
+ return r?.state==='failed'&&matches(o,p,r)&&r.balance===o.total&&r.approvedAt==null&&
+  (r.cancellations==null||Array.isArray(r.cancellations)&&r.cancellations.length===0);
+}
 async function finish(db,id,r,now,actor,mode){
  return db.transaction(async tx=>{
   const {o,c,p}=await lockOrder(tx,id,null,mode);
   if(o.state!=='processing')return {id,state:o.state};
-  if(r?.state==='failed'&&matches(o,p,r)){
+  if(confirmedFailure(o,p,r)){
    await tx.query("UPDATE sale_payments SET state='failed' WHERE order_id=$1",[id]);
    await tx.query("UPDATE sale_orders SET state='cancelled' WHERE id=$1",[id]);
    await tx.query("UPDATE coupon_claims SET state='released',changed_at=$2 WHERE quote_id=$1",[o.quote_id,now]);
@@ -107,7 +112,7 @@ export async function reconcile(db,gateway,id,now,actor=null){
     return {id,state:current.o.state,verified:false};
    });
   }
-  return {id,state:o.state,verified:r?.state==='failed'&&matches(o,p,r)};
+  return {id,state:o.state,verified:confirmedFailure(o,p,r)};
  }
  const verified=await syncRefunds(db,id,r,now,mode,version);
  const updated=await one(db,'SELECT state FROM sale_orders WHERE id=$1',[id]);

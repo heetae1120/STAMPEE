@@ -15,6 +15,7 @@ export const inboxSources = [
     SELECT o.id::text AS target,c.title,'미달 검토' AS detail,c.recruit_end AS since,
       '/admin/orders?id='||o.id AS link FROM sale_orders o JOIN campaigns c ON c.id=o.campaign_id
       WHERE o.mode=$1 AND c.state IN ('closed','selecting') AND o.state IN ('paid','partial','promotion')
+      AND EXISTS(SELECT 1 FROM sale_rights r WHERE r.order_id=o.id AND r.state='consumed')
       AND c.quota>(SELECT count(*) FROM applications a WHERE a.campaign_id=c.id AND
         CASE WHEN c.state='closed' THEN a.status NOT IN ('cancelled','excluded') ELSE a.status='selected' END)`},
   {kind:'verification',permission:'verification.review',label:'사업자 인증',sql:`

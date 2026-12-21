@@ -15,6 +15,14 @@ export async function permit(tx,c,next,now,id){
    LEFT JOIN sale_payments p ON p.order_id=o.id WHERE o.campaign_id=$1 AND o.organization_id=$2
    AND o.state IN ('paid','partial','promotion') AND ($3::uuid IS NULL OR o.id=$3) AND o.mode=$4 FOR UPDATE OF o,r`,[c.id,c.organization_id,id??null,tx.gateway?.mode]);
  if(!o)return false;
+ // A missed reservation never delivered recruitment. Close it without
+ // consuming the purchase or issuing an automatic refund.
+ if(next==='closed'&&c.state==='scheduled'&&Date.parse(now)>=+new Date(c.recruit_end)){
+  if(!trading(tx.mode,tx.gateway)||o.right_state!=='assigned')return false;
+  await tx.query("UPDATE sale_rights SET state='review_required' WHERE order_id=$1",[o.id]);
+  await alert(tx,o,'publication',now);
+  return true;
+ }
  const {input,campaign,product,policies,coupon}=o.snapshot;
  const current=await catalog(tx);
  const valid=o.mode===tx.gateway?.mode&&trading(tx.mode,tx.gateway)&&o.right_state==='assigned'
@@ -40,6 +48,8 @@ export async function permit(tx,c,next,now,id){
 }
 export async function publish({tx,actor,m,now}){
  const {o,c}=await lockOrder(tx,m[1],await buyer(tx,actor));
+ // A stale browser must not reopen the publication alert of a settled order.
+ requireThat(['paid','partial','promotion'].includes(o.state),'모집 권리가 있는 주문을 확인하세요.');
  if(c.state!=='approved'){
   if(['scheduled','open'].includes(c.state))requireThat(false,'이미 공개된 캠페인입니다.');
   await alert(tx,o,'publication',now);
@@ -51,9 +61,10 @@ export async function publish({tx,actor,m,now}){
  await audit(tx,actor.id,c.id,'campaign.state',c.id,'구매 후 공개 요청',{from:c.state,to:next,order:o.id});
  return {state:next};
 }
-export async function canApply(tx,c){
+export async function canApply(tx,c,orderId=null){
  return trading(tx.mode,tx.gateway)&&!await paymentHold(tx,c.id)&&publicationAllowed(await entitlement(tx,c.organization_id))&&!!await oneRow(tx,`SELECT 1 FROM sale_rights r
  JOIN sale_orders o ON o.id=r.order_id WHERE r.campaign_id=$1 AND r.state='consumed' AND o.mode=$2 AND o.state IN ('paid','partial','promotion')
+ AND ($3::uuid IS NULL OR o.id=$3)
  AND NOT EXISTS(SELECT 1 FROM sale_alerts a WHERE a.order_id=o.id AND a.kind IN ('refund','mismatch') AND a.resolved_at IS NULL)
- AND NOT EXISTS(SELECT 1 FROM sale_refunds f WHERE f.order_id=o.id AND f.state IN ('processing','unknown'))`,[c.id,tx.gateway.mode]);
+ AND NOT EXISTS(SELECT 1 FROM sale_refunds f WHERE f.order_id=o.id AND f.state IN ('processing','unknown'))`,[c.id,tx.gateway.mode,orderId]);
 }

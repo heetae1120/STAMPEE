@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {setup,approve,offer,prepare,pay,desk,shop} from './helpers/commerce.mjs';
 import {reconcile} from '../server/commerce/payments.mjs';
-import {kstDateText} from '../server/analytics/period.mjs';
+import {kstDateText,kstDay} from '../server/analytics/period.mjs';
 
 const request=amount=>({amount,key:randomUUID(),reason:'시험 일정 변경',cause:'brand'});
 const decide=(amount,campaign='approved')=>({action:'approve',amount,campaign,protect:true,reason:'기존 참여자 일정 유지'});
@@ -203,4 +203,105 @@ test('환불 처리와 재조회 경합 · 동일 취소가 먼저 반영돼도 
  assert.deepEqual(result,{verified:true,state:'succeeded'});
  assert.equal((await r('brand',path)).refunded,1000);
  assert.equal((await db.query("SELECT * FROM sale_events WHERE kind='refunded'")).rowCount,1);
+});
+
+test('예약 기한 경과 · 모집을 열지 못한 주문은 권리 소진 없이 마감하고 검토한다',async t=>{
+ const ctx=await setup(t),{request:r,db,clock,at}=ctx;
+ const c=await approve(ctx),o=await pay(ctx,c),path=shop+'orders/'+o.id;
+ await r('brand',path+'/publish',{});
+ clock.now=new Date(at(6));
+ const admin=desk+'orders/'+o.id;
+ const late=await r('ops',admin);
+ assert.equal(late.campaign_state,'closed');
+ assert.equal(late.entitlement,'review_required');
+ assert.deepEqual(late.alerts.map(a=>a.kind),['publication']);
+ assert.equal((await r('ops','/admin/console/inbox?kind=shortfall')).items.length,0);
+ await r('ops',admin+'/shortfall',{action:'reopen',protect:true,reason:'마감 후 확인',version:late.campaign_version,end:at(6.5)},409);
+ assert.equal((await db.query("SELECT 1 FROM sale_events WHERE kind='consumed'")).rowCount,0);
+ const f=await r('brand',path+'/refunds',request(o.total));
+ await r('ops',admin+'/refunds/'+f.id,decide(o.total,'closed'));
+ const refunded=await r('ops',admin);
+ assert.equal(refunded.entitlement,'revoked');
+ assert.deepEqual(refunded.alerts,[]);
+});
+
+test('예약 환불 · 시작을 차단한 뒤 전액 환불되면 공개 경고만 닫고 정산 차이는 유지한다',async t=>{
+ const ctx=await setup(t),{request:r,clock,at}=ctx;
+ const o=await pay(ctx,await approve(ctx)),path=shop+'orders/'+o.id,admin=desk+'orders/'+o.id;
+ await r('brand',path+'/publish',{});
+ const date=kstDateText(+clock.now);
+ await r('ops',desk+'statements',{rows:[{reference:'before',mode:'MOCK',number:o.number,approved:o.total,
+  cancelled:0,fee:0,expected:o.total,actual:o.total,due:date,received:date}]});
+ const f=await r('brand',path+'/refunds',request(o.total));
+ clock.now=new Date(at(1));
+ const blocked=await r('ops',admin);
+ assert.equal(blocked.campaign_state,'scheduled');
+ assert.deepEqual(blocked.alerts.map(a=>a.kind),['publication']);
+ await r('ops',admin+'/refunds/'+f.id,decide(o.total,'scheduled'));
+ await r('brand',path+'/publish',{},409);
+ const final=await r('ops',admin);
+ assert.equal(final.campaign_state,'cancelled');
+ assert.equal(final.entitlement,'revoked');
+ assert.deepEqual(final.alerts.map(a=>a.kind),['settlement']);
+ assert.equal((await r('ops',desk+'finance')).summary.net,0);
+});
+
+test('미달 대응 · 거래 불일치와 모집 중지 중에는 연장·재개를 보류하고 복구 뒤 한 번만 권리를 쓴다',async t=>{
+ const ctx=await setup(t),{request:r,db,clock,at,runtime}=ctx;
+ const o=await pay(ctx,await approve(ctx)),admin=desk+'orders/'+o.id;
+ await r('brand',shop+'orders/'+o.id+'/publish',{});
+ clock.now=new Date(at(1));
+ const {campaign_version:version}=await r('ops',admin);
+ const extend={action:'extend',version,end:at(6.2),protect:true,reason:'추가 모집'};
+ const lookup=runtime.gateway.reconcilePayment;
+ runtime.gateway.reconcilePayment=async order=>({...await lookup(order),balance:1});
+ assert.equal((await r('ops',admin+'/recover',{})).verified,false);
+ await r('ops',admin+'/shortfall',extend,409);
+ clock.now=new Date(at(6));
+ const closed=await r('ops',admin);
+ assert.equal(closed.campaign_state,'closed');
+ const reopen={...extend,action:'reopen',version:closed.campaign_version};
+ await r('ops',admin+'/shortfall',reopen,409);
+ runtime.gateway.reconcilePayment=lookup;
+ assert.equal((await r('ops',admin+'/recover',{})).verified,true);
+ const pause=value=>db.query("UPDATE platform_settings SET value=$1::jsonb WHERE key='pause.recruitment'",[value]);
+ await pause(true);
+ await r('ops',admin+'/shortfall',reopen,503);
+ await pause(false);
+ await r('ops',admin+'/shortfall',reopen);
+ assert.equal((await r('ops',admin)).campaign_state,'open');
+ assert.equal((await db.query("SELECT 1 FROM sale_events WHERE kind='consumed'")).rowCount,1);
+});
+
+test('승인 응답 · 취소 내역을 동반한 거절은 재결제 없이 조회로 복구한다',async t=>{
+ const ctx=await setup(t),{request:r,runtime,db}=ctx;
+ const c=await approve(ctx),{payment,path}=await prepare(ctx,c);
+ const confirm=runtime.gateway.confirmPayment;
+ runtime.gateway.confirmPayment=async(...args)=>({...await confirm(...args),state:'failed',balance:payment.amount-1,
+  cancellations:[{ref:'inconsistent',amount:1,at:ctx.at(0)}]});
+ assert.equal((await r('brand',shop+'confirm',payment)).state,'processing');
+ assert.equal((await r('brand',path)).entitlement,null);
+ await r('brand',shop+'orders',await offer(ctx,c),409);
+ assert.equal((await r('brand',path+'/recover',{})).state,'paid');
+ assert.equal((await r('brand',path)).entitlement,'assigned');
+ assert.equal((await db.query('SELECT 1 FROM simulated_pg')).rowCount,1);
+});
+
+test('한국 시각 자정 환불 · 일별 승인·환불과 주문일 기준 정산을 구분한다',async t=>{
+ const ctx=await setup(t),{request:r,clock}=ctx;
+ const o=await pay(ctx,await approve(ctx)),path=shop+'orders/'+o.id;
+ const midnight=kstDay(+clock.now)+86400000;
+ const f=await r('brand',path+'/refunds',request(3900));
+ clock.now=new Date(midnight);
+ await r('ops',desk+'orders/'+o.id+'/refunds/'+f.id,decide(3900));
+ const date=kstDateText(midnight);
+ await r('ops',desk+'statements',{rows:[{reference:'next-day',number:o.number,mode:'MOCK',approved:o.total,
+  cancelled:3900,fee:900,expected:49100,actual:49100,due:date,received:date}]});
+ const prior=await r('ops',desk+'finance?period=yesterday');
+ const today=await r('ops',desk+'finance?period=today');
+ assert.deepEqual([prior.summary.gross,prior.summary.refunded,prior.summary.net],[53900,0,53900]);
+ assert.deepEqual([today.summary.gross,today.summary.refunded,today.summary.net],[0,3900,-3900]);
+ assert.equal(today.settlements.length,0);
+ assert.deepEqual(prior.settlements.map(x=>[x.id,x.net,x.match]),[[o.id,50000,'일치']]);
+ assert.equal((await r('ops',desk+'finance?period=all')).summary.net,50000);
 });

@@ -108,7 +108,7 @@ export default function Callback(){
 }
 type Order={checkout_available:boolean;payment_hold:boolean;needs_lookup:boolean;refundable:number;hints?:{state:string;attempts:number;created_at:string}[];refund:string;refunded:number;reserved:number;refunds:Refund[];alerts?:{kind:string}[];campaign_version:number;evidence:string;
  progress:{target:number;applicants:number;valid:number;selected:number;completed:number;shortage:number;ended:boolean};id:string;number:string;mode:string;total:number;state:string;created_at:string;expires_at:string;snapshot:Snapshot;
- payment?:string;approved_amount?:number;receipt?:string;entitlement?:string;campaign_state:string;events:{kind:string;created_at:string;amount:number}[]};
+ consumed_at?:string|null;payment?:string;approved_amount?:number;receipt?:string;entitlement?:string;campaign_state:string;events:{kind:string;created_at:string;amount:number}[]};
 const labels:Record<string,string>={reviewing:'검토 중',requested:'요청 접수',advised:'안내 완료',succeeded:'환불 완료',rejected:'반려',refunding:'환불 승인',pending:'결제 대기',processing:'처리 중',paid:'결제 완료',cancelled:'취소',expired:'만료',promotion:'무료 프로모션',approved:'승인 확인',partial:'부분 환불',refunded:'전액 환불',
  review:'운영 검토 필요',lookup:'거래 조회',retry_refund:'환불 재처리',unexpected_approval:'승인 요청 기록 대조',mismatch:'거래 내역 불일치',refund:'환불 확인',settlement:'정산 차이',participants:'기존 참여자 보호',publication:'공개 조건 확인',payment:'승인 확인',webhook:'결제 알림 확인',
  created:'생성',confirming:'승인 중',unknown:'상태 확인 중',failed:'실패',assigned:'배정',consumed:'사용',revoked:'회수',review_required:'운영 검토',issued:'권리 발급',scheduled:'예약',open:'모집 중',closed:'마감'};
@@ -144,7 +144,7 @@ function Refunds({o,admin,refresh}:{o:Order;admin:boolean;refresh:()=>void}){
   <Select name="cause" label="유형" options={{other:'기타',brand:'브랜드 사정',reviewer:'리뷰어 사정',shortfall:'모집 미달',system:'시스템 오류'}}/>
   <Area name="reason" label="사유 (개인정보·계좌번호 입력 금지)" required/>
   <p>요청만으로 모집이 중단되거나 환불이 확정되지는 않습니다.</p></ActionForm></details>}
- {admin&&['paid','partial','promotion'].includes(o.state)&&s.shortage>0&&<details><summary>미달 대응</summary>
+ {admin&&o.entitlement==='consumed'&&['paid','partial','promotion'].includes(o.state)&&s.shortage>0&&<details><summary>미달 대응</summary>
   <ActionForm secondary button="대응 기록" onDone={refresh} run={f=>api(path+'/shortfall',{...Object.fromEntries(f),version:o.campaign_version,protect:f.has('protect'),end:f.get('end')?asKst(String(f.get('end'))):null})}>
   <Select name="action" label="조치" options={{coordinate:'일정 협의',extend:'기간 연장',reopen:'추가 모집',refund:'환불 검토',followup:'후속 캠페인 검토',stop:'신규 모집 중단'}}/>
   <Field name="end" label="새 마감일 (연장·추가 모집 시 한국 시간)" type="datetime-local"/>
@@ -160,7 +160,9 @@ function Detail({o,admin,refresh}:{o:Order;admin:boolean;refresh:()=>void}){
  <h2>{label(o.state)} · {o.mode}</h2><p>{o.number} · {date(o.created_at)}</p>
  <p>PG 처리 {label(o.payment)} · 권리 {label(o.entitlement)} · 캠페인 {label(o.campaign_state)}</p>
  {o.state==='processing'&&<p role="status">승인 결과를 확인하고 있어요. {o.checkout_available?'다시 결제하지 말고 아래에서 PG 상태를 재조회하세요.':'다시 결제하지 말고 운영자에게 주문번호를 알려 주세요.'}</p>}
- {o.entitlement==='review_required'&&<p role="status">운영자가 주문과 모집 조건을 확인 중이에요. 새로 결제하지 않아도 돼요.</p>}
+ {o.entitlement==='review_required'&&<p role="status">{o.campaign_state==='closed'&&!o.consumed_at?
+  '모집이 열리지 않은 채 기간이 끝났어요. 구매 권리는 사용되지 않았고 운영 검토가 필요해요.':
+  '운영자가 주문과 모집 조건을 확인 중이에요. 새로 결제하지 않아도 돼요.'}</p>}
  <Breakdown s={o.snapshot}/>
  {o.payment_hold&&<p role="alert">이 공고는 승인 내역을 확인 중이에요. 다시 결제하지 말고 운영자에게 주문번호를 알려 주세요.</p>}
  {!admin&&!o.payment_hold&&o.state==='pending'&&<>
