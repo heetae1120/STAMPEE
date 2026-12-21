@@ -20,17 +20,47 @@ export function checkHost(env){
 }
 function docker(args,env){
   try{return execFileSync('docker',args,{env,encoding:'utf8',stdio:['ignore','pipe','pipe'],windowsHide:true}).trim()}
-  catch{throw Error('Docker Desktop과 Compose v2, 로컬 포트 및 이미지 준비 상태를 확인하세요.') }
+  catch(error){
+    // Never print command arguments, environment or the daemon's raw response.
+    const message=String(error.stderr??'');
+    if(/port is already allocated|failed to bind|address already in use/i.test(message))
+      throw Error('실습 포트를 다른 프로세스에서 사용 중입니다.');
+    if(/network|iptables|endpoint/i.test(message))
+      throw Error('Docker 로컬 네트워크와 포트 연결 상태를 확인하세요.');
+    if(/unhealthy|dependency failed/i.test(message))
+      throw Error('로컬 DB와 인증 컨테이너의 준비 상태를 확인하세요.');
+    throw Error('Docker Desktop과 Compose v2, 로컬 포트 및 이미지 준비 상태를 확인하세요.');
+  }
 }
 function localDocker(){
   if(!/^(unix|npipe):\/\//.test(docker(['context','inspect','--format','{{.Endpoints.docker.Host}}'])))
     throw Error('로컬 Docker 엔진만 사용할 수 있습니다.');
 }
-async function free(port){
-  const probe=createServer();
+async function free(port,claim){
+  const probe=createServer(socket=>socket.destroy());
   try{probe.listen(port,'127.0.0.1');await once(probe,'listening')}
   catch{throw Error('이미 사용 중인 로컬 포트 '+port+' · 기존 프로세스를 확인하세요.')}
-  finally{if(probe.listening)probe.close()}
+  try{return await claim?.()}
+  finally{await new Promise(resolve=>probe.close(resolve))}
+}
+
+async function running(file){
+  const value=await readFile(file,'utf8');
+  if(!/^[1-9][0-9]{0,9}$/.test(value))throw Error('실행 기록을 확인하세요.');
+  try{process.kill(Number(value),0);return true}
+  catch(error){if(error.code==='ESRCH')return false;throw error}
+}
+
+// Reserve the app port while replacing a dead launcher's PID. Two starts
+// must never both take ownership of the same persistent member environment.
+export async function claimRun({dir,port}){
+  const file=dir+'/running';
+  await free(port,async()=>{
+    if(existsSync(file)&&await running(file))throw Error('이미 실행 중인 실습입니다.');
+    const temp=file+'.'+randomUUID();
+    await writeFile(temp,String(process.pid),privateFile);
+    try{await rename(temp,file)}finally{await rm(temp,{force:true})}
+  });
 }
 
 export async function setClock(j,value){
@@ -101,7 +131,14 @@ export async function journey({qa=false,owner=false,social=false,mockCard=false,
     if(!ready)throw Error('실습 서비스 시작 실패 '+script+' · 인증 설정과 DB 연결을 확인하세요.');
   }
   async function start(){
-    for(const port of [j.port,j.pg,j.auth])await free(port);
+    await free(j.port);
+    // A host crash can leave the two Compose services running. Only reuse
+    // containers belonging to the saved local project, on their exact ports.
+    const active=qa?[]:compose('ps','--status','running','--services').split(/\s+/);
+    for(const [id,inside,port] of [['identity-db','5432',j.pg],['identity','9999',j.auth]]){
+      if(!active.includes(id))await free(port);
+      else if(compose('port',id,inside)!=='127.0.0.1:'+port)throw Error('실습 포트 연결 불일치');
+    }
     compose('up','-d','--wait','--wait-timeout','100','--no-recreate');
     running=true;
     for(const [id,inside,outside] of [['identity','9999',j.auth],['identity-db','5432',j.pg]]){
@@ -175,10 +212,7 @@ async function main([action,...args]){
   if(action==='stop'){
     if(!existsSync(local.dir+'/keys.json'))return;
     if(existsSync(file)){
-      const pid=Number(await readFile(file,'utf8'));
-      let alive=true;
-      try{process.kill(pid,0)}catch(error){if(error.code==='ESRCH')alive=false;else throw error}
-      if(alive){
+      if(await running(file)){
         await writeFile(signal,'stop',{mode:0o600});
         for(let n=0;existsSync(file);n++){
           if(n>300)throw Error('실행 중인 실습 창을 확인하세요.');
@@ -194,7 +228,7 @@ async function main([action,...args]){
   }
   if(action!=='start'||args.some(a=>!['--owner','--social','--mock-card','--beta'].includes(a)))throw Error('지원하지 않는 명령입니다.');
   await mkdir(local.dir,{recursive:true,mode:0o700});
-  await writeFile(file,String(process.pid),privateFile);
+  await claimRun(local);
   let lab,exit=false;
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{exit=true});
   try{

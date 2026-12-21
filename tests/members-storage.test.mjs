@@ -4,7 +4,11 @@ import {PGlite} from '@electric-sql/pglite';
 import {migrate,seed} from '../server/db.mjs';
 import {ownProfile,saveProfile} from '../server/reviewer-profile.mjs';
 import {journeyTarget,campaignTime} from '../server/journey.mjs';
-import {journey} from '../scripts/journey.mjs';
+import {journey,claimRun} from '../scripts/journey.mjs';
+import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
 
 test('034 · old profile data survives migration and a repeat startup, stale saves roll back',async t=>{
   const db=await PGlite.create('memory://');
@@ -47,4 +51,20 @@ test('Members · distinct hosts, namespaces and storage, without lab clock or tr
   const real=new Date().toISOString();
   assert.equal(campaignTime(targets[0],real),real);
   for(const flag of ['owner','social','mockCard'])await assert.rejects(journey({members:true,[flag]:true}),/이메일 가입/);
+});
+
+test('Members · recover a stopped launcher without taking over a live or invalid run',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'stampy-start-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const local={dir,port:0},file=join(dir,'running');
+  const child=spawnSync(process.execPath,['-e','']);
+  assert.equal(child.status,0);
+  await writeFile(file,String(child.pid));
+  await claimRun(local);
+  assert.equal(await readFile(file,'utf8'),String(process.pid));
+  await assert.rejects(claimRun(local),/이미 실행 중/);
+  assert.equal(await readFile(file,'utf8'),String(process.pid));
+  await writeFile(file,'unknown');
+  await assert.rejects(claimRun(local),/실행 기록/);
+  assert.equal(await readFile(file,'utf8'),'unknown');
 });
