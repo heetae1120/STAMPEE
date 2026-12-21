@@ -1,5 +1,7 @@
 # 로컬 백업 및 복구
 
+[6단계 033·034 → 035 이관과 복원](KR_STAGE_6_RECHECK.md)은 `npm run test:cutover`로 재현한다. [접수 차단과 재로그인](FINAL_RECOVERY_DRILL.md)은 `npm run test:commercial-e2e`에 포함된다. 두 훈련 모두 로컬 합성 데이터에 한정한다.
+
 [로컬 PG](POSTGRESQL_MIGRATION_GUIDE.md)를 시작한 전용 셸에서 npm run backup:drill을 실행한다. scripts/backup-drill.mjs는 무작위 접미사의 두 새 DB를 생성한다. 가상 캠페인·승인·재고·원장을 넣고 pg_dump -Fc 결과를 .stampy-local/backups에 0600, 독점 생성으로 저장한다. pg_restore는 신규 대상에서만 실행한다. DB와 덤프는 기존 파일을 덮어쓰지 않는다.
 
 수동으로 반복할 때 SOURCE에는 로컬 실습 원본, TARGET에는 존재하지 않는 새 stampy_test_ 이름, FILE에는 새 비공개 경로만 지정한다.

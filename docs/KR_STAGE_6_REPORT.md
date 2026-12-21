@@ -2,6 +2,8 @@
 
 **내부 구현 및 로컬 검증 완료 · 실제 이관과 배포는 외부 승인 필요**
 
+> [6단계 재검증과 035 복원](KR_STAGE_6_RECHECK.md)을 먼저 확인한다. 아래의 033·034 기준점과 이관 순서는 최초 시험 기록이다. 실제 서버의 이관 시작 번호는 별도 확인이 필요하다.
+
 ## 기준과 변경 범위
 
 원격을 조회하고 `feature/kr-stage-5-launch-readiness`의 `e5315ef21f22f8ce43eed982047ff729feacfc1e`에서 `feature/kr-stage-6-7-infrastructure-ux`를 만들었다. 비교 기준인 `feature/phase-16-17-staging`의 원격 끝은 `8cae410a5575d03267d75569aef80f91878b5c55`였다. 실제 Render 실행 SHA는 미검증이다. 기존 AGENTS·CLAUDE·DESIGN·README와 국내 2~5단계 보고서, STAGING_IDENTITY, LAUNCH_ROADMAP, FINAL_BLOCKER_REGISTER를 참고했다. 기준 트리에 `docs/KR_STAGE_1_REPORT.md`가 없어 1단계는 로드맵, 회원 서버와 시험 코드로 대조했다.
