@@ -206,7 +206,7 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   await expect('SELECT state FROM sale_rights','consumed');
   console.log('15 · changes, approval, zero promotion, scheduled → open');
 
-  async function apply(person,index){
+  async function fillApplication(person,index){
     if(index){
       await person.open('/experiences');
       await person.choose(title,'a');
@@ -223,22 +223,26 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
       await person.sweep('application','#application-form form button');
     }else await person.fields({channel:'blog',channelUrl:'https://example.test/channel/'+index},'#application-form');
     await person.fields({message:'소식지를 읽고 싶어요',plan:'한 장면 기록',agree:true},'#application-form');
-    await person.choose('신청 제출');
+  }
+  const applicants=[first,second,third];
+  await Promise.all(applicants.map(fillApplication));
+  // Start all three submissions together, after every browser has a valid form.
+  await Promise.all(applicants.map(person=>person.choose('신청 제출')));
+  const [activity,rejected,withdrawn]=await Promise.all(applicants.map(async person=>{
     await person.choose('내 신청 확인','a');
     await person.text('신청 완료');
     await person.has('.rv-section h1');
     return person.js('location.pathname');
-  }
-  const activity=await apply(first,0);
+  }));
+  assert.equal(new Set([activity,rejected,withdrawn]).size,3);
+  await expect("SELECT count(DISTINCT reviewer_id)::int FROM applications WHERE status='applied'",3);
   const applicationId=activity.split('/').at(-1);
   const mine='/reviewer/applications/'+applicationId;
   await first.denied(publicPath+'/applications',409,'DUPLICATE',request);
   await first.denied('/admin/console/inbox',403,'FORBIDDEN');
-  const rejected=await apply(second,1);
   await second.denied(mine,404,'NOT_FOUND');
   await second.denied('/me/applications/'+applicationId+'/cancel',404,'NOT_FOUND',{});
   await other.denied('/business/applicants/'+applicationId+'/bookmark',404,'NOT_FOUND',{bookmarked:true});
-  await apply(third,2);
   await third.choose('신청 취소');
   await expect("SELECT count(*)::int FROM applications WHERE status='cancelled'",1);
   await third.open('/experiences/'+campaign.id);await third.text('이미 신청한 체험단');
@@ -251,6 +255,12 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   await brand.open(work+'?tab=applicants');
   await brand.click('.biz-comparison summary');
   await brand.has('.biz-comparison[open] .biz-compare');
+  assert.deepEqual(await brand.js(`Array.from(document.querySelectorAll('.biz-compare strong'),e=>e.textContent).sort()`),['종이수집','잉크수집'].sort());
+  const cancelledId=withdrawn.split('/').at(-1);
+  await brand.denied('/business/applicants/'+cancelledId+'/bookmark',409,'INVALID_STATE',{bookmarked:true});
+  await brand.denied(work+'/candidates',404,'NOT_FOUND',{ids:[applicationId,cancelledId]});
+  await admin.denied(manage+'/selection',409,'INVALID_STATE',{ids:[cancelledId],status:'selected',reason:'취소 확인'});
+  assert.equal((await one('SELECT count(*)::int n FROM business_candidates')).n,0);
   await brand.sweep('applicant comparison');
   await brand.click('.biz-comparison summary');
   await brand.choose('종이수집','summary',true);
@@ -260,6 +270,7 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   await brand.check(`Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='관심 해제')`,'bookmark');
   await brand.js(`(()=>{const item=Array.from(document.querySelectorAll('details.biz-item')).find(d=>d.textContent.includes('종이수집'));item.open=true;item.querySelector('[name=ids]').click()})()`);
   await brand.choose('선정 후보 제출');await brand.text('후보 제출됨');
+  assert.deepEqual(await brand.js(`Array.from(document.querySelectorAll('[form=biz-candidates]'),e=>e.value)`),[rejected.split('/').at(-1)]);
   async function select(name,status){
     const form='form:has([name=ids])';
     await admin.has(form);
@@ -338,6 +349,10 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
     await expect('SELECT status FROM reviews',decision);
     if(v===1)await none();
   }
+  const review=await one('SELECT id FROM reviews');
+  const decisionUrl='/admin/reviews/'+review.id+'/decision';
+  const approval={decision:'approved',revision:2,experienced:true,mission:true,disclosed:true,reason:'미션 확인'};
+  await admin.denied(decisionUrl,409,'INVALID_STATE',{...approval,revision:1});
   await admin.open('/admin/orders?id='+sale.id);await admin.text('권리 사용');
   await admin.open('/admin/audit');await admin.has('.ac-main');
   await admin.open(desk);await move('completed');
@@ -354,6 +369,10 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
     await second.denied(mine,404,'NOT_FOUND');
     await third.open('/my/experiences');await third.text('취소');
     await admin.open(desk);await admin.text('기준 버전');
+    // Replay a lost approval response in the operator's browser, including after cold restart.
+    assert.deepEqual(await admin.js(`fetch('/api/v1${decisionUrl}',{
+      method:'POST',headers:{'Content-Type':'application/json','X-Stampy':'1'},body:JSON.stringify(${JSON.stringify(approval)})
+    }).then(async r=>{const {data}=await r.json();return [r.status,data?.revision,data?.status]})`),[200,2,'approved']);
     await admin.choose('캠페인 결과 보고서','summary');
     await admin.text('제출 1 · 승인 1 · 완료율 100% · 지급 스탬프 1');
     await brand.open(work+'?tab=report');
@@ -377,13 +396,15 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
     assert.deepEqual(await one(`SELECT
       (SELECT count(*)::int FROM simulated_pg) pg,(SELECT count(*)::int FROM sale_payments) payments,
       (SELECT sum(total)::int FROM sale_orders) revenue,
+      (SELECT count(*)::int FROM sale_rights WHERE state='consumed') rights,
+      (SELECT count(*)::int FROM review_decisions WHERE decision='approved') decisions,
       (SELECT count(*)::int FROM sale_events WHERE kind='consumed') consumed,
       (SELECT count(*)::int FROM applications) applications,(SELECT count(*)::int FROM applications WHERE status='selected') selected,
       (SELECT count(*)::int FROM reviews WHERE revision=2 AND status='approved') approved,
       (SELECT count(*)::int FROM review_submissions) versions,(SELECT count(*)::int FROM user_stickers) stickers,
       (SELECT sum(amount)::int FROM stamp_ledger) balance,(SELECT count(*)::int FROM stamp_ledger) ledger,
       (SELECT count(*)::int FROM notifications WHERE kind IN ('stamps_awarded','sticker_awarded','review_approved')) alerts`),
-      {pg:0,payments:0,revenue:0,consumed:1,applications:3,selected:1,approved:1,versions:2,stickers:1,balance:1,ledger:1,alerts:3});
+      {pg:0,payments:0,revenue:0,rights:1,decisions:1,consumed:1,applications:3,selected:1,approved:1,versions:2,stickers:1,balance:1,ledger:1,alerts:3});
   };
   await reconcile();
   console.log('15.5 · review v2, stamps, sticker, notifications and report');
