@@ -60,7 +60,9 @@ async function finishAttempt(db,row,state,receipt){
         WHERE n.id=$1`,[row.id])).rows[0];
       state=current?.to===row.to?(ineligible({...current,template:row.template})??'queued'):'cancelled';
     }
-    const updated=await tx.query(`UPDATE transaction_mail SET state=$2,provider_id=$3,changed_at=now(),
+    const updated=await tx.query(`UPDATE transaction_mail SET
+      state=CASE WHEN retry_blocked AND $2::text='queued' THEN 'cancelled' ELSE $2 END,
+      provider_id=$3,changed_at=now(),
       due_at=now()+interval '60 seconds'*attempts WHERE notification_id=$1 AND state='sending' RETURNING state`,[row.id,state,receipt]);
     return updated.rows[0]?.state??'unknown';
   });

@@ -36,7 +36,7 @@ export function registerAdminConsoleRoutes(route) {
     ({ tx, actor, m, b, now }) => updateWorkItem(tx, actor, m[1], decodeURIComponent(m[2]), b, now));
 
   // Reviewer reward endpoints (Phase 05 core used by the console).
-  route('GET', /^\/reviewer\/rewards$/, ({ tx, actor }) => catalog(tx, actor));
+  route('GET', /^\/reviewer\/rewards$/, ({ tx, actor, query }) => catalog(tx, actor, query.get('versioned')==='1'));
   route('POST', /^\/reviewer\/rewards\/([a-z0-9-]+)\/redeem$/, ({ tx, actor, m, b }) => redeem(tx, actor, m[1], b));
   route('GET', /^\/reviewer\/redemptions$/, ({ tx, actor, query }) => myRedemptions(tx, actor, query));
   route('POST', /^\/reviewer\/redemptions\/([^/]+)\/cancel$/, ({ tx, actor, m }) => cancelOwnRedemption(tx, actor, m[1]));

@@ -35,13 +35,16 @@ async function moveStock(tx, item, delta, kind, reason, actor, redemption = null
   return row.stock;
 }
 
-export async function catalog(tx, actor) {
+export async function catalog(tx, actor, versioned = false) {
   reviewer(actor);
-  const items = (await tx.query(`SELECT i.id,i.name,i.description,i.digital,i.cost,i.stock,i.per_account_limit,
+  const items = (await tx.query(`SELECT i.id,i.name,i.description,i.digital,i.cost,i.stock,i.per_account_limit,i.version,
       (SELECT count(*)::int FROM reward_redemptions r WHERE r.item_id=i.id AND r.account_id=$1 AND r.status IN ('requested','fulfilled')) AS redeemed
     FROM reward_items i WHERE i.active ORDER BY i.cost, i.id`, [actor.id])).rows;
   // Preserve the public shape for existing non-digital catalog records.
-  for(const item of items)if(!item.digital)delete item.digital;
+  for(const item of items){
+    if(!item.digital)delete item.digital;
+    if(!versioned)delete item.version;
+  }
   return { items, balance: await balance(tx, actor.id), enabled: await rewardConfig.redemptionEnabled(tx) };
 }
 import {conversion} from './measurement.mjs';
@@ -52,14 +55,17 @@ export async function redeem(tx, actor, itemId, b) {
   await one(tx, 'SELECT account_id FROM stamp_wallets WHERE account_id=$1 FOR UPDATE', [actor.id]);
   const replay = (await tx.query('SELECT * FROM reward_redemptions WHERE account_id=$1 AND idempotency_key=$2', [actor.id, key])).rows[0];
   if (replay) {
-    requireThat(replay.item_id===itemId&&(b.expectedCost===undefined||replay.cost===b.expectedCost),
-      '같은 요청 키로 상품이나 금액을 바꿀 수 없어요.',409,'IDEMPOTENCY_MISMATCH');
+    requireThat(replay.item_id===itemId&&(b.expectedCost===undefined||replay.cost===b.expectedCost)&&
+      (b.expectedVersion===undefined||replay.item_version===b.expectedVersion),
+      '같은 요청 키로 상품이나 신청 조건을 바꿀 수 없어요.',409,'IDEMPOTENCY_MISMATCH');
     return visible(replay);
   }
   requireThat(await rewardConfig.redemptionEnabled(tx), '지금은 리워드 교환을 잠시 멈췄어요.', 409, 'REDEMPTION_PAUSED');
   const item = (await tx.query('SELECT * FROM reward_items WHERE id=$1 FOR UPDATE', [itemId])).rows[0];
   requireThat(item?.active, '교환할 수 없는 상품이에요.', 404, 'NOT_FOUND');
   if (b.expectedCost !== undefined) requireThat(b.expectedCost === item.cost, '상품 가격이 바뀌었어요. 다시 확인해 주세요.', 409, 'VERSION_CONFLICT');
+  if (b.expectedVersion !== undefined) requireThat(b.expectedVersion === item.version,
+    '상품 정보가 바뀌었어요. 최신 상품을 확인하고 다시 신청해 주세요.', 409, 'VERSION_CONFLICT');
   if (item.per_account_limit) {
     const { n } = await one(tx, `SELECT count(*)::int AS n FROM reward_redemptions WHERE account_id=$1 AND item_id=$2
       AND status IN ('requested','fulfilled')`, [actor.id, itemId]);
@@ -70,9 +76,9 @@ export async function redeem(tx, actor, itemId, b) {
   const id = randomUUID(), debit = randomUUID();
   await tx.query('INSERT INTO stamp_ledger(id,account_id,amount,reason) VALUES($1,$2,$3,$4)', [debit, actor.id, -item.cost, '리워드 교환 · ' + item.name]);
   // unit_cost is an internal snapshot so later cost changes do not rewrite past redemptions.
-  const row = await one(tx, `INSERT INTO reward_redemptions(id,account_id,item_id,item_name,cost,idempotency_key,debit_entry_id,unit_cost,digital,supplier,payer)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id,account_id,item_id,item_name,cost,status,decision_note,created_at,updated_at`,
-    [id, actor.id, item.id, item.name, item.cost, key, debit, item.unit_cost ?? null,item.digital,item.supplier,item.payer]);
+  const row = await one(tx, `INSERT INTO reward_redemptions(id,account_id,item_id,item_name,cost,idempotency_key,debit_entry_id,unit_cost,digital,supplier,payer,item_version)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id,account_id,item_id,item_name,cost,status,decision_note,created_at,updated_at`,
+    [id, actor.id, item.id, item.name, item.cost, key, debit, item.unit_cost ?? null,item.digital,item.supplier,item.payer,item.version]);
   await moveStock(tx, item.id, -1, 'redemption', '리워드 교환', actor.id, id);
   await conversion(tx,actor.id,'reward_redemption_complete',{key:id,product:item.id});
   await notify(tx,actor.id,'reward_requested',id,'리워드 교환 신청이 접수됐어요.','reward:'+id+':requested');
@@ -82,18 +88,25 @@ export async function redeem(tx, actor, itemId, b) {
 export async function myRedemptions(tx, actor, query) {
   reviewer(actor);
   const id=query?.has('id')?uuid(query.get('id')):null;
+  const after=query?.has('after')?uuid(query.get('after'),'after'):null;
   const rows=(await tx.query(`SELECT id,item_id,item_name,cost,status,decision_note,created_at,updated_at,digital,
     (SELECT expires_on::text FROM reward_vouchers WHERE redemption_id=r.id) AS expires_on,
     (SELECT expires_on<(now() AT TIME ZONE 'Asia/Seoul')::date FROM reward_vouchers WHERE redemption_id=r.id) AS expired,
     (SELECT used_at FROM reward_vouchers WHERE redemption_id=r.id) AS used_at FROM reward_redemptions r
-    WHERE account_id=$1 AND ($2::uuid IS NULL OR r.id=$2) ORDER BY created_at DESC, id LIMIT 100`,[actor.id,id])).rows;
+    WHERE account_id=$1 AND ($2::uuid IS NULL OR r.id=$2)
+    AND ($3::uuid IS NULL OR (r.created_at,r.id)<(SELECT created_at,id FROM reward_redemptions
+      WHERE id=$3 AND account_id=$1))
+    ORDER BY created_at DESC, id DESC LIMIT 101`,[actor.id,id,id?null:after])).rows;
   requireThat(!id||rows.length,'교환 내역을 찾을 수 없어요.',404,'NOT_FOUND');
-  return rows;
+  const next=rows.length>100?rows[99].id:null;
+  return query?.get('paged')==='1'?{rows:rows.slice(0,100),next}:rows.slice(0,100);
 }
 
 async function closeRedemption(tx, actor, id, status, note, voucher, expires) {
   const r = (await tx.query('SELECT * FROM reward_redemptions WHERE id=$1 FOR UPDATE', [uuid(id)])).rows[0];
   requireThat(r, '교환 내역을 찾을 수 없어요.', 404, 'NOT_FOUND');
+  // Use the database UUID spelling throughout issuance, notices and audit records.
+  id = r.id;
   if (r.status === status) {
     if(r.digital&&status==='fulfilled')await checkVoucherReplay(tx,id,voucher,expires);
     else requireThat(!voucher&&r.decision_note===note,'이미 다른 내용으로 처리된 교환이에요.',409,'IDEMPOTENCY_MISMATCH');
@@ -137,6 +150,7 @@ export async function adminRewards(tx, actor, query) {
   const status = query.get('status') || 'requested';
   choice(status, 'status', ['requested', 'fulfilled', 'cancelled', 'rejected', 'all']);
   const id=query.has('id')?uuid(query.get('id')):null;
+  const after=query.has('after')?uuid(query.get('after'),'after'):null;
   const lowStock=await rewardConfig.lowStock(tx);
   const items = (await tx.query(`SELECT i.*,
       (SELECT count(*)::int FROM reward_redemptions r WHERE r.item_id=i.id AND r.status='requested') AS reserved,
@@ -149,14 +163,16 @@ export async function adminRewards(tx, actor, query) {
     (SELECT expires_on<(now() AT TIME ZONE 'Asia/Seoul')::date FROM reward_vouchers WHERE redemption_id=r.id) AS expired,
     (SELECT used_at FROM reward_vouchers WHERE redemption_id=r.id) AS used_at,r.account_id,u.nickname,r.item_id,r.item_name,r.cost,r.status,r.decision_note,r.created_at,r.updated_at
     FROM reward_redemptions r JOIN accounts u ON u.id=r.account_id WHERE ($1='all' OR r.status=$1) AND ($2::uuid IS NULL OR r.id=$2)
-    ORDER BY r.created_at, r.id LIMIT 200`, [status,id])).rows;
+    AND ($3::uuid IS NULL OR (r.created_at,r.id)>(SELECT created_at,id FROM reward_redemptions WHERE id=$3))
+    ORDER BY r.created_at, r.id LIMIT 201`, [status,id,id?null:after])).rows;
+  const next=redemptions.length>200?redemptions[199].id:null;
   const budget=can(actor,'cost.read')?(await tx.query(`WITH k AS (
     SELECT date_trunc('month',now() AT TIME ZONE 'Asia/Seoul')::date AS month)
     SELECT (amount-coalesce((SELECT sum(r.unit_cost) FROM reward_redemptions r
       WHERE r.status IN ('requested','fulfilled') AND date_trunc('month',r.created_at AT TIME ZONE 'Asia/Seoul')::date=k.month),0)
       -coalesce((SELECT sum(o.amount) FROM operational_cost_records o WHERE o.month=k.month AND o.payer='stampy'),0))::float8 AS remaining
     FROM k JOIN reward_budgets USING(month)`)).rows[0]:undefined;
-  return { items, redemptions, status, budget, lowStock };
+  return { items, redemptions:redemptions.slice(0,200), next, status, budget, lowStock };
 }
 export async function stockHistory(tx, actor, item) {
   requirePermission(actor, 'reward.read');

@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {lab} from './helpers/identity.mjs';
-import {notify} from '../server/records.mjs';
+import {audit,notify} from '../server/records.mjs';
+import {isolated} from './helpers/postgres.mjs';
+import {migrate,seed} from '../server/db.mjs';
+import {security} from '../server/auth/security.mjs';
+import {issueVoucher,revealVoucher} from '../server/vouchers.mjs';
 import {drainMail,recordReceipt} from '../server/transaction-mail.mjs';
 import {adjustBalance} from '../server/admin-operations.mjs';
-import {adjustStock} from '../server/rewards.mjs';
+import {adjustStock,redeem as exchangeItem} from '../server/rewards.mjs';
 
 const admin='/admin/console/',orders=admin+'redemptions/',mine='/reviewer/redemptions';
 const exchange='/reviewer/rewards/tea/redeem',stock=admin+'rewards/tea/stock';
@@ -215,4 +219,148 @@ test('운영 설정 · 재고 경고 기준 반영, 신규 교환만 중지하�
  assert.equal(shop.balance,9);
  assert.equal(shop.items[0].stock,2);
  assert.equal(shop.enabled,false);
+});
+
+test('교환 재검증 · 가격이 같은 상품 수정도 재확인하고 최초 신청 버전으로만 재시도한다',async t=>{
+ const {r,db,redeem}=await fixture(t);
+ const shop=()=>r('reader','/reviewer/rewards?versioned=1');
+ const first={...key(),expectedVersion:1},accepted=await redeem('reader',first);
+ await r('ops',admin+'rewards/tea',{...item,name:'다른 이용권',version:1},200,'PATCH');
+ const stale={...key(),expectedCost:3,expectedVersion:1};
+ assert.equal((await r('reader',exchange,stale,409)).code,'VERSION_CONFLICT');
+ assert.equal((await redeem('reader',first)).id,accepted.id);
+ assert.equal((await r('reader',exchange,{...first,expectedVersion:2},409)).code,'IDEMPOTENCY_MISMATCH');
+ const current=await shop();
+ assert.equal(current.items[0].version,2);
+ assert.equal(current.items[0].stock,1);
+ assert.equal(current.balance,6);
+ assert.equal((await redeem('reader',{...stale,expectedVersion:2})).item_name,'다른 이용권');
+ assert.deepEqual((await db.query('SELECT item_version FROM reward_redemptions ORDER BY item_version')).rows,
+   [{item_version:1},{item_version:2}]);
+});
+
+test('쿠폰 재검증 · 교환 번호의 대소문자가 달라도 지급·조회·사용과 알림 대상이 일치한다',async t=>{
+ const {r,redeem}=await fixture(t);
+ const {id}=await redeem(),proof=grant(),upper=id.toUpperCase();
+ await r('ops',orders+upper+'/fulfilled',proof);
+ assert((await r('reader',mine+'/'+id+'/reveal',{})).code===proof.voucher);
+ assert((await r('reader',mine+'/'+upper+'/reveal',{})).code===proof.voucher);
+ await r('ops',orders+upper+'/used',{});
+ const inbox=await r('reader','/reviewer/inbox');
+ assert.equal(inbox.filter(n=>n.subject===id).length,3);
+});
+
+test('수신 재검증 · 발송 도중 해제 후 재동의해도 과거 429를 다시 보내지 않고 접수 증거는 보존한다',async t=>{
+ const {r,db,runtime,redeem}=await fixture(t);
+ const group=muted=>r('reader','/reviewer/inbox/preferences',{muted},200,'PATCH');
+ const all=notifications=>r('reader','/auth/preferences',{notifications,marketing:false});
+ const next=f=>drainMail(db,runtime,f);
+ assert.equal(await next(async()=>{
+   await group(['rewards']);await group([]);
+   return new Response(null,{status:429});
+ }),'cancelled');
+ await redeem();
+ assert.equal(await next(async()=>{
+   await all(false);await all(true);
+   return new Response(null,{status:429});
+ }),'cancelled');
+ await redeem();
+ assert.equal(await next(async()=>{
+   await group(['rewards']);await group([]);
+   return Response.json({id:'acknowledged'});
+ }),'accepted');
+ assert(await recordReceipt(db,'acknowledged','delivered'));
+ assert.equal(await next(async()=>assert.fail('추가 발송 금지')),null);
+});
+
+test('알림 재검증 · 뒤늦게 쌓인 101건보다 오래된 보상만 찾아 읽고 다른 활동과 계정을 보존한다',async t=>{
+ const {r,reader,member,adjust,db,redeem}=await fixture(t);
+ const second=await member('second');
+ await adjust(second.id,3);
+ const {id}=await redeem();
+ await db.query(`INSERT INTO notifications(id,account_id,kind,subject,message)
+   SELECT gen_random_uuid(),$1,'review_due',gen_random_uuid()::text,'마감' FROM generate_series(1,101)`,[reader.id]);
+ const path='/reviewer/inbox';
+ const rewards=await r('reader',path+'?group=rewards');
+ assert.deepEqual(rewards.map(n=>n.kind).sort(),['reward_requested','stamps_adjusted']);
+ assert.equal((await r('reader',path+'?group=rewards&campaign='+id)).length,1);
+ await r('reader',path+'/read-all',{group:'rewards'});
+ assert((await r('reader',path+'?group=rewards')).every(n=>n.read_at));
+ assert.equal((await r('second',path+'?group=unread')).length,1);
+ assert.equal((await r('reader',path+'?group=activity')).length,100);
+ const activity=path+'?group=activity&paged=1';
+ const first=await r('reader',activity),last=await r('reader',activity+'&after='+first.next);
+ assert.equal(last.rows.length,1);
+ assert.equal(last.next,null);
+ assert.equal(new Set([...first.rows,...last.rows].map(n=>n.id)).size,101);
+ assert.deepEqual((await r('second',activity+'&after='+first.next)).rows,[]);
+ assert.equal((await db.query('SELECT * FROM notifications WHERE account_id=$1 AND read_at IS NULL',[reader.id])).rowCount,101);
+ await r('reader',path+'/read-all',{group:'invalid'},422);
+});
+
+test('교환 목록 · 같은 시각의 201건을 체험단과 운영자가 빠짐없이 조회하고 타인 기준점은 차단한다',async t=>{
+ const {r,db,reader,adjust,member,redeem}=await fixture(t,202);
+ await r('ops',admin+'rewards/tea',{...item,perAccountLimit:null,version:1},200,'PATCH');
+ await adjust(reader.id,594);
+ const actor={id:reader.id,role:'reviewer'};
+ await db.transaction(async tx=>{
+   for(let i=0;i<201;i++)await exchangeItem(tx,actor,'tea',key());
+ });
+ const first=await r('ops',admin+'rewards');
+ assert.equal(first.redemptions.length,200);
+ await r('ops',orders+first.next+'/rejected',{reason});
+ const last=await r('ops',admin+'rewards?after='+first.next);
+ assert.equal(last.redemptions.length,1);
+ assert.equal(last.next,null);
+ const ids=[...first.redemptions,...last.redemptions].map(x=>x.id);
+ assert.equal(new Set(ids).size,201);
+ const rows=[];
+ let after;
+ do{
+   const page=await r('reader',mine+'?paged=1'+(after?'&after='+after:''));
+   rows.push(...page.rows.map(x=>x.id));
+   after=page.next;
+   assert(rows.length<=201);
+ }while(after);
+ assert.deepEqual(rows,ids.reverse());
+ const second=await member('second');
+ await adjust(second.id,3);
+ const other=await redeem('second');
+ assert.deepEqual(await r('reader',mine+'?after='+other.id),[]);
+ await r('reader',mine+'?after=bad',undefined,422);
+});
+
+test('034 → 035 · 기존 지급 쿠폰·원장·대기 메일을 보존하고 이전 교환의 상품 버전을 추정하지 않는다',async t=>{
+ const db=await isolated(t,{mode:'test',through:'034_profile_revisions.sql'});
+ await seed(db);
+ const id=randomUUID(),original=id.toUpperCase(),proof=grant();
+ const vault=security({hosted:false},process.env);
+ await db.transaction(async tx=>{
+   tx.vault=vault;
+   await tx.exec(`INSERT INTO members(account_id,role,email,status,verified_at)
+     VALUES ('rookie','reviewer','upgrade@example.test','ACTIVE',now());
+     INSERT INTO reward_items(id,name,cost,version,digital,supplier,payer) VALUES('tea','변경 상품',4,2,true,'공급','부담');
+     INSERT INTO stamp_ledger(id,account_id,amount,reason) VALUES(gen_random_uuid(),'rookie',3,'기존 적립')`);
+   await tx.query(`WITH debit AS (
+       INSERT INTO stamp_ledger(id,account_id,amount,reason) VALUES(gen_random_uuid(),'rookie',-3,'기존 교환') RETURNING id)
+     INSERT INTO reward_redemptions(id,account_id,item_id,item_name,cost,idempotency_key,debit_entry_id,digital,status)
+       SELECT $1,'rookie','tea','기존 상품',3,'prior-claim',id,true,'fulfilled' FROM debit`,[id]);
+   await issueVoucher(tx,original,proof.voucher,proof.expires);
+   await audit(tx,'operator',null,'reward.fulfilled',original,'디지털 쿠폰 지급');
+   await notify(tx,'rookie','reward_fulfilled',original,'기존 지급');
+ });
+ const snapshot=async()=> (await db.query(`SELECT r.id,r.cost,r.item_name,r.status,v.ciphertext,
+   (SELECT sum(amount) FROM stamp_ledger) AS balance,m.notification_id,m.state
+   FROM reward_redemptions r JOIN reward_vouchers v ON r.id=v.redemption_id CROSS JOIN transaction_mail m`)).rows;
+ const before=await snapshot();
+ assert.equal(before.length,1);
+ assert.equal(before[0].state,'queued');
+ await assert.rejects(migrate(db,{checkOnly:true}),/Pending migration: 035/);
+ await migrate(db);await migrate(db);
+ assert.deepEqual(await snapshot(),before);
+ assert.equal((await db.query('SELECT item_version FROM reward_redemptions')).rows[0].item_version,null);
+ const opened=await db.transaction(tx=>revealVoucher({tx:Object.assign(tx,{vault}),actor:{id:'rookie',role:'reviewer'},m:[null,id]}));
+ assert(opened.code===proof.voucher);
+ await db.exec("UPDATE members SET notifications=false WHERE account_id='rookie'");
+ assert.deepEqual((await db.query('SELECT state,retry_blocked FROM transaction_mail')).rows,[{state:'cancelled',retry_blocked:true}]);
 });

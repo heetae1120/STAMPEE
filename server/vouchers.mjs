@@ -32,15 +32,20 @@ export async function issueVoucher(tx,id,value,until){
 export async function revealVoucher({tx,actor,m}){
   secure(tx);reviewer(actor);
   const id=uuid(m[1]);
-  const v=await one(tx,`SELECT ciphertext FROM reward_vouchers v JOIN reward_redemptions r ON r.id=v.redemption_id
+  const v=await one(tx,`SELECT ciphertext,
+    CASE WHEN r.item_version IS NOT NULL THEN r.id::text ELSE
+      COALESCE((SELECT target FROM audit_events WHERE action='reward.fulfilled'
+        AND lower(target)=r.id::text LIMIT 1),r.id::text) END AS issued_id
+    FROM reward_vouchers v JOIN reward_redemptions r ON r.id=v.redemption_id
     WHERE r.id=$1 AND r.account_id=$2 AND r.status='fulfilled' AND v.used_at IS NULL AND (v.expires_on IS NULL OR v.expires_on>=(now() AT TIME ZONE 'Asia/Seoul')::date) FOR UPDATE OF v`,[id,actor.id]);
-  await audit(tx,actor.id,null,'voucher.view',id,'지급 쿠폰 확인');
-  return {code:tx.vault.decrypt('voucher:'+id,v.ciphertext)};
+  // Older grants used the request's exact UUID spelling, preserved in the immutable audit event.
+  await audit(tx,actor.id,null,'voucher.view',id.toLowerCase(),'지급 쿠폰 확인');
+  return {code:tx.vault.decrypt('voucher:'+v.issued_id,v.ciphertext)};
 }
 
 export async function markUsed({tx,actor,m}){
   secure(tx);requirePermission(actor,'reward.fulfill');
-  const id=uuid(m[1]);
+  const id=uuid(m[1]).toLowerCase();
   const result=await tx.query(`UPDATE reward_vouchers v SET used_at=now(),used_by=$2 FROM reward_redemptions r
     WHERE v.redemption_id=$1 AND r.id=v.redemption_id AND r.status='fulfilled' AND v.used_at IS NULL AND (v.expires_on IS NULL OR v.expires_on>=(now() AT TIME ZONE 'Asia/Seoul')::date) RETURNING v.used_at,r.account_id`,[id,actor.id]);
   requireThat(result.rows.length,'사용 상태를 확인해 주세요.',409,'INVALID_STATE');
