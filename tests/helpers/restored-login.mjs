@@ -63,6 +63,12 @@ export async function restoredLogin(t,db,c,dest,user,voucher){
      await click(form+' [type=submit]');
      await waitFor('.rv-profile');
      assert(logins>0);
+     const check=await evaluate(`(async()=>{
+       const read=path=>fetch('/api/v1/'+path,{headers:{'X-Stampy':'1'}}).then(r=>r.json()).then(r=>r.data);
+       const [auth,rewards,tracking]=await Promise.all(['auth/status','reviewer/rewards','tracking'].map(read));
+       return [auth.signupEnabled,rewards.enabled,tracking.enabled,tracking.maintenance];
+     })()`);
+     assert.deepEqual(check,[false,false,false,true]);
      const data=await evaluate(`fetch('/api/v1/reviewer/redemptions',{headers:{'X-Stampy':'1'}}).then(r=>r.json()).then(r=>r.data?.length)`);
      assert(data>=1);
      await cdp('Page.navigate',{url:origin+'/my/redemptions'});

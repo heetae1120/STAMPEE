@@ -1,3 +1,4 @@
+import {halted} from '../../server/launch.mjs';
 import {quarantineCopy} from '../../scripts/restore-rehearsal.mjs';
 import {assertWorkerTarget} from '../../server/worker-safety.mjs';
 import {drainMail} from '../../server/transaction-mail.mjs';
@@ -25,6 +26,11 @@ export async function rehearseRestore(db,t,reader,voucher){
  const run=(cmd,args,input)=>execFileSync('docker',['exec','-i',process.env.STAMPY_LAB_CONTAINER||'stampy-auth-identity-db-1',cmd,'-U','postgres',...args],{input,maxBuffer:32*1024*1024});
  const start=performance.now();
  const before=await totals(db);
+ const intake=async target=>(await target.query(
+   'SELECT key,value,version FROM platform_settings WHERE key=ANY($1::text[]) ORDER BY key',[Object.keys(halted)])).rows;
+ const original=await intake(db);
+ const changes=original.filter(row=>row.value!==halted[row.key]).length;
+ assert(changes>0);
  const authSchema=run('pg_dump',['-s','-O','-x','-n','auth','stampy_test_identity']);
  const authRows=await identities(db);
  const evidence=await objects(db,c);
@@ -53,7 +59,16 @@ export async function rehearseRestore(db,t,reader,voucher){
      const visits=(await restored.query('SELECT digest FROM measurement_sessions')).rows.map(v=>v.digest);
      await assert.rejects(assertWorkerTarget(restored,'test'),/not eligible/);
      const quarantined=await quarantineCopy(restored,{...c,url:url.href},schema);
-     assert.deepEqual(quarantined,{mail:2,auth:2,tracking:1});
+     const stopped=await intake(restored);
+     assert.deepEqual(stopped,original.map(({key,version,value})=>({
+       key,value:halted[key],version:version+Number(value!==halted[key])
+     })));
+     assert.deepEqual(quarantined,{mail:2,auth:2,tracking:1,controls:changes});
+     assert.equal((await restored.query(`SELECT 1 FROM platform_setting_versions v JOIN platform_settings s
+       USING(key,version) WHERE v.reason='복원 훈련 격리' AND v.value=s.value`)).rowCount,changes);
+     assert.deepEqual(await quarantineCopy(restored,{...c,url:url.href},schema),{mail:0,auth:0,tracking:0,controls:0});
+     assert.deepEqual(await intake(restored),stopped);
+     assert.deepEqual(await intake(db),original);
      assert.equal((await restored.query("SELECT 1 FROM delivery_attempts WHERE state IN ('queued','sending')")).rowCount,0);
      assert.equal((await restored.query("SELECT 1 FROM conversion_delivery WHERE state='unknown'")).rowCount,1);
      const changed=await restored.query(`SELECT state FROM transaction_mail WHERE state IN ('held','unknown') ORDER BY state`);
