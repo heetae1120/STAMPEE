@@ -6,7 +6,7 @@
 
 [3단계 모의 결제 실습](KR_STAGE_3_REPORT.md)은 `feature/kr-stage-3-payments`를 사용한다. 아래 복제 명령의 브랜치명을 해당 이름으로 바꾸고 `npm.cmd run journey:preview -- --owner --mock-card`로 시작한다. 가입·사업자·공고 검토까지는 아래 순서를 따르고 시험 쿠폰 단계에서 3단계 문서로 돌아간다.
 
-아래 절차는 국내 상용화 2단계의 이메일 가입과 0원 주문 기준이다. 별도 실습용 소셜·카드 옵션은 붙이지 않는다. 3600번 회원 서버에서 만든 계정은 3500번에 자동 등록되지 않는다. [검증 결과](KR_STAGE_2_REPORT.md)
+아래 절차는 국내 상용화 2단계의 이메일 가입과 0원 주문 기준이다. 별도 실습용 소셜·카드 옵션은 붙이지 않는다. 3600번 회원 서버에서 만든 계정은 3500번에 자동 등록되지 않는다. [2단계 재검증](KR_STAGE_2_RECHECK.md)
 
 같은 PC에서 세 역할로 하나의 모집을 진행한다. 회원·서류·주소·콘텐츠는 모두 가상 자료를 쓴다. 실습 데이터는 이 PC의 Docker 볼륨과 프로젝트 안의 비공개 폴더에 남는다. 실제 메일, 외부 인증, 결제, 리워드 발송은 없다.
 
@@ -18,7 +18,7 @@ PowerShell 창 1에서 실행한다. Windows 실행 정책에 걸리지 않도�
 
 ```powershell
 Set-Location $HOME
-git clone --branch feature/kr-stage-2-campaigns --single-branch https://github.com/heetae1120/STAMPY.git STAMPY-journey
+git clone --branch feature/kr-stage-2-campaigns-recheck --single-branch https://github.com/heetae1120/STAMPY.git STAMPY-journey
 Set-Location "$HOME\STAMPY-journey"
 node --version
 docker compose version
@@ -124,7 +124,7 @@ npm.cmd run journey:time -- "$($일정[1])"
 npm.cmd run journey:time -- "$($일정[2])"
 ```
 
-1. 브랜드는 같은 공고의 **신청자**에서 종이수집을 펼쳐 **관심 저장**, **선정 요청에 포함**, **선정 후보 제출**을 누른다.
+1. 브랜드는 같은 공고의 **신청자** 탭을 연다. 세 명 중 한 명이 취소했다면 전체 목록에는 세 명이 남고 **신청자 비교**에는 두 명만 나온다. 종이수집을 펼쳐 **관심 저장**, **선정 요청에 포함**, **선정 후보 제출**을 누른다. 제출된 사람은 다시 체크할 수 없다.
 2. 관리자 캠페인 운영에서 공고를 새로고침한다. **사업자 추천 후보** 한 명만 체크하고 **선정**, 사유, **선정 상태 저장**을 누른다. 다른 사람은 해당 사람만 체크해 **예비 선정**, 이후 **선정 제외**를 저장한다. 각 체험단은 [알림](http://127.0.0.1:3500/my/notifications)과 나의 체험단에서 결과를 확인한다.
 3. 체험 시작으로 이동한다. 관리자 캠페인 상태를 **체험 진행 중**으로 바꾼다.
 

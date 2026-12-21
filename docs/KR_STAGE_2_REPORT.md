@@ -1,5 +1,7 @@
 # STAMPY 국내 상용화 2단계 · 캠페인 운영 검증
 
+이 문서는 최초 2단계 검증 기록이다. [최신 회원 서버 기준 재검증](KR_STAGE_2_RECHECK.md)에서 이번 변경과 결과를 확인할 수 있다.
+
 `feature/kr-stage-1-members`의 원격 커밋 `28489f80b14cd63536e330b08fd5daef29898245`와 로컬 HEAD가 일치하고 미커밋 변경이 없는 상태에서 `feature/kr-stage-2-campaigns`를 만들었다. [작업 지시](CODEX_NEXT_TASK.md) · [국내 로드맵](LAUNCH_ROADMAP.md) · [직접 실행 순서](JOURNEY_PREVIEW.md)
 
 **LOCAL PASS** · 중복 검사를 한 번씩만 집계해 성공 167건, 최종 실패 0건, 건너뜀 0건, 취소 0건, 로컬 계획 중 미실행 0건이다. 3단계 내부 검증을 진행할 수 있다. 외부 연동과 상용 출시는 보류한다.
