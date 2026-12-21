@@ -4,14 +4,14 @@
 
 최고관리자 계정으로 대리 가입할 필요가 없다. 관리자가 초대를 승인하면 참가자가 독립 브라우저에서 직접 이메일 인증과 가입을 마친다. 이 흐름은 기존 소유자 카카오 시험, 5단계 로컬 허용 목록, 공개 회원가입과 구분된다.
 
-[6단계 최신 재검증](KR_STAGE_6_RECHECK.md)에서 가입 초대, 별도 DB 이관, 복원과 차단 조건을 확인한다. `npm run check:beta`는 기본적으로 오프라인 구성만 점검하며 가입과 모집 공개 준비를 따로 판정한다.
+[7단계 화면 검사](KR_STAGE_7_RECHECK.md)에서 역할별 메뉴와 조회 실패 복구를, [6단계 재검증](KR_STAGE_6_RECHECK.md)에서 가입 초대, 별도 DB 이관, 복원과 차단 조건을 확인한다. `npm run check:beta`는 기본적으로 오프라인 구성만 점검하며 가입과 모집 공개 준비를 따로 판정한다.
 
 ## 내 PC에서 세 역할 사용하기
 
 Node.js 24, Docker와 Compose v2가 필요하다. 외부 서비스 환경변수가 없는 터미널에서 저장소를 열고 다음 명령을 실행한다.
 
 ```sh
-git clone --branch feature/kr-stage-6-infrastructure-recheck https://github.com/heetae1120/STAMPY.git STAMPY-beta
+git clone --branch feature/kr-stage-7-ux-recheck https://github.com/heetae1120/STAMPY.git STAMPY-beta
 cd STAMPY-beta
 npm ci
 npm run beta:preview

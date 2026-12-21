@@ -1,10 +1,10 @@
 # STAMPY 스탬피
 
-## 국내 상용화 6단계 재검증 · 초대 베타와 역할별 화면
+## 국내 상용화 7단계 재검증 · 역할별 메뉴와 인증 오류 복구
 
-**로컬 실습 가능 · 외부 초대와 배포 보류**. [6단계 재검증 280건과 실행 명령](docs/KR_STAGE_6_RECHECK.md) · [세 역할로 직접 사용하기](docs/BETA_READINESS.md) · [변경 전후 PC와 모바일](docs/UI_UX_AUDIT.md#같은-화면에서-비교하기) · [모바일 검사](docs/MOBILE_QA_REPORT.md)
+**로컬 실습 가능 · 외부 초대와 배포 보류**. [7단계 재검증과 실행 명령](docs/KR_STAGE_7_RECHECK.md) · [6단계 이관과 복원](docs/KR_STAGE_6_RECHECK.md) · [세 역할로 직접 사용하기](docs/BETA_READINESS.md) · [변경 전후 PC와 모바일](docs/UI_UX_AUDIT.md#7단계-재검증) · [모바일 검사](docs/MOBILE_QA_REPORT.md)
 
-Node.js 24와 Docker Compose v2를 준비한다. `feature/kr-stage-6-infrastructure-recheck` 작업 폴더에서 외부 서비스 설정이 없는 셸로 실행한다.
+Node.js 24와 Docker Compose v2를 준비한다. `feature/kr-stage-7-ux-recheck` 작업 폴더에서 외부 서비스 설정이 없는 셸로 실행한다.
 
 ```sh
 npm ci
@@ -14,6 +14,8 @@ npm run beta:preview
 1. 개인 PC의 `.stampy-local/beta/start.html`에서 최초 관리자 초대를 수락하고 인증 앱을 등록한다. [관리자 로그인](http://127.0.0.1:3700/admin-login) 후 [시스템·연동 상태](http://127.0.0.1:3700/admin/operations)의 **비공개 베타 초대**에서 각 가상 이메일과 회원 유형을 승인한다.
 2. 별도 브라우저 프로필에서 [회원가입](http://127.0.0.1:3700/signup)에 해당 `@stampy.test` 주소와 일회용 코드를 입력한다. 위 비공개 수신함 파일을 새로고침해 각자 인증하고 [로그인](http://127.0.0.1:3700/login)한다. [브랜드 센터](http://127.0.0.1:3700/business)와 [마이페이지](http://127.0.0.1:3700/my)를 확인한다. 수신함을 공유하지 않는다.
 3. 종료는 다른 터미널에서 `npm run beta:stop`을 실행한다. 위 주소는 서버를 실행한 PC에서만 열린다. 기존 3500·3600번 실습과 DB를 분리하며 GitHub Pages는 정적 데모로 유지한다.
+
+모바일에서는 체험단의 **나의 활동**과 관리자 콘솔에서 현재 항목 옆 **전체 메뉴**를 누른다. 브랜드 센터는 **업무 메뉴**에서 이동한다. 로그인 상태나 계정 조회에 실패하면 **다시 시도**로 해당 정보만 불러올 수 있다.
 
 로컬 인증 시험 환경을 준비한 후 `npm run test:cutover`, `npm run test:beta-safety`, `npm run test:beta`, `npm run test:ux`, `npm run check:launch`를 차례로 실행한다. 033·034에서 035로의 이관과 별도 DB 복원, 초대 승인·철회·재사용 차단을 검사한다. `npm run check:cutover`와 `npm run check:beta`는 각각 소유자 시험과 초대 전용 환경을 진단한다. 외부 설정과 승인 없이 실행하면 `BLOCKED`로 종료한다. 실제 발송·공개 회원가입·실결제는 보류한다.
 

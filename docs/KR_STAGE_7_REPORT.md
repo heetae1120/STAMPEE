@@ -1,5 +1,7 @@
 # 국내 7단계 · 역할별 화면과 회귀 검사
 
+[6단계 재검증본에서 이어진 최신 7단계 보고서](KR_STAGE_7_RECHECK.md) · 아래는 최초 검사 당시의 기록이다.
+
 **로컬 완료 · 실제 브라우저별 호환성은 부분 완료**
 
 [수정 전후 32장](UI_UX_AUDIT.md#같은-화면에서-비교하기) · [모바일 검사](MOBILE_QA_REPORT.md) · [통합 시나리오와 DB 복구](KR_STAGE_6_REPORT.md) · [8단계 판정](BETA_READINESS.md)
