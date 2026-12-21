@@ -9,6 +9,8 @@
 .auth-box > svg { margin: auto; }
 .auth-box h1, .auth-box h2 { font-size: 21px; line-height: 1.4; }
 .auth-box p, .auth-box small { font-size: 14px; color: var(--ink-2); }
+.auth-password { display:grid; gap:var(--s-2); min-width:0 }
+.auth-box input[aria-invalid=true] { outline:2px solid var(--bad-ink); outline-offset:2px }
 .auth-box label { display: grid; gap: var(--s-2); font-weight: 600; font-size: 14px; }
 .auth-box label:has([type=checkbox], [type=radio]), .auth-row {
   display: flex; align-items: center; gap: var(--s-2); min-height: 44px;

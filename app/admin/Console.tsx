@@ -1,3 +1,4 @@
+import { SectionMenu } from '../components/SectionMenu';
 import type { ReactNode } from 'react';
 import { Link } from '../router';
 import { DataState, useBusinessData } from '../business/model';
@@ -29,12 +30,12 @@ export default function AdminConsole({path,query,revision,refresh,legacy,extra={
   const groups=[...new Set(visible.map(v=>v.group))];
   const allowed=visible.some(v=>v.path===current);
   return <div className="ac">
-   <nav className="ac-side" aria-label="관리자 메뉴">
+   <SectionMenu className="ac-side" label="관리자 메뉴" current={visible.find(v=>v.path===current)?.label}>
     <p className="ac-who"><strong>{s.nickname}</strong><span>{s.roles.map(r=>r.name).join(', ')||'역할 없음'}</span></p>
     {groups.map(group=><div key={group}><p className="ac-group">{group}</p>
      <ul>{visible.filter(v=>v.group===group).map(v=><li key={v.path}>
       <Link to={v.path} aria-current={v.path===current?'page':undefined}>{v.label}</Link></li>)}</ul></div>)}
-   </nav>
+   </SectionMenu>
    <div className="ac-main">{allowed?pages[current](s):<p role="alert">이 메뉴를 볼 권한이 없어요. 필요한 권한은 최고 관리자에게 요청해 주세요.</p>}</div>
   </div>;
  }}</DataState>;

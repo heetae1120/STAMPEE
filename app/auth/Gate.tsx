@@ -1,7 +1,8 @@
 import {practiceName} from './managed';
 import {Privacy} from '../compliance/Privacy';
 import {policyUrl,type Doc} from '../compliance/Common';
-import {useState,useEffect,useRef,type ReactNode} from 'react';
+import {StateView} from '../components/system';
+import {createContext,useContext,useId,useState,useEffect,useRef,type ReactNode} from 'react';
 import {api,LocalError,type Actor} from '../phase02/model';
 import {Island} from '../art/Island';
 import {Mascot} from '../art/Mascot';
@@ -61,6 +62,7 @@ function destination(role?:string){
 }
 function useData<T>(path:string){
   const [state,set]=useState<{value?:T;error?:string}>({});
+  const [attempt,refresh]=useState(0);
   useEffect(()=>{
     const abort=new AbortController();
     const read=()=>api<T>('/auth/'+path,undefined,'GET',abort.signal);
@@ -75,17 +77,33 @@ function useData<T>(path:string){
       if(!abort.signal.aborted)set({error:'연결을 확인하고 다시 시도해 주세요.'});
     });
     return ()=>abort.abort();
-  },[path]);
-  return state;
+  },[path,attempt]);
+  function retry(){set({});refresh(n=>n+1)}
+  return {...state,retry};
 }
+function ReadState({error,retry,label}:{error?:string;retry:()=>void;label:string}){
+  if(!error)return <p role="status">{label} 확인 중…</p>;
+  return <StateView kind="error" compact title={label+' 정보를 불러오지 못했어요.'}
+    actions={<button type="button" className="btn btn-primary" onClick={retry}>다시 시도</button>}>{error}</StateView>;
+}
+const ConfirmError=createContext(false);
 function Form({action,label,children,extra,done,disabled,secondary=false}:{disabled?:boolean;secondary?:boolean;action:string;label:ReactNode;children?:ReactNode;extra?:object;done?:(v:Result,b:Fields)=>void}){
   const [busy,set]=useState(false),[error,fail]=useState(''),[code,reason]=useState('');
-  return <form data-action={action} aria-busy={busy} onSubmit={async e=>{
+  const [mismatch,mark]=useState(false);
+  return <form data-action={action} onInput={e=>{
+    if(mismatch&&['password','confirm'].includes((e.target as HTMLInputElement).name))mark(false);
+  }} aria-busy={busy} onSubmit={async e=>{
     e.preventDefault();
     if(busy||disabled)return;
     const b=Object.fromEntries(new FormData(e.currentTarget)) as Fields;
     reason('');
-    if(b.password&&b.confirm&&b.password!==b.confirm)return fail('비밀번호 확인이 일치하지 않아요.');
+    const invalid=!!(b.password&&b.confirm&&b.password!==b.confirm);
+    mark(invalid);
+    if(invalid){
+      fail('');
+      (e.currentTarget.elements.namedItem('confirm') as HTMLInputElement).focus();
+      return;
+    }
     if(b.email)b.email=b.email.trim().toLowerCase();
     set(true);fail('');
     try{
@@ -100,7 +118,7 @@ function Form({action,label,children,extra,done,disabled,secondary=false}:{disab
     }
     finally{set(false)}
   }}>
-    {children}
+    <ConfirmError.Provider value={mismatch}>{children}</ConfirmError.Provider>
     {error&&<p role="alert">{error}</p>}
     {code==='PROFILE_CHANGED'&&<a href="/account">최신 정보 다시 불러오기</a>}
     {['kakao-trial','kakao-enroll','kakao-trial-cancel'].includes(action)&&error&&
@@ -116,14 +134,19 @@ function Form({action,label,children,extra,done,disabled,secondary=false}:{disab
 function Email(){return <label>이메일<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>}
 function Password({current=false,create=false}:{current?:boolean;create?:boolean}){
   const [show,toggle]=useState(false);
+  const id=useId(),mismatch=useContext(ConfirmError);
+  const label=current?'현재 비밀번호':create?'새 비밀번호':'비밀번호';
   return <>
-    <label>{current?'현재 비밀번호':create?'새 비밀번호':'비밀번호'}
-      <span className="auth-row"><input name={current?'current':'password'} autoComplete={create?'new-password':'current-password'}
-        minLength={create?12:undefined} type={show?'text':'password'} required/>
-        <button type="button" className="btn btn-sm" onClick={()=>toggle(!show)}>{show?'숨기기':'보기'}</button></span>
-    </label>
-    {create&&<><small>12자 이상, UTF-8 기준 최대 72바이트까지 입력해 주세요.</small>
-      <label>비밀번호 확인<input name="confirm" type={show?'text':'password'} autoComplete="new-password" required/></label></>}
+    <div className="auth-password">
+      <label htmlFor={id}>{label}</label>
+      <span className="auth-row"><input id={id} name={current?'current':'password'} autoComplete={create?'new-password':'current-password'}
+        aria-describedby={create?id+'-hint':undefined} minLength={create?12:undefined} type={show?'text':'password'} required/>
+        <button type="button" className="btn btn-sm" aria-label={label+(show?' 숨기기':' 보기')} onClick={()=>toggle(!show)}>{show?'숨기기':'보기'}</button></span>
+    </div>
+    {create&&<><small id={id+'-hint'}>12자 이상, UTF-8 기준 최대 72바이트까지 입력해 주세요.</small>
+      <label>비밀번호 확인<input name="confirm" type={show?'text':'password'} autoComplete="new-password" required
+        aria-invalid={mismatch||undefined} aria-describedby={mismatch?id+'-error':undefined}/></label>
+      {mismatch&&<p role="alert" id={id+'-error'}>비밀번호 확인이 일치하지 않아요.</p>}</>}
   </>;
 }
 function Nickname({label='표시 이름'}:{label?:string}){return <label>{label}<input name="nickname" autoComplete="nickname" maxLength={40} required/></label>}
@@ -342,7 +365,7 @@ function SocialSecurity({user,account,st}:{user:User;account:AccountData;st:Stat
   </section>;
 }
 function AccountActions({user}:{user:User}){
-  const {value,error}=useData<Record<string,boolean|number>>('impact');
+  const {value,error,retry}=useData<Record<string,boolean|number>>('impact');
   const names:Fields={activity:'진행 중 활동',stamps:'보유 스탬프',ownership:'조직 소유',support:'미해결 문의',rewards:'교환 신청',dispute:'분쟁'};
   return <>
     <Privacy socialOnly={user.socialOnly} recentSocialAuth={user.recentSocialAuth}/>
@@ -352,7 +375,7 @@ function AccountActions({user}:{user:User}){
       {user.socialOnly&&!user.recentSocialAuth?<a href="#social-security">소셜 계정 다시 인증하기</a>:
         <Form action="withdraw" label="탈퇴 신청" extra={{confirm:true}} done={r=>go('/login?withdraw='+r.status)}>
           {!user.socialOnly&&<Password current/>}<label><input type="checkbox" required/>탈퇴 영향을 확인했습니다.</label>
-        </Form>}</>:error}
+        </Form>}</>:<ReadState label="탈퇴 영향" error={error} retry={retry}/>}
     </details>
   </>;
 }
@@ -446,9 +469,9 @@ function ConsentVersion({item}:{item:AccountData['history'][number]}){
   return <>{({service:'서비스',privacy:'개인정보',marketing:'마케팅'} as Fields)[item.policy]??item.policy} · <a href={policyUrl(item.policy,item.version)}>{item.version}</a></>;
 }
 function Account({st,user}:{st:Status;user:User}){
-  const {value:a,error}=useData<AccountData>('account');
+  const {value:a,error,retry}=useData<AccountData>('account');
   const [sent,set]=useState(false);
-  if(!a)return <p>{error||'계정 확인 중…'}</p>;
+  if(!a)return <ReadState label="계정" error={error} retry={retry}/>;
   const admin=user.role==='admin';
   const sentMail=()=>set(true);
   return <>
@@ -512,8 +535,8 @@ function Account({st,user}:{st:Status;user:User}){
   </>;
 }
 function AccountRights({user,st}:{user:User;st:Status}){
- const {value:a,error}=useData<AccountData>('account');
- if(!a)return <p>{error||'계정 확인 중…'}</p>;
+ const {value:a,error,retry}=useData<AccountData>('account');
+ if(!a)return <ReadState label="계정" error={error} retry={retry}/>;
  return <>
   <SocialResult/>
   <SocialSecurity st={st} user={user} account={a}/>
@@ -567,7 +590,7 @@ export default function Gate({children}:{children:ReactNode}){
 }
 function SessionGate({children}:{children:ReactNode}){
   const {path,full,query}=useLocation();
-  const {value:st,error}=useData<Status>('status');
+  const {value:st,error,retry}=useData<Status>('status');
   const required=/^\/(my|business|checkout|admin|rewards|onboarding|account)(\/|$)/.test(path);
   const special=/^\/(signup|forgot|login|admin-login|confirm|account|onboarding)$/.test(path);
   useEffect(()=>{
@@ -596,7 +619,7 @@ function SessionGate({children}:{children:ReactNode}){
   const navigation=st?{privateBeta:st.privateBeta,betaEvidence:st.betaEvidence,role:st.user?.role??null,signupEnabled:st.signupEnabled,trialCampaigns:st.trialCampaigns}:undefined;
   const content=<AuthNav.Provider value={navigation}>{children}</AuthNav.Provider>;
   if(!required&&!special)return content;
-  if(!st||required&&!st.user)return <p role="status" className="auth-box">{error||'로그인 상태 확인 중…'}</p>;
+  if(!st||required&&!st.user)return <div className="auth-box"><ReadState label="로그인 상태" error={error} retry={retry}/></div>;
   const u=st.user;
   if(path==='/business/trial'||path==='/my/trial'){
     const brand=u?.role==='business';

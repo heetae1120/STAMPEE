@@ -1,3 +1,4 @@
+import { SectionMenu } from '../components/SectionMenu';
 
 import { AuthNav } from '../auth/navigation';
 import { useContext, useState } from 'react';
@@ -19,7 +20,7 @@ import { reviewTime, stage, type ReviewerData, type SavedCampaign, type Stats as
 import { Panel, Stat, Stats, StateView, Status, Progress } from '../components/system';
 import { StampGrant } from './StampGrant';
 
-const pages=[['/my','개요'],['/my/experiences','나의 체험단'],['/my/calendar','캘린더'],['/my/bookmarks','찜'],['/my/stickerbook','스티커북'],
+const pages=[['/my','개요'],['/my/experiences','나의 체험단'],['/my/calendar','캘린더'],['/my/bookmarks','찜'],['/my/reviews','리뷰 미션'],['/my/stamps','스탬프 원장'],['/my/stickerbook','스티커북'],
  ['/rewards','리워드샵'],['/my/redemptions','교환 내역'],['/my/stats','활동 통계'],['/my/notifications','알림'],['/my/profile','프로필'],['/my/support','고객지원']];
 const rules={completed:'완료 활동',approved:'승인 리뷰',mission:'미션 이행률',onTime:'기한 준수율',issues:'미이행 기록 기준'};
 const categoryName=(key:string)=>key==='special'?'특별':categories[key as keyof typeof categories]??({home:'홈·인테리어',tech:'테크',kids:'키즈',sports:'스포츠',local:'지역',travel:'여행'}[key]??key);
@@ -150,12 +151,15 @@ export default function Workspace({path,query,revision,refresh,account}:{path:st
  const trial=useContext(AuthNav)?.trialCampaigns;
  const dashboard=useBusinessData<ReviewerData>('/reviewer/dashboard',revision);
  const id=path.startsWith('/my/experiences/')?path.split('/')[3]:null;
+ const current=id?'/my/experiences':path.startsWith('/rewards/')?'/rewards':path;
  return <div className="rv-workspace">
    {trial&&<aside className="trial-entryway">
      <div><strong>비공개 체험단 테스트</strong><p>같은 카카오로 등록한 브랜드의 모집글에 신청할 수 있어요.</p></div>
      <Link className="btn btn-primary" to="/my/trial">테스트 모집 보기 · 신청</Link>
    </aside>}
-   <nav className="rv-nav" aria-label="나의 활동">{pages.map(([url,name])=><Link to={url} key={url} aria-current={path===url||id&&url==='/my/experiences'||url==='/rewards'&&path.startsWith('/rewards/')?'page':undefined}>{name}</Link>)}</nav>
+   <SectionMenu className="rv-nav" label="나의 활동" current={pages.find(([url])=>url===current)?.[1]}>
+     {pages.map(([url,name])=><Link to={url} key={url} aria-current={current===url?'page':undefined}>{name}</Link>)}
+   </SectionMenu>
    {id?<ActivityDetail key={id} id={id} revision={revision} refresh={refresh}/>:
    path==='/my/calendar'?<Calendar query={query} revision={revision} refresh={refresh}/>:
    path==='/my/bookmarks'?<BookmarkPage query={query} revision={revision} refresh={refresh}/>:

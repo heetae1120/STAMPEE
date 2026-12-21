@@ -1,10 +1,11 @@
+import { useSectionMenu } from '../components/SectionMenu';
 import {Orders,buy} from '../commerce/Orders';
 import {Store} from '../commerce/Catalog';
 import {Verification} from '../compliance/Verification';
 import { Mascot } from '../art/Mascot';
 
 import { AuthNav } from '../auth/navigation';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useState } from 'react';
 import { Link, navigate, useLocation } from '../router';
 import { ActionForm, Field, Select } from '../phase02/forms';
 import { api, channels, displayTime, label, LocalError, type Actor, type Meta, type Notice } from '../phase02/model';
@@ -115,7 +116,7 @@ function Settings({rev,refresh}:{rev:number;refresh:()=>void}){
 function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;query:URLSearchParams;revision:number;refresh:()=>void}){
  const session=useContext(AuthNav);
  const trial=session?.trialCampaigns;
- const [menu,setMenu]=useState(false);
+ const menu=useSectionMenu();
  const group=path.split('/')[2]??'business', id=group==='campaigns'?path.split('/')[3]:undefined;
  const listPage=['business','campaigns','applicants','reviews','reports'].includes(group)&&!id;
  const brands=useBusinessData<DirectoryRecord[]>('/business/directory/brands',revision),venues=useBusinessData<DirectoryRecord[]>('/business/directory/venues',revision);
@@ -128,14 +129,13 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
    if(key==='brand_id')clone.delete('venue_id');
    navigate((listPage?path:'/business')+(clone.size?'?'+clone:''));
  }
- useEffect(()=>{setMenu(false);},[path]);
  const mode=group==='brands'||group==='venues'?group:null;
  return <div className="biz-shell">
    <a className="biz-skip" href="#main">본문으로 건너뛰기</a>
-   <aside className="biz-sidebar">
+   <aside className="biz-sidebar" onKeyDown={menu.onKeyDown} onClick={menu.onClick}>
      <Link className="biz-brand" to="/business"><Mascot pose="idle" size={34}/><b>STAMPY <span>사업자 센터</span></b></Link>
-     <button type="button" className="biz-menu-toggle" aria-expanded={menu} aria-controls="biz-menu" onClick={()=>setMenu(open=>!open)}>업무 메뉴</button>
-     <nav id="biz-menu" data-open={menu} aria-label="사업자 업무">{Object.entries(menus).map(([key,name])=>
+     <button type="button" className="biz-menu-toggle" aria-controls="biz-menu" {...menu.toggle}>{menu.open?'메뉴 닫기':'업무 메뉴'}</button>
+     <nav id="biz-menu" data-open={menu.open} aria-label="사업자 업무">{Object.entries(menus).map(([key,name])=>
        <Link key={key} to={key==='business'?'/business':'/business/'+key} aria-current={group===key?'page':undefined}>{name}</Link>)}
        <Link to="/brands">서비스 소개</Link>
      </nav>
@@ -164,7 +164,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
        {group==='business'&&<nav className="biz-route" aria-label="첫 모집 준비">
           <Link to="/business/brands">01 브랜드 {brands.data?.length?'관리':'등록'}</Link>
           {__HOSTED__&&<Link to="/business/verification">02 사업자 {actor.verification==='verified'?'승인 완료':'인증'}</Link>}
-          <Link to="/business/campaigns?state=draft">임시저장한 모집 이어쓰기</Link>
+          <Link to="/business/campaigns?state=draft">{__HOSTED__?'03':'02'} 임시저장한 모집 이어쓰기</Link>
           {session?.privateBeta&&<p>초대 베타는 검수 승인 후 전액 할인 쿠폰으로 0원 주문을 완료해야 공개할 수 있어요. 유료 모집은 중지 상태예요.</p>}
        </nav>}
        {group!=='business'&&<form className="biz-filters" key={query.toString()} onSubmit={e=>{
