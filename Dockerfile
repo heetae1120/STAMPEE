@@ -4,6 +4,8 @@ COPY package*.json ./
 RUN --mount=type=secret,id=proxy_ca if [ -f /run/secrets/proxy_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca; fi; npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build:production && npm prune --omit=dev --offline --no-audit --no-fund
+# Both preflight tools must load with only deployed dependencies. No checks or network calls run here.
+RUN node --input-type=module -e "await import('./scripts/kr-preflight.mjs'); await import('./scripts/kr-beta-preflight.mjs')"
 
 FROM node:24-bookworm-slim AS api
 WORKDIR /srv
