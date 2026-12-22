@@ -124,6 +124,11 @@ function Form({action,label,children,extra,done,disabled,secondary=false}:{disab
   }}>
     <ConfirmError.Provider value={mismatch}>{children}</ConfirmError.Provider>
     {error&&<p role="alert">{error}</p>}
+    {code==='CONSENT'&&(action==='signup'||action==='reconsent')&&
+      <button type="button" className="btn" data-refresh-policies onClick={event=>{
+        event.currentTarget.form?.reset();
+        location.reload();
+      }}>최신 약관 다시 불러오기</button>}
     {code==='PROFILE_CHANGED'&&<a href="/account">최신 정보 다시 불러오기</a>}
     {['kakao-trial','kakao-enroll','kakao-trial-cancel'].includes(action)&&error&&
       <a href={trialStart} onClick={event=>{event.preventDefault();go(trialStart)}}>인증 상태 확인하고 다시 시작하기</a>}
