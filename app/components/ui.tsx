@@ -4,10 +4,10 @@ import { STATUS_LABEL, categoryById } from '../data/catalog';
 import { Mascot, type Pose } from '../art/Mascot';
 import { Sticker } from '../art/Sticker';
 import { stickerById } from '../data/catalog';
-import { C, ink } from '../art/palette';
+import { C } from '../art/palette';
 
 export function useTitle(title: string) {
-  useEffect(() => { document.title = title ? `${title} | STAMPY 스탬피` : 'STAMPY 스탬피 | 리뷰하고 스탬프 모으는 체험단'; }, [title]);
+  useEffect(() => { if(__HOSTED__&&document.querySelector('link[rel="canonical"]'))return; document.title = title ? `${title} | STAMPY 스탬피` : 'STAMPY 스탬피 | 리뷰하고 스탬프 모으는 체험단'; }, [title]);
 }
 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,26 +59,21 @@ export function DemoBadge({ text = '데모' }: { text?: string }) {
   return <span className="badge badge-demo" title="실제 데이터가 아닌 예시예요">{text}</span>;
 }
 
-/** Small round stamp coin — the currency icon. Stickers never use this shape. */
+// Simplified marks from the Atlas plates, kept legible at counter sizes.
 export function StampIcon({ size = 26, className = '' }: { size?: number; className?: string }) {
-  return (
-    <svg className={'ico ' + className} viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
-      <circle cx="20" cy="20" r="17" fill={C.grape} {...ink(2.4)} />
-      <circle cx="20" cy="20" r="11.5" fill="none" stroke="#fff" strokeWidth="1.8" strokeDasharray="2 3" />
-      <path d="M20 12.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill={C.butter} />
-    </svg>
-  );
+  return <svg className={'ico '+className} width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
+    <g transform="rotate(-12 20 20)">
+      <rect x="4" y="7" width="32" height="26" fill={C.press}/>
+      <path d="M9 20H29M22 13L29 20L22 27" stroke={C.cream} strokeWidth="4" fill="none"/>
+    </g>
+  </svg>;
 }
 
 export function StickerIcon({ size = 26 }: { size?: number }) {
-  return (
-    <svg className="ico" viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
-      <path d="M8 6h18l8 8v18a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill={C.peach} {...ink(2.4)} />
-      <path d="M26 6v6a2 2 0 0 0 2 2h6" fill="#fff" {...ink(2.4)} />
-      <circle cx="15" cy="19" r="1.8" fill={C.ink} /><circle cx="23" cy="19" r="1.8" fill={C.ink} />
-      <path d="M16 24q3 3 6 0" fill="none" {...ink(2)} />
-    </svg>
-  );
+  return <svg className="ico" viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
+    <path d="M20 2L25 11L35 6L30 16L39 21L29 25L33 35L23 30L19 39L14 29L4 34L10 24L1 19L11 15L6 5L16 10Z" fill={C.coral} stroke={C.ink} strokeWidth="1.6"/>
+    <circle cx="20" cy="20" r="6" fill={C.butter} stroke={C.ink} strokeWidth="3"/>
+  </svg>;
 }
 
 export function Empty({ pose = 'sleep', title, children, action, level = 3 }: { pose?: Pose; title: string; children?: ReactNode; action?: ReactNode; level?: 1 | 2 | 3 }) {
@@ -127,7 +122,7 @@ export function ProductPhoto({ campaign, className = '' }: { campaign: Pick<Camp
 
 // ---- Modal -----------------------------------------------------------------------
 
-export function Modal({ title, onClose, children, labelledBy, wide }: { title?: string; onClose: () => void; children: ReactNode; labelledBy?: string; wide?: boolean }) {
+export function Modal({ title, onClose, children, labelledBy, wide, className }: { title?: string; onClose: () => void; children: ReactNode; labelledBy?: string; wide?: boolean; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -156,7 +151,7 @@ export function Modal({ title, onClose, children, labelledBy, wide }: { title?: 
   }, []);
   return (
     <div className="modal-back" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={ref} className="modal" role="dialog" aria-modal="true" aria-labelledby={labelledBy ?? titleId} tabIndex={-1} style={wide ? { width: 'min(760px, 100%)' } : undefined}>
+      <div ref={ref} className={className ? 'modal '+className : 'modal'} role="dialog" aria-modal="true" aria-labelledby={labelledBy ?? titleId} tabIndex={-1} style={wide ? { width: 'min(760px, 100%)' } : undefined}>
         <button className="modal-close" onClick={onClose} aria-label="닫기">×</button>
         {title && <h2 id={titleId} className="h3" style={{ marginRight: 40, marginBottom: 14 }}>{title}</h2>}
         {children}

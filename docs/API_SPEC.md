@@ -1,5 +1,79 @@
 # 운영 API 계약 초안
 
+일반 라우트 191개와 인증·웹훅 분기, 선택 분석·운영자 진단의 경로는 [Phase 11 인벤토리](PHASE_11_INVENTORY.md)와 [구현 보고서](PHASE_11_A_REPORT.md)에서 확인한다.
+
+## Phase 10 시험 전용 API
+
+아래 경로는 `/api/v1` 기준이다. 회원 쿠키, 같은 출처, 쓰기 요청의 JSON과 X-Stampy 헤더를 검증한다. 관리자 재무 경로는 최근 MFA와 해당 권한을 요구한다.
+
+| 기본 경로 | 메서드와 상대 경로 | 조건 |
+| --- | --- | --- |
+| /business/commerce | GET catalog, POST quote | 미검증 조직도 조회와 예상 견적 가능 |
+| /business/commerce | POST orders, orders/{id}/checkout, confirm, orders/{id}/publish | 검증된 조직 소유자, 캠페인·버전 검사 |
+| /business/commerce | GET orders, orders/{id}, POST orders/{id}/cancel, recover, refunds, evidence | 본인 조직의 내역·미결제 취소·조회·환불 요청·증빙 상담. 마지막 세 동작도 orders/{id} 하위 |
+| /admin/console/commerce | GET catalog, POST catalog, samples, policy | commerce.manage. samples는 로컬 test 전용 |
+| /admin/console/commerce | GET orders, orders/{id}, finance | finance.read. 정산표·원가는 finance.reconcile과 finance.cost, 리워드 공통비는 cost.read 추가 |
+| /admin/console/commerce | POST orders/{id}/refunds/{refundId}, orders/{id}/shortfall | refund.review, 금전 승인·재처리는 refund.execute 추가 |
+| /admin/console/commerce | POST orders/{id}/recover, statements | finance.reconcile |
+| /admin/console/commerce | POST orders/{id}/cost, orders/{id}/evidence | 각각 finance.cost, finance.read |
+| /payments | POST webhook | [알림 정책](PAYMENT_WEBHOOK_POLICY.md)에 따른 비세션 거래 조회 단서 |
+
+요청 예제는 `tests/auth-commerce.test.mjs`, 브라우저 요청은 `tests/auth-commerce-browser.test.mjs`에 있다. 아래 초기 설계의 조직 경로 및 201·202 응답은 Phase 10에 적용하지 않는다. 현재 시험 경로는 정상 요청에 HTTP 200과 상태를 반환한다. 주문 생성은 quote, amount, accept를 받고 confirm은 orderId, paymentKey, amount를 받는다. 유효성 오류는 422, 이전 상태와 충돌하면 409다. 결제 여부는 반환된 주문 최신 상태로 판단한다.
+
+## Phase 09-C 검수·개인정보·정책
+
+접두 경로는 `/api/v1`이며 아래 표는 회원 서버 기준이다. 변경은 같은 Origin, JSON과 `X-Stampy: 1`이 필요하다. 응답은 data 또는 error와 요청 ID이며 바이너리 응답은 예외다. 권한은 현재 세션에서 얻는다. 아래 :id, :org는 실제 리소스 ID로 치환한다. POST는 변경 또는 민감 검색을 뜻한다.
+
+| 메서드와 경로 | 계약 |
+|---|---|
+| GET /business/verification | 소유 조직의 상태·version·revision·신청 버전·파일 목록·동의 안내와 공개 이력 |
+| POST /business/verification/files | name, type, data(base64), purpose(certificate 또는 authority). 반환 id |
+| POST /business/verification/files/:id/remove | 미첨부·보존 제외 파일 제거 |
+| POST /business/verification/draft | version, type(individual 또는 company), number, name, representative, address, industry, category, contact, email, phone, authority, 선택 opened, files 배열. 승인 자료 변경 시 recheck=true |
+| POST /business/verification/submit | version, consent=true, policy에 안내 버전. 기존 점유는 409 CLAIM |
+| GET /business/entitlement | verified, canPurchase, paidPublication, canRunTest. [권리 계약](BUSINESS_VERIFICATION.md) |
+| POST /evidence/:id/ticket, /evidence/:id/download | 빈 객체로 받은 token을 60초 내 교환. 성공 시 image/jpeg 첨부, 공개 URL 없음 |
+| POST /admin/console/verification/search | 선택 조건 day, type, name, number, assignee, state, delayed. 번호와 상호를 URL에 넣지 않음 |
+| GET /admin/console/verification/:org | 제출 차수, 조회 기록, 중복 후보, 처리 이력·증빙과 감사 기록 |
+| POST /admin/console/verification/:org/decision | action, version, revision, reason. 승인 시 certificate, authority, duplicate를 true로 보내고 사전 증빙 열람 필요 |
+| POST /admin/console/verification/:org/lookup | version, operation(status 또는 validate). 미설정은 503 |
+| PATCH /admin/console/inbox/verification/:org | 기존 배정 API의 version, assigneeId, status 등. 원본 검수 상태와 별도 |
+| GET /privacy, POST /privacy/requests | 본인 내역 조회, kind(access, correct, delete, export, question), message. 삭제·반출 요청은 current 필수 |
+| POST /privacy/export | current로 재인증 후 본인 한정 JSON |
+| GET /admin/console/privacy, POST /admin/console/privacy/:id | 요청·동의·접근 내역, version과 state(reviewing, answered, denied), response로 처리 |
+| GET 또는 POST /admin/console/retention | 최신 규칙 목록. category, version, action(draft, approve, preview, hold, execute, retry). 실행은 미리보기 id, confirm=true 필요. [제약](PRIVACY_RETENTION_POLICY.md) |
+| GET /policies | 로그인 없이 current와 history. 승인 전 초안 제외 |
+| GET 또는 POST /admin/console/policies | 목록 또는 policy, version, action(draft, approve, publish). 초안은 title, body, reason, effective, impact 필요 |
+| POST /admin/console/channels | channel, version, enabled, mission(experience 또는 none), guidance |
+| GET /auth/status, POST /auth/reconsent | docs, 가입 버전 policy, user.requiredPolicies. 새 동의는 accepted=true와 versions 문서별 버전 맵 |
+| POST /manage/campaigns/:id/state | approved 전이에 checks 내 benefit, eligibility, dates, mission, disclosure, compensation, industry, misleading, reuse 모두 true |
+| POST /me/applications/:id/experience | 배송 체험 선정자만 shipping_info, reason, shipping(name, phone, address) 입력 가능. 권한 있는 관리자도 처리 가능 |
+| POST /manage/applications/:id/shipping | 해당 조직 또는 권한 있는 운영자. reason은 delivery 또는 delivery_issue |
+| POST /reviewer/usage/:id | 승인된 리뷰 작성자의 allowed, 허용 시 purpose, channel, expires, conditions. false는 철회 |
+
+[실제 요청 예제](../tests/auth-compliance.test.mjs) · [브라우저 검증](../tests/auth-verification-browser.test.mjs) · [감사](PRIVACY_ACCESS_CONTROL.md)
+
+## Phase 09-B 회원 API
+
+공통 접두 경로는 /api/v1/auth다. 인증을 활성화한 서버에서는 모든 변경에 동일 Origin과 application/json, X-Stampy 값 1이 필요하다. 실패는 400 링크 오류, 401 세션·자격 오류, 403 역할·추가 인증·소속 오류, 404 비공개 자원, 409 중복, 422 형식, 429 횟수 제한, 503 공급자 차단 등으로 구분한다.
+
+| 메서드 | 경로 이름 | 계약 |
+|---|---|---|
+| GET | status | user, policy, providers 및 가입 대기 공급자 |
+| POST | signup | email, password, confirm, role, service, privacy, marketing, version과 선택 social |
+| POST | verify, resend, forgot, reset | email 기본. verify에 token과 password, reset에 token과 새 password·confirm 추가 |
+| POST | login, logout, logout-all | 로그인 시 email, password와 운영자 화면의 admin 플래그. 실제 역할은 서버가 조회 |
+| POST | social | provider, 연결 시 link와 password. 승인 URL 반환 |
+| GET | callback/kakao, callback/naver | state, code 또는 거절 결과. 내부 경로로 303 |
+| POST | onboard, team, join, switch | nickname과 유형별 프로필, 초대 email, 수락 token·nickname, 전환 organization |
+| GET | account, impact | 내 설정·세션 관리 ID·정책 이력, 탈퇴 검토 항목 |
+| POST | revoke, preferences | 본인 세션 id, notifications와 marketing |
+| POST | email, change, password, unlink, withdraw | current와 각각 새 email, 확인 token, password·confirm, provider, confirm 참값 |
+| POST | admin-invite, admin-accept | 초대에는 email·role 및 최근 MFA, 수락에는 token·nickname·password·confirm |
+| POST | mfa-enroll, mfa, suspend | 미등록 관리자에게 설정 키 1회 전달, code 검증, 최고 관리자가 대상 id와 reason으로 정지 |
+
+기존 /api/v1/me와 서비스 경로는 서버가 만든 actor를 받는다. /api/v1/dev는 인증 실습·호스팅에서 404다. 아래 개발 세션 설명은 기존 개발 모드에만 해당한다.
+
 ## Phase 02 구현 API
 
 Node 서버의 실제 경로는 모두 `/api/v1` 아래다. 성공 응답은 `{data}`, 오류는 `{error:{code,message,fields},requestId}`다. 변경 API는 동일 출처 JSON과 발급된 개발 세션을 사용한다. 개발 계정 선택과 종료에는 이전 토큰을 폐기한다. 크로스 조직 및 다른 리뷰어 객체는 조회·변경할 수 없다.

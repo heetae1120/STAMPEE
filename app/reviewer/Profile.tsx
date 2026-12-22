@@ -1,7 +1,7 @@
 
 import { useState } from 'react';
 import { ActionForm, Area, Field } from '../phase02/forms';
-import { api, categories, channels, kinds } from '../phase02/model';
+import { LocalError, api, categories, channels, kinds } from '../phase02/model';
 import { type ReviewerProfile, week } from './model';
 
 export function Avatar({src,name}:{src:string;name:string}){
@@ -14,14 +14,21 @@ function Checks({label,name,options,selected}:{label:string;name:string;options:
 }
 export default function Profile({profile:p,refresh}:{profile:ReviewerProfile;refresh:()=>void}){
  const [count,setCount]=useState(Math.max(1,p.links.length));
+ const [conflict,setConflict]=useState(false);
  const names={...channels,other:'기타 콘텐츠'};
  return <><h1>나의 프로필과 관심사</h1><Avatar name={p.nickname} src={p.avatar}/>
-  <ActionForm button="프로필 저장" onDone={refresh} run={f=>{
+  <ActionForm button="프로필 저장" onDone={refresh} run={async f=>{
     const strings=(key:string)=>f.getAll(key).map(String);
-    return api('/reviewer/profile',{...Object.fromEntries(f),categories:strings('categories'),kinds:strings('kinds'),
+    setConflict(false);
+    const data={...Object.fromEntries(f),revision:p.revision,categories:strings('categories'),kinds:strings('kinds'),
       channels:strings('channels'),weekdays:strings('weekdays').map(Number),share:f.has('share'),
       links:Array.from({length:count},(_,index)=>({type:f.get('linkType'+index),name:f.get('linkName'+index),url:f.get('linkUrl'+index)}))
-        .filter(row=>row.name||row.url)},'PATCH');
+        .filter(row=>row.name||row.url)};
+    try{await api('/reviewer/profile',data,'PATCH')}
+    catch(error){
+      if(error instanceof LocalError&&error.code==='PROFILE_CHANGED')setConflict(true);
+      throw error;
+    }
   }}>
     <div className="rv-tiles">
      <Field label="닉네임" name="nickname" value={p.nickname} required/>
@@ -41,7 +48,8 @@ export default function Profile({profile:p,refresh}:{profile:ReviewerProfile;ref
       </div>)}
       {count<8&&<button className="btn btn-sm" type="button" onClick={()=>setCount(count+1)}>채널 추가</button>}
     </fieldset>
-    <label><input type="checkbox" name="share" defaultChecked={p.share}/> 신청한 체험단의 담당 사업자에게 사진, 소개, 활동 지역·카테고리, 등록 채널과 현재 활동 등급 공개</label>
+    <label><input type="checkbox" name="share" defaultChecked={p.share}/> 최종 선정된 체험단의 담당 사업자에게 사진, 소개, 활동 지역·카테고리, 등록 채널과 현재 활동 등급 공개</label>
   </ActionForm>
+  {conflict&&<button type="button" className="btn" onClick={()=>location.reload()}>최신 프로필 다시 불러오기</button>}
  </>;
 }

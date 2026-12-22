@@ -1,0 +1,151 @@
+.auth-box {
+  width: min(440px, calc(100% - 32px));
+  margin: var(--s-6) auto;
+  padding: var(--s-5);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.auth-box, .auth-box form, .auth-social { display: grid; gap: var(--s-4); }
+.auth-box > svg { margin: auto; }
+.auth-box h1, .auth-box h2 { font-size: 21px; line-height: 1.4; }
+.auth-box p, .auth-box small { font-size: 14px; color: var(--ink-2); }
+.auth-password { display:grid; gap:var(--s-2); min-width:0 }
+.auth-box input[aria-invalid=true] { outline:2px solid var(--bad-ink); outline-offset:2px }
+.auth-box label { display: grid; gap: var(--s-2); font-weight: 600; font-size: 14px; }
+.auth-box label:has([type=checkbox], [type=radio]), .auth-row {
+  display: flex; align-items: center; gap: var(--s-2); min-height: 44px;
+}
+.auth-row { justify-content: space-between; }
+.auth-box input:not([type=checkbox],[type=radio]), .auth-box select {
+  width: 100%; min-width: 0; border: 1px solid var(--field-line);
+  border-radius: var(--r-sm); font-size: 16px; padding: var(--s-3); color: var(--ink);
+}
+.auth-box input { accent-color: var(--grape); }
+.auth-box input:is([type=checkbox],[type=radio]) { width: 20px; height: 20px; }
+.auth-box a, .auth-box summary { display: flex; align-items: center; min-height: 44px; color: var(--grape-d); font-weight: 700; cursor: pointer; }
+.auth-box summary::after { content: '+'; margin-left: auto; }
+.auth-box details[open] summary::after { content: '−'; }
+.auth-box details { border-top: 1px solid var(--line); }
+.auth-box details form { margin-block: var(--s-4); }
+.auth-box fieldset, .auth-box output, .auth-box [role=alert] {
+  padding: var(--s-4); border-radius: var(--r); background: var(--lav-l); border: none;
+}
+.auth-box [role=alert] { color: var(--ink); background: var(--peach-l); }
+.auth-box fieldset legend { font-weight: 700; }
+.auth-box :is(form, label, fieldset, details, .auth-social) { min-width: 0; }
+
+/* The two full rows are independent links, so the browser Back action returns to the choice. */
+.atlas-account .auth-box:has(.signup-options) { align-content: center; }
+.auth-box :is(.signup-question, .signup-guide, .signup-login), .auth-box:has(.signup-options) > p { margin: 0; }
+.auth-box .signup-question { font-size: var(--fs-16); }
+.auth-box .signup-options { border-block: 2px solid var(--ink); margin-block: var(--s-2); }
+.auth-box .signup-options a {
+  display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-4); padding: var(--s-5) 0;
+  text-decoration: none; color: var(--ink-2); font-size: var(--fs-14); line-height: 1.5; font-weight: 500;
+}
+.signup-options a + a { border-top: 1px dashed var(--line-strong); }
+.signup-options .signup-title { display: block; color: var(--ink); font-size: var(--fs-21); font-weight: 800; margin-bottom: var(--s-1); }
+.signup-options span[aria-hidden] { font-size: var(--fs-21); color: var(--grape); font-weight: 800; }
+.signup-options a:is(:hover,:focus-visible) strong { color: var(--grape); text-decoration: underline; text-underline-offset: var(--s-1); }
+.auth-box .signup-login, .signup-heading { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.signup-heading { justify-content: space-between; }
+.signup-heading a { font-size: var(--fs-14); }
+.auth-box .signup-guide { padding-block: var(--s-3); border-block: 1px solid var(--line); }
+.auth-box h1[tabindex="-1"]:focus { outline: none; }
+.auth-box input:not([type=checkbox],[type=radio]), .auth-box select { background: var(--ivory); }
+@media(max-width: 900px) {
+  .auth-box .signup-options a { gap: var(--s-3); padding-block: var(--s-4); }
+  .signup-options svg { width: var(--s-7); height: auto; }
+}
+.signup-login a { min-width: var(--tap); justify-content: center; }
+
+.auth-box .auth-progress { color: var(--grape-d); font-weight: 700; font-size: 13px; }
+.auth-box :is(form, details, label, .auth-row) { min-width: 0; }
+.auth-box .auth-row input { flex: 1; }
+.auth-box [role=alert] { color:var(--bad-ink); }
+
+.signup-title strong { font-weight: inherit; }
+.auth-box code, .journey-info { overflow-wrap:anywhere; }
+.journey-info { padding: 8px 5vw; background:var(--ink); color:white; font-size:14px; line-height:1.6; }
+.journey-info summary { cursor:pointer; }
+.auth-box :is(input,select,button), .biz-wizard :is(input,textarea,button), .p2-form button { scroll-margin-block: 90px; }
+
+/* The same provider names appear on sign-in, consent and account verification. */
+.auth-social { gap: var(--s-2); }
+.auth-social [data-provider] { min-width: 0; }
+/* Use Kakao's complete Korean button, preserving the symbol and label proportions. */
+.auth-social:has(.kakao-login) { width: min(100%, 17rem); justify-self: center; }
+.auth-social .btn:has(.kakao-login) {
+  padding: 0; border: 0; background: transparent; box-shadow: none; min-width: 0;
+}
+.auth-social .btn:has(.kakao-login):disabled { opacity: .65; cursor: progress; }
+.auth-social .kakao-login { display: block; width: 100%; height: auto; }
+.auth-divider { display: flex; align-items: center; gap: var(--s-3); color: var(--ink-2); font-size: var(--fs-14); }
+.auth-divider::before, .auth-divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+.social-pending, .social-security { display: grid; gap: var(--s-3); min-width: 0; }
+.social-security { border-block: 1px solid var(--line); padding-block: var(--s-4); }
+.social-pending p, .social-security p { margin: 0; }
+.auth-box .social-notice, .auth-box .social-pending p {
+  padding: var(--s-3); border-radius: var(--r-sm); color: var(--info-ink); background: var(--info-l);
+}
+.auth-box [role=alert] { background: var(--bad-l); }
+
+.trial-entry { display: grid; gap: var(--s-2); min-width: 0; padding-bottom: var(--s-4); border-bottom: 1px dashed var(--line-strong); }
+.trial-entry .btn { white-space: normal; padding: var(--s-3); line-height: 1.5; text-align: center; }
+.trial-entry p, .auth-box [data-action="kakao-enroll"] p { margin: 0; }
+.auth-box #kakao-signup { border-top: 2px solid var(--ink); }
+#trial-title { scroll-margin-top: calc(var(--s-7) + var(--s-7)); }
+.auth-box :is(#kakao-signup, [data-action="kakao-enroll"]) input[type=checkbox] { flex-shrink: 0; }
+#kakao-signup .auth-social { width: 100%; }
+#kakao-signup .btn:has(.kakao-login) { width: min(100%, 17rem); justify-self: center; }
+
+/* Private owner trial. Normal campaign lists and forms are separate. */
+.trial-entryway, .trial-help {
+  padding:var(--s-4) var(--s-5); border:1px solid var(--line); border-top:4px solid var(--grape);
+  border-radius:var(--r); background:var(--ivory); color:var(--ink);
+}
+.trial-entryway, .trial-row {
+  display:flex; align-items:center; flex-wrap:wrap; gap:var(--s-3);
+}
+.trial-entryway { justify-content:space-between; margin-bottom:var(--s-4); }
+.trial-entryway strong, .trial-board h2 { font-size:var(--fs-18); font-weight:750; }
+.trial-entryway p, .trial-board p { margin:0; color:var(--ink-2); }
+.trial-entryway .btn, .trial-board .btn { min-height:44px; max-width:100%; padding:var(--s-3) var(--s-4); white-space:normal; line-height:1.35; }
+.trial-board { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--s-4); max-width:840px; padding-block:var(--s-6) var(--s-7); overflow-wrap:anywhere; }
+.trial-board .ui-head, .trial-board .ui-panel h2, .trial-row h2, .trial-help h2 { margin:0; }
+.trial-feedback { scroll-margin-top:calc(var(--header-h) + var(--s-5)); }
+.trial-feedback:empty { display:none; }
+.trial-feedback [role=status] { padding:var(--s-3) var(--s-4); color:var(--ok-ink); border:1px solid var(--ok-bd); background:var(--ok-l); }
+.trial-compose, .trial-compose label, .trial-fields { display:grid; gap:var(--s-4); min-width:0; }
+.trial-compose label { font-weight:700; gap:var(--s-1); }
+.trial-board :is(input,textarea,select) {
+  min-width:0; width:100%; min-height:44px; font:inherit; font-size:var(--fs-16); font-weight:400;
+  color:var(--ink); background:var(--ivory); border:1px solid var(--field-line); padding:var(--s-2) var(--s-3); border-radius:var(--r-sm);
+}
+.trial-board textarea { resize:vertical; }
+.trial-board :is(input,textarea)::placeholder { color:var(--ink-2); opacity:1; }
+.trial-fields { grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); }
+.trial-row h2 { flex:1 1 auto; }
+.trial-row input { flex:1 1 320px; }
+.trial-board dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--s-2) var(--s-4); padding-block:var(--s-4); margin:var(--s-3) 0; border-block:1px dashed var(--line-strong); }
+.trial-board dt, .trial-help summary { font-weight:700; }
+.trial-board dd { margin:0; white-space:pre-wrap; }
+.trial-board .trial-meta, .trial-compose p, .trial-entryway p { font-size:var(--fs-14); }
+.trial-applicants { display:grid; grid-template-columns:1fr auto; gap:var(--s-3); align-items:center; }
+.trial-applicants h3 { margin:0; font-size:var(--fs-16); }
+.trial-receipt { grid-column:1/-1; grid-row:2; line-height:1.65; }
+.trial-receipt p { white-space:pre-wrap; }
+.trial-help details { margin-top:var(--s-2); }
+.trial-help summary { cursor:pointer; min-height:44px; padding-block:var(--s-2); color:var(--grape); }
+.trial-help p { margin-bottom:var(--s-3); }
+@media(max-width:560px){
+  .trial-board { padding-block:var(--s-4) var(--s-6); }
+  .trial-entryway, .trial-board .ui-panel, .trial-help { padding:var(--s-4); }
+  .trial-row h2 { flex-basis:100%; }
+  .trial-entryway .btn, .trial-compose .btn-primary { width:100%; }
+}
+
+.auth-box :is(input,select,textarea){scroll-margin-block:calc(var(--s-7) * 2)}
+.auth-box .auth-method {padding-inline-start:var(--s-3);border-inline-start:3px solid var(--grape)}
+.auth-box .auth-progress{font-size:var(--fs-14);font-weight:700;color:var(--grape-d)}
+.auth-box .auth-row{flex-wrap:wrap}

@@ -1,3 +1,5 @@
+import {renderStored} from './cache.mjs';
+import {enqueue} from '../queue.mjs';
 import { randomUUID } from 'node:crypto';
 import { business } from '../business-org.mjs';
 import { audit, one } from '../records.mjs';
@@ -64,6 +66,7 @@ async function snapshotFor(tx, actor, kind, ids, body, now) {
   return snapshot;
 }
 
+import {conversion} from '../measurement.mjs';
 export async function generateReport(tx, actor, b, now) {
   const org = business(actor);
   const kind = choice(b.kind, 'kind', Object.keys(KINDS));
@@ -81,6 +84,7 @@ export async function generateReport(tx, actor, b, now) {
   await tx.query(`INSERT INTO generated_reports(id,organization_id,campaign_ids,kind,params,metric_version,data_as_of,snapshot,created_by)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, org, ids, kind, JSON.stringify(params), METRIC_VERSION, now, JSON.stringify(snapshot), actor.id]);
   await audit(tx, actor.id, ids.length === 1 ? ids[0] : null, 'report.generate', id, snapshot.title, { kind, campaigns: ids, metricVersion: METRIC_VERSION });
+  if(tx.native) await enqueue(tx,"pdf",id,{id});
   return reportSummary(await ownReport(tx, org, id));
 }
 
@@ -112,6 +116,7 @@ async function recordDownload(tx, actor, r, format) {
     AND created_at > now() - make_interval(mins => $2)`, [actor.id, DOWNLOAD_LIMIT.minutes])).rows[0];
   requireThat(n < DOWNLOAD_LIMIT.count, `보고서는 ${DOWNLOAD_LIMIT.minutes}분에 ${DOWNLOAD_LIMIT.count}번까지 내려받을 수 있어요. 잠시 후 다시 시도해 주세요.`, 429, 'RATE_LIMITED');
   await tx.query('INSERT INTO report_download_events(report_id,format,actor_id) VALUES($1,$2,$3)', [r.id, format, actor.id]);
+  await conversion(tx,actor.id,'report_downloaded',{key:r.id+format});
   await audit(tx, actor.id, r.campaign_ids.length === 1 ? r.campaign_ids[0] : null, 'report.download', r.id, r.snapshot.title + ' ' + format.toUpperCase(),
     { format, kind: r.kind });
 }
@@ -130,16 +135,23 @@ export async function reportPdf(tx, actor, id) {
     await recordDownload(tx, actor, r, 'pdf');
     return new FileResult({ body: Buffer.from(ready.bytes), type: 'application/pdf', filename: fileName(r, 'pdf') });
   }
+  // The hosted web image serves authorized cached bytes only. A worker owns
+  // the render and its retries, even when a download races the first render.
+  if(tx.native&&['production','staging'].includes(tx.mode)){
+    const job=await one(tx,"SELECT status FROM background_jobs WHERE dedupe_key=$1",['pdf:'+r.id]);
+    requireThat(job.status!=='failed','보고서 생성에 실패했어요. 운영자에게 문의해 주세요.',503,'PDF_UNAVAILABLE');
+    requireThat(false,'보고서를 생성 중이에요. 잠시 후 다시 내려받아 주세요.',409,'PDF_PENDING');
+  }
   return new AfterCommit(async db => {
     let bytes;
     try {
-      bytes = await renderPdf(reportHtml(r.snapshot, r.id), { footer: `STAMPY · ${r.snapshot.organization} · ${r.id.slice(0, 8)}` });
+      bytes = db.native ? await db.transaction(t=>renderStored(t,r.id,actor.id)) : await renderPdf(reportHtml(r.snapshot, r.id), { footer: `STAMPY · ${r.snapshot.organization} · ${r.id.slice(0, 8)}` });
     } catch (error) {
       await db.transaction(t => t.query(`INSERT INTO report_renders(report_id,format,status,error,created_by) VALUES($1,'pdf','failed',$2,$3)`,
         [r.id, String(error.message).slice(0, 500), actor.id]));
       throw error;
     }
-    await db.transaction(t => t.query(`INSERT INTO report_renders(report_id,format,status,bytes,created_by) VALUES($1,'pdf','ready',$2,$3)`,
+    if(!db.native)await db.transaction(t => t.query(`INSERT INTO report_renders(report_id,format,status,bytes,created_by) VALUES($1,'pdf','ready',$2,$3)`,
       [r.id, bytes, actor.id]));
     await db.transaction(t => recordDownload(t, actor, r, 'pdf'));
     return new FileResult({ body: bytes, type: 'application/pdf', filename: fileName(r, 'pdf') });

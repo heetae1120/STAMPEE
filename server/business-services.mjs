@@ -31,6 +31,7 @@ export async function updateProduct(tx,actor,id,b) {
     [id,result.version,result,actor.id]);
   return result;
 }
+export const times=(amount,units)=>units===0?0:amount==null?null:amount*units;
 export async function estimate(tx,b) {
   const id=text(b.product,'product',80);
   const row=await one(tx,'SELECT * FROM service_products WHERE id=$1 AND active',[id]);
@@ -40,7 +41,7 @@ export async function estimate(tx,b) {
     support:choice(b.support,'support',options.supportPrices),production:choice(b.production,'production',options.productionPrices),
     service:choice(b.service,'service',options.servicePrices)};
   if(!input.channels.length)invalid('channels','콘텐츠 채널을 선택해 주세요.');
-  const times=(amount,units)=>units===0?0:amount==null?null:amount*units;
+
   const lines=[
     {label:'기본 서비스',amount:c.basePrice},
     {label:'추가 모집 인원',amount:times(c.reviewerPrice,Math.max(0,input.count-c.baseCount))},

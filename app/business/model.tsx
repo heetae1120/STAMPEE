@@ -1,4 +1,3 @@
-
 import { useEffect, useState, type ReactNode } from 'react';
 import { Skeleton, StateView } from '../components/system';
 import { api, LocalError, type Campaign, type Application, type Management, type Report, type ChannelKey, type Kind } from '../phase02/model';
@@ -34,7 +33,7 @@ export const inquiryKinds={new_campaign:'신규 체험단',service:'상품·비�
 export const inquiryStates={received:'접수 완료',checking:'확인 중',answered:'답변 완료',follow_up:'추가 확인 필요',closed:'종료'};
 export const money=(value:number|null)=>value==null?'상담 필요':value.toLocaleString('ko-KR')+'원';
 export const percent=(value:number|null)=>value==null?'집계 대기':new Intl.NumberFormat('ko-KR',{style:'percent',maximumFractionDigits:1}).format(value);
-export const errorText=(error:unknown)=>error instanceof LocalError?error.message+(Object.keys(error.fields).length?' · '+Object.keys(error.fields).join(', '):''):'개발 서버 연결을 확인해 주세요.';
+export const errorText=(error:unknown)=>error instanceof LocalError?error.message+(Object.keys(error.fields).length?' · '+Object.keys(error.fields).join(', '):''):'서버 연결을 확인해 주세요.';
 
 export function useBusinessData<T>(path:string,revision=0){
  const [state,setState]=useState<{key:string;data?:T;error?:unknown}>({key:''});

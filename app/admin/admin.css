@@ -1,6 +1,6 @@
 /* Phase 06 admin console. Tokens from app/styles/base.css; spacing 4/8/12/16/24/32/48, radius 10/16/22/999. */
 .ac { display: grid; grid-template-columns: 232px minmax(0,1fr); gap: 32px; align-items: start; margin-block: 24px; }
-.ac-side { position: sticky; top: calc(var(--header-h) + 16px); padding: 16px; background: var(--ivory); border: 1px solid var(--line); border-radius: var(--r); }
+.ac-side { position: sticky; top: calc(var(--header-h) + 16px); max-height:calc(100dvh - var(--header-h) - var(--s-6)); overflow-y:auto; padding: 16px; background: var(--ivory); border: 1px solid var(--line); border-radius: var(--r); }
 .ac-side ul { list-style: none; margin: 0 0 12px; padding: 0; }
 .ac-side a { display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--r-sm); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; transition: background-color .2s var(--ease-out); }
 .ac-side a:hover { background: var(--lav-l); }
@@ -11,8 +11,8 @@
 .ac-main { min-width: 0; }
 .ac-main > * + * { margin-top: 16px; }
 .ac-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-.ac-seg { display: inline-flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; gap: 4px; padding: 4px; background: var(--ivory); border: 1px solid var(--line); border-radius: 999px; }
-.ac-seg a, .ac-seg button { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.ac-seg { display: inline-flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; gap: 4px; padding: 4px; background: var(--ivory); border: 1px solid var(--line); border-radius:var(--r-sm); }
+.ac-seg a, .ac-seg button { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 0; border-radius:var(--r-sm); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .ac-seg [aria-current=true], .ac-seg [aria-pressed=true] { background: var(--grape); color: #fff; }
 .p2 .ac-panel { margin-block: 0; }
 .p2 .ac-main > * + * { margin-top: 16px; }
@@ -29,12 +29,13 @@
 .ac-rows { list-style: none; margin: 0; padding: 0; }
 .ac-rows > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
 .ac-rows > li:last-child { border-bottom: 0; }
+.ac-members > li { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 256px), 1fr)); align-items: start; }
 .ac-table-wrap { overflow-x: auto; }
 .ac-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
 .ac-table td:first-child { white-space: nowrap; }
 .ac-table th, .ac-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
 .ac-table th { color: var(--ink-2); font-size: 13px; font-weight: 700; white-space: nowrap; }
-.ac-badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--ivory); color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ac-badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius:var(--r-sm); border: 1px solid var(--line-strong); background: var(--ivory); color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .ac-form { display: grid; gap: 12px; justify-items: start; margin-block: 12px; }
 .ac-form .ac-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 12px; width: 100%; }
 .ac-form label { display: grid; gap: 4px; min-width: 0; font-size: 14px; font-weight: 600; }
@@ -67,10 +68,9 @@ details.ac-inbox-edit > summary, details.ac-more > summary { display: inline-fle
 .ac-break { overflow-wrap: anywhere; min-width: 120px; }
 @media (max-width: 900px) {
  .ac { grid-template-columns: minmax(0,1fr); gap: 16px; }
- .ac-side { position: static; padding: 12px; overflow-x: auto; display: flex; gap: 16px; }
- .ac-side > div { flex: none; }
- .ac-side ul { display: flex; gap: 4px; margin: 0; }
- .ac-side a { white-space: nowrap; }
+ .ac-side { position: static; padding:0; max-height:none; overflow:visible; }
+ .ac-side ul { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:var(--s-1); margin:0 0 var(--s-3); }
+ .ac-side .ui-section-links { padding-top:var(--s-3); border-top:1px solid var(--line); }
  .ac-who { display: none; }
  .ac-split { grid-template-columns: minmax(0,1fr); }
  .ac-panel { padding: 16px; }
@@ -87,3 +87,18 @@ details.ac-inbox-edit > summary, details.ac-more > summary { display: inline-fle
 /* Phase 08 — filters fit 320px: a date/select field must not be wider than the panel */
 .ac-filters label { max-width: 100%; grid-template-columns: minmax(0, 1fr); }
 .ac-filters :is(select, input) { max-width: 100%; min-width: 0; box-sizing: border-box; }
+
+.ac-main a:not(.sr-only) { min-width:40px; }
+
+.ac-main summary { min-width: var(--tap); min-height: var(--tap); cursor: pointer; }
+.ac-main article > a[href*="/admin/verification?"] { display: flex; align-items: center; min-height: var(--tap); }
+
+.ac-invite {overflow-wrap:anywhere}
+.ac-invite output{display:block;user-select:all;padding:var(--s-3);background:var(--lavender-l)}
+.ac-main .ac-seg a{min-height:40px;display:inline-flex;align-items:center}
+
+@media(max-width:640px){
+ .ac-main .ac-seg[aria-label="최고 관리자 바로가기"],
+ .ac-main .ac-seg[aria-label="검수 대기 목록"]{display:flex;flex-wrap:wrap}
+ .ac-main .ac-seg a{padding-inline:10px}
+}

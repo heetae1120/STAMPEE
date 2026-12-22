@@ -1,20 +1,24 @@
+import {sumBySource} from './analytics/stamps.mjs';
 
+import {access,open} from './compliance/common.mjs';
+import {disclosure} from './compliance/campaigns.mjs';
 import { reviewer } from './campaigns.mjs';
 import { activity } from './queries.mjs';
 import { refreshGrowth, reviewerStats } from './reviewer-growth.mjs';
-import { ownApplication, ownProfile } from './reviewer-profile.mjs';
+import { ownApplication, ownProfile, reviewOverdue } from './reviewer-profile.mjs';
 import { date, https, integer, list, requireThat, text, uuid } from './validation.mjs';
 import { audit, one } from './records.mjs';
 
-export async function reviewerDashboard(tx,actor){
+export async function reviewerDashboard(tx,actor,now){
   reviewer(actor);
-  const data=await activity(tx,actor);
+  const data=await activity(tx,actor,now,{classifyStamps:true});
   const stats=await reviewerStats(tx,actor.id);
-  return {...data,profile:await ownProfile(tx,actor),stats,growth:await refreshGrowth(tx,actor.id,stats)};
+  const notificationsEnabled=tx.member?.notifications??true;
+  return {...data,stampTotals:sumBySource(data.ledger),notificationsEnabled,profile:await ownProfile(tx,actor),stats,growth:await refreshGrowth(tx,actor.id,stats)};
 }
-export async function applicationDetail(tx,actor,id){
+export async function applicationDetail(tx,actor,id,now){
   const a=await ownApplication(tx,actor,uuid(id));
-  const {rows}=await tx.query(`SELECT c.title,c.details->>'brand' AS brand,c.announce_at,c.recruit_end,o.scheduled_at,o.preferred_at,
+  const {rows}=await tx.query(`SELECT c.title,c.stamps,c.details->>'brand' AS brand,c.announce_at,c.recruit_end,o.scheduled_at,o.preferred_at,
     o.schedule_request,o.tracking,o.shipping,o.shipped_at,o.received_at,
     r.id AS review_id,s.content,d.reason AS review_reason,rd.content AS draft
     FROM campaigns c LEFT JOIN operations o ON o.application_id=$2 LEFT JOIN reviews r ON r.application_id=$2
@@ -22,12 +26,18 @@ export async function applicationDetail(tx,actor,id){
     LEFT JOIN review_decisions d ON d.review_id=r.id AND d.revision=r.revision
     LEFT JOIN reviewer_review_drafts rd ON rd.application_id=$2 WHERE c.id=$1`,[a.campaign_id,a.id]);
   const {shipping,...details}=rows[0];
-  return {...a,...details,shipping:a.status==='selected'&&a.kind==='delivery'?shipping:null};
+  let own=a.status==='selected'&&a.kind==='delivery'?shipping:null;
+  if(tx.vault&&own){
+    await access(tx,actor.id,a.id,'shipping.self');
+    own=open(tx,'shipping:'+a.id,own.encrypted);
+  }
+  return {...a,...details,review_overdue:reviewOverdue(a,now),shipping:own,...(tx.vault?await disclosure(tx,{id:a.campaign_id}):{})};
 }
-export async function saveDraft(tx,actor,id,b){
+export async function saveDraft(tx,actor,id,b,now){
   const row=await ownApplication(tx,actor,uuid(id),true);
   requireThat(row.status==='selected'&&row.experience_state==='completed'&&['experiencing','reviewing'].includes(row.campaign_state)
     &&(!row.review_status||row.review_status==='changes'),'지금은 리뷰 초안을 저장할 수 없어요.');
+  requireThat(!reviewOverdue(row,now),'리뷰 마감이 지나 초안을 변경할 수 없어요.');
   const content={url:https(b.url,'url',true),additional:list(b.additional,'additional',https,10),message:text(b.message,'message',1500,false),
     missions:list(b.missions,'missions',(v,k)=>integer(v,k,0,row.details.mission.length-1)),experienced:b.experienced===true,disclosed:b.disclosed===true};
   return one(tx,`INSERT INTO reviewer_review_drafts(application_id,content) VALUES($1,$2)

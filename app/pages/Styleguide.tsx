@@ -13,7 +13,7 @@ import { CATEGORIES } from '../data/catalog';
 
 const POSES: Pose[] = ['idle', 'walk', 'discover', 'joy', 'stamp', 'chest', 'flag', 'sleep'];
 const COLORS: [string, string][] = [['--cream', '페이지 배경'], ['--ivory', '카드·입력·기본 버튼'], ['--ink', '본문·제목'], ['--ink-2', '보조 글자'], ['--ink-3', '비활성·장식 전용'],
-  ['--line', '구분선'], ['--line-strong', '입력 테두리'], ['--grape', '주요 버튼·링크·포커스·스탬프'], ['--grape-d', '스탬프 글자'], ['--lav-l', '스탬프 배경'],
+  ['--line', '구분선'], ['--line-strong', '입력 테두리'], ['--grape', '주요 버튼·링크·포커스'], ['--press','교환용 도장'], ['--lime','수집 면'], ['--grape-d', '스탬프 글자'], ['--lav-l', '스탬프 배경'],
   ['--peach', '스티커'], ['--peach-l', '스티커 배경'], ['--butter', '강조 노랑'], ['--mint', '민트'], ['--sky', '하늘'], ['--pink', '분홍'], ['--red', '마스코트·브랜드 도장 전용']];
 const TONES: [Tone, string][] = [['ok', '승인·완료'], ['info', '안내·예정'], ['warn', '확인 필요'], ['bad', '반려·오류'], ['grape', '스탬프'], ['sticker', '스티커'], ['neutral', '마감·보관']];
 const SIZES = [12, 13, 14, 16, 18, 21];
@@ -61,8 +61,8 @@ export default function Styleguide() {
         <p className="h2">섹션 제목 · Pretendard</p>
         <p className="h3">카드 제목 · Pretendard</p>
         {SIZES.map(s => <p key={s} style={{ fontSize: s }}>{s}px · 리뷰 미션이 승인되면 스탬프가 적립돼요.</p>)}
-        <p style={{ fontFamily: 'var(--f-deco)', fontSize: 21 }}>뷰티의 섬 · Jua(지도·스티커북 장식 라벨 전용)</p>
-        <p className="num" style={{ fontSize: 21 }}>12 / 24 · Fredoka(숫자 전용)</p>
+        <p style={{ fontFamily: 'var(--f-poster)', fontSize: 21 }}>뷰티의 섬 · Gasoek One(표지·제목)</p>
+        <p className="num" style={{ fontSize: 21 }}>12 / 24 · Archivo Black(숫자·로고)</p>
       </div>
 
       <h2 className="h2 sg-h">간격 · 모서리 · 그림자</h2>

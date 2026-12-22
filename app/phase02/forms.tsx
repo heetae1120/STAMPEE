@@ -1,4 +1,3 @@
-
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link } from '../router';
 import { channels,categories,kinds,timing,timeKeys,localTime,asKst,selected,lines,LocalError,type Campaign,type Meta,type Kind,type Application } from './model';
@@ -22,7 +21,7 @@ export function ActionForm({children,button,run,onDone,secondary=false}:{childre
    if(pending)return;
    setPending(true);setStatus('');setError('');
    try {await run(new FormData(e.currentTarget));setStatus('저장했어요.');onDone?.();}
-   catch(e){setError(e instanceof LocalError?Object.keys(e.fields).length?e.message+' ('+Object.keys(e.fields).join(', ')+')':e.message:'요청에 실패했어요. 개발 서버 상태를 확인해 주세요.');}
+   catch(e){setError(e instanceof LocalError?Object.keys(e.fields).length?e.message+' ('+Object.keys(e.fields).join(', ')+')':e.message:'요청에 실패했어요. 서버 상태를 확인해 주세요.');}
    finally{setPending(false);}
  }
  return <form className="form p2-form" onSubmit={submit}>
@@ -54,7 +53,7 @@ export function CampaignForm({campaign,meta,admin,save}:{campaign?:Campaign;meta
    <Field label="브랜드" name="brand" value={d?.brand} required/><Field label="매장명" name="venue" value={d?.venue} required={kind==='visit'}/>
    <Select label="체험 방식" name="kind" options={kinds} value={kind} onChange={v=>setKind(v as Kind)}/>
    <Select label="카테고리" name="category" options={categories} value={campaign?.category}/>
-   <Field label="대표 이미지 HTTPS 주소" name="image" value={d?.image} type="url"/><Field label="지역" name="region" value={d?.region} required={kind==='visit'}/>
+   {d?.image.startsWith('data:')?<input type="hidden" name="image" value={d.image}/>:<Field label="대표 이미지 HTTPS 주소" name="image" value={d?.image} type="url"/>}<Field label="지역" name="region" value={d?.region} required={kind==='visit'}/>
    <Field label="모집 인원" name="quota" value={campaign?.quota??1} type="number" required/>
    <Field label="지급 스탬프" name="stamps" value={campaign?.stamps??1} type="number" required/>
    <Select label="지급 스티커" name="sticker_id" value={campaign?.sticker_id} options={Object.fromEntries(meta.stickers.map(s=>[s.id,s.name]))}/>
@@ -110,7 +109,7 @@ export function ReviewForm({a,save}:{a:Application;save:(body:unknown)=>Promise<
 }
 export function LocalNav({actor}:{actor?:{role:string;nickname:string}}){
  return <nav className="p2-nav" aria-label="개발 체험단"><Link to="/experiences">체험단 찾기</Link>
-  <Link to="/campaign-ops">개발 계정{actor?' · '+actor.nickname:''}</Link>
+  {!__HOSTED__&&<Link to="/campaign-ops">개발 계정{actor?' · '+actor.nickname:''}</Link>}
   {actor?.role==='reviewer'&&<Link to="/my">내 체험·알림</Link>}
   {actor?.role==='admin'&&<Link to="/admin">체험단 운영</Link>}
   {actor?.role==='business'&&<Link to="/business">사업자 센터</Link>}

@@ -3,22 +3,25 @@
 # 실제 정의: app/styles/base.css (:root), 일러스트 색: app/art/palette.ts
 name: STAMPY 스탬피
 colors:
-  cream: "#FFF8EB"      # --cream  페이지 배경
-  ivory: "#FFFCF5"      # --ivory  카드·입력·기본 버튼
-  ink: "#4A3A42"        # --ink    본문·제목
-  ink-2: "#6f5e66"      # --ink-2  보조 글자
-  ink-3: "#9a8a90"      # --ink-3  비활성·장식 전용 (글자 대비 3.1:1)
-  line: "#eadcc6"       # --line
-  line-strong: "#d9c6a8" # --line-strong
-  grape: "#7652BA"      # --grape  주요 버튼·링크·포커스, 재화 스탬프
-  grape-d: "#5a3d93"
-  lavender: "#BCA7F5"
-  lavender-l: "#ece5fe"
-  butter: "#FFE39A"
-  peach: "#FFAE98"      # 수집 스티커
-  mint: "#B7DFC4"
-  sky: "#B7DBF3"
-  pink: "#F7BBD0"
+  cream: "#f9f8ee"      # --cream  페이지 배경
+  ivory: "#fffef6"      # --ivory  카드·입력·기본 버튼
+  ink: "#111510"        # --ink    본문·제목
+  ink-2: "#444b46"      # --ink-2  보조 글자
+  ink-3: "#72796f"      # --ink-3  비활성·장식 전용 (글자 대비 4.21:1)
+  line: "#c8cabe"       # --line
+  line-strong: "#868d80" # --line-strong
+  grape: "#1e41d6"      # --grape  코발트색 주요 버튼·링크·포커스
+  grape-d: "#162b94"
+  lavender: "#9aaefc"
+  lavender-l: "#e5eaff"
+  butter: "#ffdc39"
+  peach: "#ffad81"      # 수집 스티커
+  mint: "#49b989"
+  sky: "#88d4fa"
+  pink: "#ff99c8"
+  lime: "#c1ea47"
+  press: "#573397"      # 교환용 스탬프 인쇄색
+  coral: "#fc622c"
   red: "#D94F4B"        # --red  마스코트·브랜드 도장 전용
   ok: "#3f8f5f"
   warn: "#b7791f"
@@ -31,11 +34,12 @@ status:                 # 상태 토큰 세트 (Phase 08) — 배경 --*-l · �
   demo: { l: "#fff3c9", bd: "#f5dc8f", ink: "#8a6510" }
   neutral: { l: "#f2ece4", bd: "#e3d8c8", ink: "var(--ink-2)" }
   sticker: { l: "var(--peach-l)", bd: "#ffcdbd", ink: "#a8472e" }
-  # --ok·--warn 자체는 글자색으로 쓰지 않는다(대비 3.86·3.55:1). 글자는 --ok-ink·--warn-ink.
+  # --ok·--warn 자체는 글자색으로 쓰지 않는다(크림 위 대비 3.71·3.41:1). 글자는 --ok-ink·--warn-ink.
 typography:
   font-family: "Pretendard"            # 제목·본문
-  font-deco: "Jua"                     # 지도 섬 이름 같은 장식 라벨 전용
-  font-number: "Fredoka"               # 숫자·영문 포인트 전용
+  font-deco: "Pretendard"
+  font-poster: "Gasoek One"            # 표지와 큰 제목
+  font-number: "Archivo Black"         # 워드마크·번호
   body: { size: 16px, line-height: 1.65, weight: 400 }
   heading: { weight: 750, letter-spacing: -0.035em, line-height: 1.25 }
   scale: [12, 13, 14, 16, 18, 21]      # px (--fs-12 … --fs-21), 본문·UI 글자. 제목은 .h-display/.h1/.h2/.h3 clamp 값 사용
@@ -43,10 +47,10 @@ spacing: [4, 8, 12, 16, 24, 32, 48]    # px, 이 값만 사용 (--s-1 … --s-7)
 motion: { fast: ".2s", base: ".3s", slow: ".45s" }   # --dur-1/2/3, 이징 --ease-out(기본) · --ease-pop(도장·스티커 등장 전용)
 layers: { header: 30, ribbon: 40, tabbar: 50, menu: 70, modal: 80, toast: 90 }  # --z-*
 components: "app/components/system.tsx + app/styles/system.css (ui-)" # 개발용 미리보기: 로컬 빌드 /styleguide
-radius: { sm: 10px, md: 16px, lg: 22px, pill: 999px }   # --r-sm / --r / --r-lg
+radius: { sm: 2px, md: 4px, lg: 6px }   # --r-sm / --r / --r-lg
 shadow:
-  sm: "var(--shadow)"     # 0 1px 2px #4a3a420f, 0 10px 28px -18px #4a3a4240
-  up: "var(--shadow-up)"  # 떠 있는 요소(시트·토스트·hover 카드)
+  sm: "var(--shadow)"     # 0 0 transparent
+  up: "var(--shadow-up)"  # 4px 4px 0 #11151026
 ---
 
 # DESIGN.md
@@ -62,14 +66,14 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
   - 사장님·브랜드: 체험단을 운영하는 브랜드 실무진과 자영업자
 - 브랜드 느낌 (3단어): 수집 · 탐험 · 재미
 - 세계관: 보물지도(탐험) × 스티커북(수집). 스탬프는 재화, 스티커는 수집품.
-- 레퍼런스: 없음
+- 선택한 방향은 [D · Contemporary Graphic Atlas](docs/PHASE_12_D_ROLLOUT.md)다. 코발트색 관광 지도, 지명 번호, 굵은 한글 제목과 종이 바탕을 사용한다.
 
 ## 색
 - **색은 위 토큰(CSS 변수)만 쓴다. 새 hex 값을 직접 쓰지 않는다.**
   Why: 색이 조금씩 달라지면 브랜드가 흐려진다.
 - **빨강(`--red*`)은 마스코트와 브랜드 도장에만 쓴다. 버튼·배지·경고에 쓰지 않는다.**
   Why: "색은 유지, 빨강은 마스코트만" (2차 개편 요청)
-- **재화 스탬프는 grape 계열, 수집 스티커는 peach 계열로 구분한다.**
+- **교환용 스탬프의 도장 자국은 `--press` 단색, 수집 스티커는 다색 도안으로 구분한다.**
   Why: 스탬프와 스티커를 섞지 않는다는 요청. 색으로도 둘이 다르게 보여야 한다.
 - **그라데이션 색(linear/radial-gradient로 색이 번지는 배경·글자·버튼)을 쓰지 않는다.**
   Why: "컬러 그라데이션 금지". 종이 질감·사선 패턴처럼 같은 색 계열의 무늬는 예외.
@@ -84,8 +88,8 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
   <!-- 2026-11-24 · 디자인 검사 결과 규칙 후보, "규칙후보 저장해줘" -->
 
 ## 글자
-- **제목과 본문은 Pretendard만 쓴다. Jua는 장식 라벨, Fredoka는 숫자·영문 포인트에만 쓴다.**
-  Why: 2차 개편에서 Jua 제목이 너무 귀엽고 가벼워 보여 Pretendard로 바꿨다.
+- **기본 제목·본문과 업무 화면에는 Pretendard를 쓴다. 표지에는 Gasoek One, 워드마크와 번호에는 Archivo Black을 쓴다.**
+  한글 제목이 바뀌면 `app/art/fonts`의 글꼴에 새 음절이 있는지 확인한다.
 - **본문·UI 글자 크기는 12·13·14·16·18·21px 중에서 고른다. 12.5·13.5·14.5px 같은 반 픽셀 값을 새로 만들지 않는다.**
   Why: 기본값. 지금은 비슷한 크기가 너무 많아 위계가 흐리다.
 - **글자는 12px보다 작게 쓰지 않는다. 로고 보조 글자·탭바·NEW 표시도 마찬가지다.**
@@ -98,12 +102,12 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
 ## 간격과 레이아웃
 - **간격(padding·margin·gap)은 4·8·12·16·24·32·48px만 쓴다.**
   Why: 기본값. 지금 코드에는 2~30px 사이 값이 18가지 섞여 있다.
-- **모서리는 10px(작은 요소)·16px(카드)·22px(큰 패널)·999px(버튼·칩·배지)만 쓴다.**
-  Why: 기본값. 지금은 12·14·18·20·24px가 섞여 있다.
+- **표지·지도와 목록은 직선으로 구분하고 작은 요소·입력칸·패널의 모서리는 각각 2·4·6px로 제한한다.**
+  번호표와 인쇄물의 윤곽이 주된 형태다. 버튼을 일괄적으로 캡슐 모양으로 만들지 않는다.
 
 ## 컴포넌트
 - **버튼은 `.btn` 계열만 쓴다. 주요 행동 하나만 `.btn-primary`(grape), 나머지는 기본(ivory)이다.**
-  Why: 한 화면에 보라 버튼이 여러 개면 무엇을 눌러야 할지 흐려진다.
+  Why: 한 화면에 코발트색 버튼이 여러 개면 무엇을 눌러야 할지 흐려진다.
 - **그림자는 `--shadow`, `--shadow-up` 두 개만 쓴다.**
   Why: 새 그림자 값이 늘어나면 카드마다 떠 있는 높이가 달라 보인다.
 - **카드 안에 다시 테두리·그림자 있는 카드를 넣지 않는다. 안쪽 구분은 점선이나 여백으로 한다.**
@@ -112,8 +116,8 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
 ## 접근성
 - **글자 대비는 4.5:1 이상(큰 제목은 3:1 이상).**
   Why: 기본값.
-  - 측정값: ink/cream 10.1, ink-2/cream 5.7, 흰 글자/grape 5.7 → 통과
-  - ink-3/cream 3.1 → 글자에는 쓰지 않고 비활성·장식에만 쓴다
+  - 측정값: ink/cream 17.29, ink-2/cream 8.41, 흰 글자/grape 7.55 → 통과
+  - ink-3/cream 4.21 → 글자에는 쓰지 않고 비활성·장식에만 쓴다
   - 흰 글자/red 4.1 → red 위에 작은 글자를 올리지 않는다
 - **누를 수 있는 요소는 40×40px 이상.**
   Why: 기본값.
@@ -129,7 +133,7 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
   Why: "과한 이모지 금지". ✨🎉🚀 같은 장식 이모지는 AI 티의 대표 신호다.
 - **컬러 그라데이션, 글래스모피즘(반투명 블러 카드), 네온 글로우를 쓰지 않는다.**
   Why: "컬러 그라데이션 금지", "너무 AI 티가 나"
-- **너무 귀여운 일러스트를 새로 넣지 않는다: 새 캐릭터, 볼터치·하트·반짝이 장식, 눈이 큰 동물을 추가하지 않는다. 일러스트는 마스코트·보물지도·스티커 등 기존 `app/art/` 시스템(잉크 외곽선 3px, 파스텔 채색) 안에서만 만든다.**
+- **너무 귀여운 일러스트를 새로 넣지 않는다: 새 캐릭터, 볼터치·하트·반짝이 장식, 눈이 큰 동물을 추가하지 않는다. 일러스트는 마스코트·보물지도·스티커 등 기존 `app/art/` 시스템(잉크 선과 면, 제한된 인쇄색, 섬마다 다른 윤곽) 안에서만 만든다.**
   Why: "너무 귀여운 느낌 일러스트 금지". 사용자는 20~40대 인플루언서와 사장님이다.
 - **AI 티 나는 화면 구성을 피한다:**
   - 모든 섹션을 가운데 정렬 + 아이브로 + 큰 제목 + 설명 + 카드 3개 같은 틀로 반복하지 않는다

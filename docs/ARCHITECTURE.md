@@ -1,5 +1,13 @@
 # 운영 아키텍처
 
+운영 서버의 공개 HTML, 선택 분석과 관리 콘솔을 포함한 실행 경로는 [Phase 11 인벤토리](PHASE_11_INVENTORY.md)와 [구현 보고서](PHASE_11_A_REPORT.md)에서 확인한다.
+
+## Phase 10 판매 경로
+
+회원 HTTP 계층에 [판매 모듈](COMMERCE_ARCHITECTURE.md)을 연결했다. 가격과 조직·승인 범위는 서버에서 확정한다. 결제 및 환불 요청의 의도와 결과는 PG 호출 전후 별도 트랜잭션이다. worker는 만료, 예약 시작, 알림 재처리와 결과 재조회를 담당한다. Phase 07 기간 계산을 실적에 재사용한다. 실제 PG는 [활성화 승인표](COMMERCIAL_ACTIVATION_CHECKLIST.md)가 필요하다.
+
+최신 운영 기반은 [Phase 09-A 아키텍처](PRODUCTION_ARCHITECTURE.md)를 따른다. 아래는 단계별 설계 당시의 기록이다.
+
 ## Phase 02에서 구현한 구성
 
 같은 출처의 Node HTTP 서버와 PGlite 파일형 PostgreSQL을 사용한다. SQL은 PostgreSQL 구문과 트랜잭션으로 작성했다. 이 파일형 엔진은 개발·테스트용이며, 추후 공유 PostgreSQL 연결과 인증 어댑터는 별도 개발한다. 운영/정적 배포 시 개발 서버와 계정 전환 라우트는 실행되지 않는다. 일반 빌드는 개발 UI를 포함하지 않으며 로컬 빌드는 `.stampy-local/web`에 쓴다. 데이터는 `.stampy-local/pgdata`에 기본 저장한다. [PGlite 파일 저장 방식](https://pglite.dev/docs/filesystems)

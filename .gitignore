@@ -5,3 +5,7 @@ node_modules/
 .env.*
 !.env.phase02.example
 .stampy-local/
+!.env.example
+!.env.*.example
+dist/
+*.dump

@@ -1,0 +1,44 @@
+name: STAMPY local readiness
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      STAMPY_CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm run test:infra
+      - run: npm run build && npm run build:phase02 && npm run build:production && npm run check:public
+      - name: Regression and browser tests
+        run: |
+          command -v pdftotext && command -v pdfinfo
+          node --test --test-concurrency=2 tests/{demo-rules,phase02,phase03,phase04,reviewer-migration,phase06,phase07,phase07-perf,phase08,admin-browser,business-browser,analytics-browser,reviewer-browser,phase08-browser}.test.mjs
+      - name: Isolated auth and Chromium
+        run: |
+          npm run auth:up
+          curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:59999/health
+          npm run test:auth
+          npm run test:live-auth
+      - name: PostgreSQL and backup
+        run: |
+          LOCAL_PG_PASSWORD=$(openssl rand -hex 24)
+          export LOCAL_PG_PASSWORD
+          export APP_ENV=test DATABASE_URL="postgresql://postgres:$LOCAL_PG_PASSWORD@127.0.0.1:55432/stampy_test"
+          docker compose up --wait -d db
+          npm run db:migrate
+          npm run test:pg
+          npm run test:hosted
+          npm run worker -- --once
+          npm run backup:drill
+      - run: docker build -t stampy:web . && docker build --target worker -t stampy:worker .

@@ -25,7 +25,6 @@ export default function Rewards() {
       <header className="shop-head">
         <div className="wrap shop-head-grid">
           <div>
-            <p className="eyebrow">Treasure Reward Shop</p>
             <h1 className="h1">작은 보물상점</h1>
             <p className="lead">모은 스탬프로 브랜드 상품을 직접 골라 교환해요. 상자에서 무작위로 나오는 뽑기가 아니에요.</p>
           </div>

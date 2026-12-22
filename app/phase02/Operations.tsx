@@ -1,9 +1,9 @@
-
 import AdminBusiness from '../business/AdminBusiness';
 import AdminConsole,{sectionFor} from '../admin/Console';
 import {consolePages} from '../admin/pages';
 import { BannerList, usePublishedBanners } from '../admin/Published';
-import {useEffect,useState} from 'react';
+import {useContext,useEffect,useState} from 'react';
+import { AuthNav } from '../auth/navigation';
 import {Link,useLocation} from '../router';
 import ReviewerWorkspace from '../reviewer/Workspace';
 import AdminReviewer from '../reviewer/AdminReviewer';
@@ -33,7 +33,9 @@ export default function Operations(){
  const {path,query}=useLocation();
  const [rev,setRev]=useState(0);
  const refresh=()=>setRev(n=>n+1);
- const identity=useRemote<Actor>('/me',rev);
+ // Public campaign pages also render for guests. Wait for the gate before reading private data.
+ const session=useContext(AuthNav);
+ const identity=useRemote<Actor>(!__HOSTED__||session?.role?'/me':'',rev);
  const actor=identity.data;
  const browse=path==='/experiences', detail=path.startsWith('/experiences/');
  const adminPath=path==='/admin'||path.startsWith('/admin/');
@@ -49,8 +51,8 @@ export default function Operations(){
  const campaigns=useRemote<Campaign[]>(browse&&!recommended?'/campaigns?'+filters:'',rev);
  const banners=usePublishedBanners(browse?(actor?.role==='business'?'business':'reviewer'):'');
  const campaign=useRemote<Campaign>(detail?'/campaigns/'+path.split('/').pop():'',rev);
- const accounts=useRemote<Actor[]>(path==='/campaign-ops'||path==='/login'?'/dev/identities':'',rev);
- const adminAccounts=useRemote<(Actor&{adminRole:string})[]>(path==='/campaign-ops'||path==='/login'?'/dev/admin-identities':'',rev);
+ const accounts=useRemote<Actor[]>(!__HOSTED__ && (path==='/campaign-ops'||path==='/login')?'/dev/identities':'',rev);
+ const adminAccounts=useRemote<(Actor&{adminRole:string})[]>(!__HOSTED__ && (path==='/campaign-ops'||path==='/login')?'/dev/admin-identities':'',rev);
  const meta=useRemote<Meta>(campaignsView?'/meta':'',rev);
  const manage=useRemote<Campaign[]>(campaignsView&&!id?'/manage/campaigns':'',rev);
  const managed=useRemote<Management>(campaignsView&&id?'/business/campaigns/'+id+'?'+selectors:'',rev);
@@ -64,7 +66,8 @@ export default function Operations(){
  return <div className="wrap p2">
    <LocalNav actor={actor}/>
    <ErrorMessage error={error}/>
-   {accounts.key&&accounts.data&&<section><h1 className="h1">개발 계정 선택</h1>
+   {__HOSTED__ && !document.querySelector('meta[name="stampy-auth"]') && (path==='/login'||adminPath||reviewerPath) && !actor && <p>로그인 서비스 준비 중이에요.</p>}
+   {!__HOSTED__&&accounts.key&&accounts.data&&<section><h1 className="h1">개발 계정 선택</h1>
     {actor&&<p>현재 계정: {actor.nickname}</p>}
     <div className="p2-grid">{accounts.data.map(account=><div className="card p2-panel" key={account.id}>
       <h2>{account.nickname}</h2><p>{{reviewer:'리뷰어',admin:'운영자',business:'사업자'}[account.role]}</p>
@@ -77,7 +80,7 @@ export default function Operations(){
     </details>}
     {actor&&<ActionForm button="개발 계정 종료" run={()=>change('/dev/logout',{})}>{null}</ActionForm>}
    </section>}
-   {browse&&<section><h1 className="h1">체험단 모집</h1>{query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
+   {browse&&<section className="atlas-browse"><h1 className="h1">체험단 모집</h1>{!__HOSTED__&&query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
     {/* Banners appear with the results, not above the filters, so a late banner does not push the page down. */}
     {recommended?<><BannerList rows={banners.data}/><Recommendations query={filters} saved={bookmarks} refresh={refresh} revision={rev}/></>:
      campaigns.data&&(banners.data||banners.error)?<><BannerList rows={banners.data}/><CampaignResults rows={campaigns.data} map={query.get('view')==='map'} query={query} bookmarks={bookmarks} refresh={refresh}/></>:!error&&<p role="status">체험단을 불러오는 중…</p>}
@@ -93,7 +96,7 @@ export default function Operations(){
      business:<AdminBusiness revision={rev} refresh={refresh}/>,
    }}/>}
    {my&&<ReviewerWorkspace path={path} query={query} revision={rev} refresh={refresh} account={actor?.id}/>}
-   {(adminPath&&!admin||reviewerPath&&!my)&&identity.error&&<p><Link to="/campaign-ops">역할에 맞는 개발 계정을 선택해 주세요</Link></p>}
-   {actor&&(adminPath&&!admin||reviewerPath&&!my)&&<p><Link to="/campaign-ops">이 화면에 접근할 수 있는 개발 계정 선택</Link></p>}
+   {!__HOSTED__&&(adminPath&&!admin||reviewerPath&&!my)&&identity.error&&<p><Link to="/campaign-ops">역할에 맞는 개발 계정을 선택해 주세요</Link></p>}
+   {!__HOSTED__&&actor&&(adminPath&&!admin||reviewerPath&&!my)&&<p><Link to="/campaign-ops">이 화면에 접근할 수 있는 개발 계정 선택</Link></p>}
  </div>;
 }

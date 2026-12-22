@@ -1,4 +1,3 @@
-
 import { PublicReviewer } from '../reviewer/AdminReviewer';
 import {useState} from 'react';
 import { Link, navigate } from '../router';
@@ -20,12 +19,20 @@ const moves:Record<string,Record<string,string[]>>={
  delivery:{pending:['preparing'],preparing:['shipped'],received:['completed'],disputed:['completed']},
  editorial:{pending:['completed'],disputed:['completed']},
 };
+function Shipping({id}:{id:string}){
+ const [info,set]=useState<{name:string;phone:string;address:string}>();
+ return info?<p>{info.name} · {info.phone} · {info.address} <button onClick={()=>set(undefined)}>닫기</button></p>:
+  <ActionForm button="배송지 열람" secondary run={async f=>set(await api('/manage/applications/'+id+'/shipping',{reason:f.get('reason')}))}>
+    <Select name="reason" label="열람 목적" options={{delivery:'체험 배송',delivery_issue:'배송 문제 해결'}}/>
+  </ActionForm>;
+}
 function Experience({application:a,c,change}:{application:WorkApplication;c:BusinessCampaign;change:Change}){
  const states=moves[c.kind][a.experience_state??'']??[];
  const [action,setAction]=useState(states[0]??'');
  return <article className="biz-item">
    <h3>{a.nickname} · {label(a.experience_state??'pending')}</h3>
    {a.preferred_at&&<p>희망 일정 {displayTime(a.preferred_at)}</p>}{a.scheduled_at&&<p>예정 {displayTime(a.scheduled_at)}</p>}{a.schedule_request&&<p>일정 변경 요청 · {a.schedule_request}</p>}
+   {__HOSTED__&&a.shipping_registered&&c.state==='experiencing'&&['pending','preparing','shipped'].includes(a.experience_state??'')&&<Shipping id={a.id}/>}
    {a.tracking&&<p>송장번호 {a.tracking}</p>}
    {c.state==='experiencing'&&states.length>0&&<ActionForm button="진행 상태 저장" run={f=>change('/manage/applications/'+a.id+'/experience',
      {action:f.get('action'),reason:f.get('reason'),scheduledAt:asKst(String(f.get('scheduledAt')??'')),tracking:f.get('tracking')})}>
@@ -37,22 +44,42 @@ function Experience({application:a,c,change}:{application:WorkApplication;c:Busi
    <Link to={'/business/inquiries?campaign='+c.id+'&application='+a.id+'&kind=operation'}>운영자에게 문의</Link>
  </article>;
 }
+const canNominate=(a:WorkApplication)=>['applied','reserve'].includes(a.status)&&!a.candidate?.submitted_at;
 function Applicant({a,change,selection}:{a:WorkApplication;change:Change;selection:boolean}){
  return <details className="biz-item">
    <summary><strong>{a.nickname}</strong> · {channels[a.channel]} · {label(a.status)} {a.candidate?.submitted_at?'· 후보 제출됨':''}</summary>
    <PublicReviewer application={a}/>
-   <p><a href={a.channel_url} target="_blank" rel="noopener noreferrer">콘텐츠 채널 방문</a></p>
+   {a.channel_url&&<p><a href={a.channel_url} target="_blank" rel="noopener noreferrer">콘텐츠 채널 방문</a></p>}
    <p>이전 체험 완료 {a.completed}회 · 승인 이력 {a.approved??0}회 · 이전 승인 리뷰 미션 이행률 {percent(a.mission_rate)}</p>
-   <p>신청 메시지 · {a.message}</p><p>콘텐츠 계획 · {a.plan}</p>{a.availability&&<p>가능 일정 · {a.availability}</p>}
+   {a.message===undefined?<p>최종 선정 후에 신청 메시지와 제작 계획을 확인할 수 있어요.</p>:<><p>신청 메시지 · {a.message}</p><p>콘텐츠 계획 · {a.plan}</p></>}{a.availability&&<p>가능 일정 · {a.availability}</p>}
    {a.history?.length?<ul>{a.history.map((h,i)=><li key={i}>{h.title} · {categories[h.category as keyof typeof categories]??h.category}{h.region?' · '+h.region:''} · {h.review?label(h.review):'리뷰 기록 없음'}</li>)}</ul>:null}
-   <ActionForm button={a.candidate?.bookmarked?'관심 해제':'관심 저장'} run={()=>change('/business/applicants/'+a.id+'/bookmark',{bookmarked:!a.candidate?.bookmarked})}>{null}</ActionForm>
-   {selection&&['applied','reserve'].includes(a.status)&&<label><input type="checkbox" name="ids" value={a.id} form="biz-candidates"/> 선정 요청에 포함</label>}
+   {(a.status!=='cancelled'||a.candidate?.bookmarked)&&<ActionForm button={a.candidate?.bookmarked?'관심 해제':'관심 저장'} run={()=>change('/business/applicants/'+a.id+'/bookmark',{bookmarked:!a.candidate?.bookmarked})}>{null}</ActionForm>}
+   {selection&&canNominate(a)&&<label><input type="checkbox" name="ids" value={a.id} form="biz-candidates"/> 선정 요청에 포함</label>}
  </details>;
+}
+function Applicants({applicants,selecting,id,change}:{applicants:WorkApplication[];selecting:boolean;id:string;change:Change}){
+ const active=applicants.filter(a=>a.status!=='cancelled');
+ const selection=selecting&&active.some(canNominate);
+ return <Section title="체험단 신청자">
+    {active.length>1&&<details className="biz-comparison"><summary>신청자 비교 · 취소 제외 {active.length}명</summary>
+      <ul className="biz-compare">{active.map(a=><li key={a.id}><strong>{a.nickname}</strong>
+       <span>{channels[a.channel]}</span><span>{label(a.status)}</span>
+       <span>{a.participated==null?'이력 비공개':`체험 ${a.participated}건`}</span>
+       <span>{a.candidate?.submitted_at?'후보 제출됨':'후보 미제출'}</span></li>)}</ul>
+    </details>}
+    {!applicants.length&&<p>조건에 맞는 신청자가 없어요.</p>}
+    {selection&&<form id="biz-candidates" onSubmit={e=>e.preventDefault()}/>}
+    {applicants.map(a=><Applicant key={a.id} a={a} change={change} selection={selection}/>)}
+    {selection&&<ActionForm button="선정 후보 제출" run={()=>change(root+id+'/candidates',{ids:new FormData(document.getElementById('biz-candidates') as HTMLFormElement).getAll('ids')})}>
+     <p>운영자가 후보를 검토한 뒤 최종 선정합니다.</p>
+    </ActionForm>}
+ </Section>;
 }
 function Content({a,c}:{a:WorkApplication;c:BusinessCampaign}){
  const [status,setStatus]=useState('');
  return <article className="biz-item"><h3>{a.nickname} · {channels[a.channel]}</h3>
    <p>{label(a.review_status??'')} {a.submitted_at?'· '+displayTime(a.submitted_at):''}</p>
+   {__HOSTED__&&<p>{a.usage?<>이용 범위 · {a.usage.purpose} · {a.usage.channel} · {displayTime(a.usage.expires_at)}까지 · {a.usage.conditions}</>:'광고 등 콘텐츠 재사용 권한 없음'}</p>}
    <p>제출 시 체크한 미션 {a.content?.missions.length??0} / {c.details.mission.length} {a.review_reason?'· '+a.review_reason:''}</p>
    {a.content&&<ul>{[a.content.url,...a.content.additional].map((url,i)=><li key={i}>
      <a href={url} target="_blank" rel="noopener noreferrer">{i===0?'원문 열기':'추가 콘텐츠 '+i}</a>
@@ -71,8 +98,8 @@ function ReportView({id,revision}:{id:string;revision:number}){
    <p>{r.campaign.details.brand} {r.campaign.details.venue&&'· '+r.campaign.details.venue} · {kinds[r.campaign.kind]} · {label(r.state)}</p>
    <p>계획 {displayTime(r.period.start)} ~ {displayTime(r.period.end)}</p>
    <p>실제 공개 {r.publishedAt?displayTime(r.publishedAt):'공개 전'} · 실제 완료 {r.completedAt?displayTime(r.completedAt):'완료 전'}</p>
-   <dl className="biz-values">{Object.entries({'모집 정원':r.quota,'전체 신청':r.total,'최종 선정':r.selected,'유효 신청 경쟁률':r.competition==null?'집계 대기':r.competition.toFixed(1)+':1',
-     '체험 완료':r.experienced,'리뷰 제출':r.submitted,'최종 승인':r.approved,'리뷰 완료율':percent(r.completionRate),'미션 이행률':percent(r.missionRate)})
+   <dl className="biz-values">{Object.entries({'모집 정원':r.quota,'전체 신청':r.total,'신청 취소':r.cancelled,'최종 선정':r.selected,'유효 신청 경쟁률':r.competition==null?'집계 대기':r.competition.toFixed(1)+':1',
+     '체험 완료':r.experienced,'리뷰 제출':r.submitted,'최종 승인':r.approved,'지급 스탬프':r.stamps,'리뷰 완료율':percent(r.completionRate),'미션 이행률':percent(r.missionRate)})
      .map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
    <ul>{Object.entries(channels).map(([key,name])=><li key={key}>{name} {r.byChannel[key]??0}건</li>)}</ul>
    {r.content.length===0?<p>승인된 콘텐츠가 없어요.</p>:<ul>{r.content.map((x,i)=><li key={i}><a href={x.url} target="_blank" rel="noopener noreferrer">{channels[x.channel]} · 콘텐츠 {i+1}</a></li>)}</ul>}
@@ -81,17 +108,19 @@ function ReportView({id,revision}:{id:string;revision:number}){
  </Section>}</DataState>;
 }
 const tabs={overview:'현황',applicants:'신청자',progress:'체험 진행',reviews:'리뷰 콘텐츠',report:'보고서',clone:'복제·재진행'};
-export function CampaignWork({id,query,refresh,revision,brands,venues,meta}:{id:string;query:URLSearchParams;refresh:()=>void;revision:number;brands:DirectoryRecord[];venues:DirectoryRecord[];meta:Meta}){
+export function CampaignWork({id,query,refresh,revision,brands,venues,meta,verified}:{verified?:boolean;id:string;query:URLSearchParams;refresh:()=>void;revision:number;brands:DirectoryRecord[];venues:DirectoryRecord[];meta:Meta}){
  const tab=query.get('tab')??'overview';
  const result=useBusinessData<BusinessDetail>(root+id+'?'+query,revision);
  const change:Change=async(url,body,method)=>{await api(url,body,method);refresh();};
  return <DataState state={result} retry={refresh}>{({campaign:c,applicants,audit})=><>
    <p className="biz-caption">{c.details.brand} {c.details.venue&&'· '+c.details.venue}</p>
    <h1>{c.title}</h1><span className="biz-badge">{label(c.state)}</span>
-   {query.get('saved')&&<p role="status">{query.get('saved')==='review'?'운영자에게 검토를 요청했어요.':'임시저장했어요.'}</p>}
+   {__HOSTED__&&c.state==='approved'&&<Link className="btn" to={'/business/shop?campaign='+id}>확정 견적과 주문</Link>}
+   {query.get('saved')==='retry'?<p role="alert">초안은 저장했지만 검토 요청을 마치지 못했어요. 인증 상태와 공고 내용을 확인한 뒤 편집에서 다시 요청하세요.</p>:query.get('saved')&&<p role="status">{query.get('saved')==='review'?'운영자에게 검토를 요청했어요.':'임시저장했어요.'}</p>}
    <nav className="biz-tabs" aria-label="캠페인 업무">{Object.entries(tabs).map(([key,name])=><Link key={key} to={root+id+'?tab='+key} aria-current={tab===key?'page':undefined}>{name}</Link>)}</nav>
-   {tab==='edit'&&['draft','changes'].includes(c.state)&&<Wizard key={c.version} campaign={c} brands={brands} venues={venues} meta={meta}/>}
+   {tab==='edit'&&['draft','changes'].includes(c.state)&&<Wizard verified={verified} key={c.version} campaign={c} brands={brands} venues={venues} meta={meta}/>}
    {tab==='overview'&&<>
+    {c.state==='changes'&&<p className="biz-note">보완 사유 · {audit.find(a=>a.action==='campaign.state')?.reason} · 편집 후 다시 검토를 요청하세요.</p>}
     <Section title="모집과 체험 일정"><p>{kinds[c.kind]} · {c.quota}명 모집 · {c.channels.map(k=>channels[k]).join(', ')}</p>
       <ol className="biz-timeline">{timeKeys.map(k=>{const done=stateOrder.indexOf(c.state)>=reachedAt[k];
         return <li key={k} data-done={done?'':undefined}><span>{timing[k]}{done&&<span className="sr-only"> · 지난 단계</span>}</span><time dateTime={c[k]}>{displayTime(c[k])}</time></li>;})}</ol>
@@ -113,14 +142,7 @@ export function CampaignWork({id,query,refresh,revision,brands,venues,meta}:{id:
      <Select label="검수 상태" name="review" options={{'':'전체',submitted:'검수 대기',approved:'승인',changes:'보완 요청',rejected:'반려'}} value={query.get('review')??''}/>}
     <button type="submit">필터 적용</button>
    </form>}
-   {tab==='applicants'&&<Section title="체험단 신청자">
-    {!applicants.length&&<p>조건에 맞는 신청자가 없어요.</p>}
-    {c.state==='selecting'&&<form id="biz-candidates" onSubmit={e=>e.preventDefault()}/>}
-    {applicants.map(a=><Applicant key={a.id} a={a} change={change} selection={c.state==='selecting'}/>)}
-    {c.state==='selecting'&&<ActionForm button="선정 후보 제출" run={()=>change(root+id+'/candidates',{ids:new FormData(document.getElementById('biz-candidates') as HTMLFormElement).getAll('ids')})}>
-     <p>운영자가 후보를 검토한 뒤 최종 선정합니다.</p>
-    </ActionForm>}
-   </Section>}
+   {tab==='applicants'&&<Applicants applicants={applicants} selecting={c.state==='selecting'} id={id} change={change}/>}
    {tab==='progress'&&<Section title="선정 리뷰어 체험 진행">
     {!applicants.some(a=>a.status==='selected')&&<p>선정된 리뷰어가 없어요.</p>}
     {applicants.filter(a=>a.status==='selected').map(a=><Experience key={a.id+'-'+a.experience_state} application={a} c={c} change={change}/>)}

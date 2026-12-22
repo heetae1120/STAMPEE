@@ -1,5 +1,32 @@
 # PostgreSQL 논리 스키마
 
+기존 이관을 보존한 019 검색·편집, 020 선택 분석과 상태, 021 원장 보호 및 실습 테이블 목록은 [Phase 11 인벤토리](PHASE_11_INVENTORY.md)와 [구현 보고서](PHASE_11_A_REPORT.md)에서 확인한다.
+
+## Phase 10 이관
+
+| 이관 | 테이블과 제약 |
+| --- | --- |
+| 015 | commerce_versions 복합 기본 키와 commerce_quotes 원본 불변, coupon_claims 예약, SUPER_ADMIN에 여섯 권한 추가 |
+| 016 | sale_orders 단일 활성 주문, sale_payments 단일 승인 작업, sale_rights 복합 외래 키와 단일 배정, sale_events 추가 전용, sale_alerts 및 pg_inbox 중복 방지, simulated_pg 독립 시험 상태 |
+| 017 | sale_refunds 진행 중 한 건, 거래 참조 유일성, 요청·종료 이력 보호, sale_evidence와 조회 재시각 |
+| 018 | sale_statements 고유 참조 및 NULL 포함 중복 방지, sale_costs 귀속비. 모두 추가 전용 |
+
+실습은 PostgreSQL 17을 사용했다. 018의 NULLS NOT DISTINCT는 PostgreSQL 15 이상이 필요하다. 인증 DB는 회원 외래 키와 비공개 자료가 있어 기존 일반 이전 도구를 사용하지 않는다.
+
+## Phase 09-C 이관 013·014
+
+[013](../server/migrations/013_compliance.sql)은 012의 조직 소속·동의·관리자 역할을 확장하고 [014](../server/migrations/014_compliance_history.sql)는 09-B 통합 문구, 이력 보호 트리거와 인덱스를 추가한다. 기존 이관 체크섬은 유지한다.
+
+- organization_checks 1대1 verification_cases와 1대다 verification_versions를 연결한다. organization_id와 revision이 신청 차수를 식별하고 version은 상태 전이 충돌을 방지한다. verification_claims의 fingerprint는 고유하다. verification_history와 verification_lookups는 추가 전용이다.
+- private_evidence는 조직·생성자·객체 키·종류·보존 및 삭제 상태를 가진다. evidence_tickets는 파일·계정·만료와 소모용 HMAC을 보관한다. 제출 목록은 UUID 배열이며 서버가 행 잠금으로 소유권과 삭제 여부를 검사한다.
+- privacy_requests는 본문·답변 암호문과 담당자, version을 관리한다. retention_rules는 범주·버전별로 분리하고 retention_runs에 실행자와 후보 집합·완료 시각을 기록한다. sensitive_access는 요청 ID로 감사 이벤트와 연결한다.
+- policy_versions의 키는 policy와 version이다. 현행·과거 본문을 consent_events와 같은 식별자로 찾는다. channel_rules의 채널별 버전과 campaign_terms의 승인 시점 스냅샷을 보존한다. usage_events는 리뷰 차수와 작성자, 캠페인 및 이용 허락·철회 기록이다.
+- 기존 operations.shipping 열은 인증 서버에서 암호문 객체를 담는다. 레거시 개발 DB의 가상 배송 자료는 별도 환경에 유지한다. identity_runtime DB를 일반 샘플 DB로 가져올 수 없다.
+
+## Phase 09-B 이관 012
+
+[계정 모델](ACCOUNT_MODEL.md)과 server/migrations/012_identity.sql을 기준으로 한다. accounts와 account_roles, memberships의 키를 그대로 유지하고 members와 organization_checks로 확장한다. 외부 subject, 동의, 세션과 일회용 인증 데이터는 분리한다. 브라우저에 DB를 직접 공개하지 않는다. identity_runtime이 설정된 DB는 휴대용 개발 스냅샷에서 제외한다. 운영 이관에는 별도 백업, 접근 권한 및 복원 검증이 필요하다.
+
 ## Phase 02 구현 스키마
 
 실제 DDL은 [001_campaign_core.sql](../server/migrations/001_campaign_core.sql)에 있다. 테스트 계정 식별자·역할·조직 멤버십을 분리했고, 향후 인증 연결은 `accounts.auth_subject`로 고려했다. `dev_sessions`는 개발 환경에 한정된다. 캠페인·신청·체험 상태는 관계형 테이블이며 상세 조건·검수 체크와 가상 배송 정보에 JSONB를 사용한다. 신청 고유 키는 캠페인+리뷰어이고, 원장의 승인 리뷰 FK와 계정+스티커 조합도 고유하다. 수정 이력·알림을 별도 테이블에 기록하고, 마이그레이션은 체크섬과 적용일을 저장한다.

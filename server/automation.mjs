@@ -92,7 +92,14 @@ export async function runNow(tx, actor, now) {
 dashboardExtensions.push(async (tx, actor, sections, since, now) => {
   if (!can(actor, 'automation.read')) return;
   const last = (await tx.query('SELECT results FROM automation_runs ORDER BY finished_at DESC, id LIMIT 1')).rows[0];
-  const items = await inboxItems(tx, actor, now);
-  sections.automation = { flags_open: items.filter(i => i.flag).length,
+  // Only work-item overlays can carry flags. Avoid loading every inbox source
+  // on every dashboard view, but still exclude resolved or inaccessible work.
+  const kinds = await tx.query("SELECT DISTINCT kind FROM admin_work_items WHERE flag IS NOT NULL AND flag <> ''");
+  let flags_open = 0;
+  for (const {kind} of kinds.rows) {
+    const items = await inboxItems(tx, actor, now, kind);
+    flags_open += items.filter(item => item.flag).length;
+  }
+  sections.automation = { flags_open,
     last_run_matched: last ? Object.values(last.results).reduce((n, r) => n + r.matched, 0) : 0 };
 });

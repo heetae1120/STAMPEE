@@ -1,6 +1,11 @@
+import { useSectionMenu } from '../components/SectionMenu';
+import {Orders,buy} from '../commerce/Orders';
+import {Store} from '../commerce/Catalog';
+import {Verification} from '../compliance/Verification';
 import { Mascot } from '../art/Mascot';
 
-import { useEffect, useState } from 'react';
+import { AuthNav } from '../auth/navigation';
+import { useContext, useState } from 'react';
 import { Link, navigate, useLocation } from '../router';
 import { ActionForm, Field, Select } from '../phase02/forms';
 import { api, channels, displayTime, label, LocalError, type Actor, type Meta, type Notice } from '../phase02/model';
@@ -13,7 +18,7 @@ import { CampaignWork } from './Work';
 import { BusinessAnalytics } from './Analytics';
 
 const menus={business:'개요',campaigns:'캠페인',applicants:'신청자',reviews:'리뷰 콘텐츠',reports:'결과 보고서',analytics:'성과 분석',brands:'브랜드',venues:'매장',
- notifications:'알림',services:'상품·비용',inquiries:'문의',settings:'설정'};
+ notifications:'알림',services:'상품·비용',inquiries:'문의',settings:'설정',...(__HOSTED__?{verification:'사업자 인증',shop:'모집 상품 구매',orders:'주문·결제'}:{})};
 const statuses=['draft','pending','changes','approved','scheduled','open','closed','selecting','experiencing','reviewing','completed','cancelled','archived'];
 const detailPath=(c:BusinessCampaign)=>'/business/campaigns/'+c.id;
 const progress:Record<string,number>={draft:0,changes:0,pending:1,approved:2,scheduled:2,open:3,closed:4,selecting:4,experiencing:5,reviewing:6,completed:7};
@@ -22,7 +27,7 @@ function CampaignRows({rows,tab='overview'}:{rows:BusinessCampaign[];tab?:string
  return <ul className="biz-campaigns">{rows.map(c=><li key={c.id}>
    {c.details.image&&<img src={c.details.image} alt="" referrerPolicy="no-referrer" loading="lazy"/>}
    <div><strong><Link to={detailPath(c)+'?tab='+tab}>{c.title}</Link></strong><p>{c.details.brand} {c.details.venue&&'· '+c.details.venue}</p>
-    <small>정원 {c.quota} · 신청 {c.applicants} · 선정 {c.selected} · 리뷰 {c.submitted}</small></div>
+    <small>정원 {c.quota} · 신청 {c.applicants} · 선정 {c.selected} · 리뷰 제출 {c.submitted} · 승인 {c.approved}</small></div>
    <div><span className="biz-badge">{label(c.state)}</span>
     {c.state in progress&&<progress aria-label="운영 단계 진행률" max={7} value={progress[c.state]}/>}
    </div>
@@ -42,11 +47,11 @@ function DashboardView({data}:{data:Dashboard}){
    c.unreviewed>0&&['신규 신청 확인','applicants'], c.state==='selecting'&&['선정 후보 검토','applicants'],
    c.visits>0&&['방문 일정 확인','progress'],c.deliveries>0&&['배송 상태 확인','progress'],
    ['experiencing','reviewing'].includes(c.state)&&Date.parse(c.review_due)>=Date.parse(now)&&Date.parse(c.review_due)-Date.parse(now)<172800000&&['리뷰 마감 임박','reviews'],
-   c.state==='changes'&&['운영자 보완 요청','edit'],c.pending_reviews>0&&['신규 리뷰 확인','reviews'],
+   c.state==='changes'&&['운영자 보완 요청','overview'],c.state==='approved'&&['견적과 주문 확인','overview'],c.pending_reviews>0&&['신규 리뷰 확인','reviews'],
  ].filter((item):item is string[]=>Array.isArray(item)).map(([name,tab])=>({c,name,tab})));
  return <>
    {!rows.length?<StateView title="선택한 범위에 등록된 캠페인이 없어요" actions={<><Link className="btn btn-sm" to="/business/brands">브랜드 등록</Link><Link className="btn btn-sm" to="/business/campaigns/new">첫 캠페인 만들기</Link></>}>
-      브랜드와 매장을 등록하고 첫 캠페인을 시작해 보세요.</StateView>:<>
+      조직 정보와 별도로 모집에 사용할 브랜드를 등록하세요. 방문형은 매장 등록과 검증도 필요해요.</StateView>:<>
      <Stats label="캠페인 현황">
       <Stat label="전체 캠페인" value={rows.length} to="/business/campaigns"/>
       <Stat label="모집 중" value={rows.filter(c=>c.state==='open').length} to="/business/campaigns?state=open"/>
@@ -95,7 +100,7 @@ function Inquiries({query,rev,refresh}:{query:URLSearchParams;rev:number;refresh
 function Notifications({rev,refresh}:{rev:number;refresh:()=>void}){
  const state=useBusinessData<Notice[]>('/business/notifications',rev);
  return <><h1>알림</h1><DataState state={state} retry={refresh}>{rows=>rows.length?<ul className="biz-campaigns">{rows.map(n=><li key={n.id}>
-   <div><Link to={n.kind==='inquiry'?'/business/inquiries?inquiry='+n.subject:n.kind==='venue'?'/business/venues':'/business/campaigns/'+n.subject}>{n.message}</Link>
+   <div><Link to={n.kind==='payment'?'/business/orders?id='+n.subject:n.kind==='inquiry'?'/business/inquiries?inquiry='+n.subject:n.kind==='venue'?'/business/venues':'/business/campaigns/'+n.subject}>{n.message}</Link>
      <p>{displayTime(n.created_at)}</p></div>
    {n.read_at?<span className="biz-badge">읽음</span>:<ActionForm button="읽음 처리" run={()=>api('/me/notifications/'+n.id+'/read',{})} onDone={refresh}>{null}</ActionForm>}
  </li>)}</ul>:<p className="biz-empty">아직 알림이 없어요.</p>}</DataState></>;
@@ -109,7 +114,9 @@ function Settings({rev,refresh}:{rev:number;refresh:()=>void}){
  </Section>}</DataState></>;
 }
 function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;query:URLSearchParams;revision:number;refresh:()=>void}){
- const [menu,setMenu]=useState(false);
+ const session=useContext(AuthNav);
+ const trial=session?.trialCampaigns;
+ const menu=useSectionMenu();
  const group=path.split('/')[2]??'business', id=group==='campaigns'?path.split('/')[3]:undefined;
  const listPage=['business','campaigns','applicants','reviews','reports'].includes(group)&&!id;
  const brands=useBusinessData<DirectoryRecord[]>('/business/directory/brands',revision),venues=useBusinessData<DirectoryRecord[]>('/business/directory/venues',revision);
@@ -122,14 +129,13 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
    if(key==='brand_id')clone.delete('venue_id');
    navigate((listPage?path:'/business')+(clone.size?'?'+clone:''));
  }
- useEffect(()=>{setMenu(false);},[path]);
  const mode=group==='brands'||group==='venues'?group:null;
  return <div className="biz-shell">
    <a className="biz-skip" href="#main">본문으로 건너뛰기</a>
-   <aside className="biz-sidebar">
+   <aside className="biz-sidebar" onKeyDown={menu.onKeyDown} onClick={menu.onClick}>
      <Link className="biz-brand" to="/business"><Mascot pose="idle" size={34}/><b>STAMPY <span>사업자 센터</span></b></Link>
-     <button type="button" className="biz-menu-toggle" aria-expanded={menu} aria-controls="biz-menu" onClick={()=>setMenu(open=>!open)}>업무 메뉴</button>
-     <nav id="biz-menu" data-open={menu} aria-label="사업자 업무">{Object.entries(menus).map(([key,name])=>
+     <button type="button" className="biz-menu-toggle" aria-controls="biz-menu" {...menu.toggle}>{menu.open?'메뉴 닫기':'업무 메뉴'}</button>
+     <nav id="biz-menu" data-open={menu.open} aria-label="사업자 업무">{Object.entries(menus).map(([key,name])=>
        <Link key={key} to={key==='business'?'/business':'/business/'+key} aria-current={group===key?'page':undefined}>{name}</Link>)}
        <Link to="/brands">서비스 소개</Link>
      </nav>
@@ -143,13 +149,24 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
        <option value="">전체 매장</option>{venues.data?.filter(v=>!query.get('brand_id')||v.brand_id===query.get('brand_id')).map(v=><option key={v.id} value={v.id}>{v.profile.name}</option>)}
      </select></label></div>
      <Link to="/business/notifications">알림 {notices.data?.filter(n=>!n.read_at).length||''}</Link>
-     <Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>
+     {__HOSTED__?<Link to="/account">계정 설정</Link>:<Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>}
     </header>
     <main id="main" tabIndex={-1} className="biz-main">
-     <p className="biz-environment">개발 환경 · 테스트 데이터만 사용</p>
+     {trial&&<aside className="trial-entryway">
+       <div><strong>비공개 모집 테스트</strong><p>내 카카오 체험단 계정으로 신청하고 여기서 신청자를 확인해 보세요. 결제는 없어요.</p></div>
+       <Link className="btn btn-primary" to="/business/trial">테스트 모집 등록 · 신청자 확인</Link>
+     </aside>}
+     <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?(session?.privateBeta?'수동 인증 승인 · 베타 무료 모집 전용':document.querySelector('meta[name="stampy-journey"]')?'수동 인증 승인 · 검토를 통과한 모집에 시험 쿠폰을 적용하세요.':'수동 인증 승인 · 결제 준비 중'):'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
+     {__HOSTED__&&group==='verification'&&<Verification owner={actor.owner} betaEvidence={session?.privateBeta&&session.betaEvidence}/>}
      {listPage&&<>
        <div className="biz-page-heading"><div><h1>{group==='business'?'사업자 대시보드':menus[group as keyof typeof menus]}</h1>
-         <p>캠페인의 모집, 체험 및 콘텐츠 현황을 확인하세요.</p></div><Link className="biz-primary" to="/business/campaigns/new">새 캠페인 등록</Link></div>
+         <p>캠페인의 모집, 체험 및 콘텐츠 현황을 확인하세요.</p></div>{brands.data?.length===0?<Link className="biz-primary" to="/business/brands">첫 브랜드 등록</Link>:<Link className="biz-primary" to="/business/campaigns/new">{trial?'일반 캠페인 초안 작성':'새 캠페인 등록'}</Link>}</div>
+       {group==='business'&&<nav className="biz-route" aria-label="첫 모집 준비">
+          <Link to="/business/brands">01 브랜드 {brands.data?.length?'관리':'등록'}</Link>
+          {__HOSTED__&&<Link to="/business/verification">02 사업자 {actor.verification==='verified'?'승인 완료':'인증'}</Link>}
+          <Link to="/business/campaigns?state=draft">{__HOSTED__?'03':'02'} 임시저장한 모집 이어쓰기</Link>
+          {session?.privateBeta&&<p>초대 베타는 검수 승인 후 전액 할인 쿠폰으로 0원 주문을 완료해야 공개할 수 있어요. 유료 모집은 중지 상태예요.</p>}
+       </nav>}
        {group!=='business'&&<form className="biz-filters" key={query.toString()} onSubmit={e=>{
          e.preventDefault();const next=new URLSearchParams(query);for(const [key,value] of new FormData(e.currentTarget)){if(value)next.set(key,String(value));else next.delete(key);}
          navigate(path+'?'+next);
@@ -163,10 +180,13 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
      </>}
      {(mode||id)&&<DataState state={brands} retry={refresh}>{brandList=><DataState state={venues} retry={refresh}>{venueList=>
        mode?<Directory mode={mode} records={mode==='brands'?brandList:venueList} brands={brandList} refresh={refresh}/>:
-       <DataState state={meta} retry={refresh}>{data=>id==='new'?<><h1>새 캠페인 등록</h1><Wizard brands={brandList} venues={venueList} meta={data}/></>:
-         <CampaignWork key={id} id={id!} query={query} refresh={refresh} revision={revision} brands={brandList} venues={venueList} meta={data}/>}</DataState>
+       <DataState state={meta} retry={refresh}>{data=>id==='new'?<><h1>새 캠페인 등록</h1><Wizard verified={actor.verification==='verified'} brands={brandList} venues={venueList} meta={data}/></>:
+         <CampaignWork verified={actor.verification==='verified'} key={id} id={id!} query={query} refresh={refresh} revision={revision} brands={brandList} venues={venueList} meta={data}/>}</DataState>
      }</DataState>}</DataState>}
      {group==='analytics'&&<BusinessAnalytics query={query}/>}
+     {__HOSTED__&&group==='shop'&&<Store buy={buy}/>}
+     {__HOSTED__&&group==='orders'&&<Orders/>}
+     {__HOSTED__&&group==='services'&&<Link className="btn" to="/business/shop">판매 상품과 확정 견적</Link>}
      {group==='services'&&<><h1>서비스 상품과 예상 비용</h1><Services/></>}
      {group==='notifications'&&<Notifications rev={revision} refresh={refresh}/>}
      {group==='inquiries'&&<Inquiries query={query} rev={revision} refresh={refresh}/>}
@@ -181,7 +201,7 @@ export default function Portal(){
  const [revision,setRevision]=useState(0), refresh=()=>setRevision(v=>v+1);
  const auth=useBusinessData<Actor>('/me',revision);
  if(auth.error instanceof LocalError&&auth.error.status===401||auth.data&&auth.data.role!=='business')
-   return <main id="main" className="biz-signin"><h1>STAMPY 사업자 센터</h1><p>사업자 개발 계정으로 이용할 수 있어요.</p>
-     <Link className="biz-primary" to="/campaign-ops">개발 계정 선택</Link> <Link to="/brands">서비스 소개</Link></main>;
+   return <main id="main" className="biz-signin"><h1>STAMPY 사업자 센터</h1>{__HOSTED__?<p>로그인 서비스 준비 중이에요.</p>:<><p>사업자 개발 계정으로 이용할 수 있어요.</p>
+     <Link className="biz-primary" to="/campaign-ops">개발 계정 선택</Link></>} <Link to="/brands">서비스 소개</Link></main>;
  return <DataState state={auth} retry={refresh}>{actor=><Workspace actor={actor} path={path} query={query} revision={revision} refresh={refresh}/>}</DataState>;
 }

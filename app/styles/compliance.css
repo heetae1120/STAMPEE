@@ -1,0 +1,27 @@
+.policy-flow, .policy-flow section, .policy-flow article {
+  display: grid; gap: var(--s-4); min-width: 0; grid-template-columns: minmax(0,1fr);
+  font-size: 14px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere;
+}
+.policy-flow section {
+  border: 1px solid var(--line); background: var(--ivory); border-radius: var(--r); padding: var(--s-4);
+}
+.policy-flow h2 { font-size: 18px; }
+.policy-flow h3 { font-size: 16px; }
+.policy-flow article { gap: var(--s-2); }
+.policy-flow article + article, .policy-flow details + details { border-top: 1px solid var(--line); padding-top: var(--s-3); }
+.policy-flow summary { min-height: 44px; cursor: pointer; font-weight: 700; padding-block: var(--s-2); }
+.policy-flow details > :not(summary) { margin-block: var(--s-3); }
+.policy-flow label { min-width: 0; display: grid; gap: var(--s-2); font-weight: 600; }
+.policy-flow .p2-grid { display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); }
+.policy-flow :is(form,details,fieldset) { min-width: 0; }
+.policy-flow :is(input:not([type=checkbox]),textarea,select) {
+  display: block; width: 100%; min-width: 0; min-height: 44px; font-size: 16px;
+  border: 1px solid var(--field-line); border-radius: var(--r-sm); color: var(--ink); padding: var(--s-2);
+}
+.policy-flow :is(a,summary) { color: var(--grape-d); text-decoration: underline; text-underline-offset: 3px; }
+.policy-flow .policy-check, .policy-check { display: flex; align-items: center; min-height: 44px; gap: var(--s-2); }
+.policy-check input[type=checkbox] { width: 18px; flex: none; height: 18px; accent-color: var(--grape); }
+.policy-public { max-width: 760px; padding-block: var(--s-7); }
+.policy-copy { white-space: pre-wrap; }
+.policy-flow [role=alert] { color: var(--red-d); }
+.policy-flow .btn { justify-self: start; white-space: normal; }

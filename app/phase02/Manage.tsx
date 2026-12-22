@@ -1,3 +1,4 @@
+import {checks,Checklist} from '../compliance/Campaign';
 
 import { auditLabel } from '../admin/auditLabels';
 import { PublicReviewer } from '../reviewer/AdminReviewer';
@@ -47,7 +48,8 @@ export function ManagerList({rows,actor,meta,change}:{rows:Campaign[];actor:Acto
    const c=await api<Campaign>('/manage/campaigns',body);
    navigate('/admin?campaign='+c.id);
   }}/></details>
-  <ul className="p2-log">{rows.map(c=><li key={c.id}><Link to={'/admin?campaign='+c.id}>{c.title}</Link> · {kinds[c.kind]} · {label(c.state)}</li>)}</ul>
+  <p>검수 대기 {rows.filter(c=>c.state==='pending').length}건 · 공고 제목을 열어 검수, 선정, 리뷰를 처리하세요.</p>
+  <ul className="p2-log">{[...rows].sort((a,b)=>Number(b.state==='pending')-Number(a.state==='pending')).map(c=><li key={c.id}><Link to={'/admin?campaign='+c.id}>{c.title}</Link> · {kinds[c.kind]} · {label(c.state)}</li>)}</ul>
   {!rows.length&&<p>등록된 체험단이 없어요.</p>}
  </>;
 }
@@ -103,8 +105,11 @@ export function ManagerDetail({data,actor,meta,report,change,query}:{data:Manage
  return <>
   <Link to="/admin/campaigns">← 캠페인 목록</Link>
   <h1 className="h1">{c.title}</h1><p>{kinds[c.kind]} · {label(c.state)} · 기준 버전 {c.version}</p>
-  {states.length>0&&<ActionForm button="캠페인 상태 변경" run={f=>change('/manage/campaigns/'+c.id+'/state',{state:f.get('state'),version:c.version,reason:f.get('reason')})}>
-   <Select label="다음 상태" name="state" options={choices(states)}/><Area label="변경 사유" name="reason" required/>
+  <p>{c.details.brand} · 정원 {c.quota}명 · {c.channels.map(k=>channels[k]).join(', ')} · 승인 시 스탬프 {c.stamps}개</p>
+  <p>{c.details.offer} · {c.details.benefit} · {c.details.mission.join(' / ')}</p>
+  {__HOSTED__&&c.state==='approved'&&<p>승인만으로 공개되지 않아요. 조직 소유자가 주문 후 공개를 요청해야 합니다.</p>}
+  {states.length>0&&<ActionForm button="캠페인 상태 변경" run={f=>change('/manage/campaigns/'+c.id+'/state',{checks:checks(f),state:f.get('state'),version:c.version,reason:f.get('reason')})}>
+   {states.includes("approved")&&<Checklist/>}<Select label="다음 상태" name="state" options={choices(states)}/><Area label="변경 사유" name="reason" required/>
   </ActionForm>}
   {(['draft','changes'].includes(c.state)||c.state==='pending'&&actor.role==='admin')&&<details className="card p2-panel"><summary>등록 내용 수정</summary>
    <CampaignForm key={c.version} campaign={c} meta={meta} admin={actor.role==='admin'} save={body=>change('/manage/campaigns/'+c.id,body,'PATCH')}/>

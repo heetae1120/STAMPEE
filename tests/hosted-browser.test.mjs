@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium,until} from './helpers/chromium.mjs';
+import {createAppServer} from '../server/http.mjs';
+import {isolated} from './helpers/postgres.mjs';
+import {seed} from '../server/db.mjs';
+import {seedDevelopmentCampaigns} from '../server/fixtures.mjs';
+
+test('root SPA renders server records, filters venues and handles denied geolocation',async t=>{
+  const db=await isolated(t);
+  await seed(db);
+  await seedDevelopmentCampaigns(db);
+  const runtime={mode:'production',hosted:true,origin:'http://127.0.0.1',mapKey:''};
+  const server=createAppServer(db,{mode:'production',runtime});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const origin=runtime.origin+=':'+server.address().port;
+  const {cdp,evaluate,waitFor,exceptions}=await chromium(t,null,{origin});
+  const open=async path=>{
+    await cdp('Page.navigate',{url:origin+path});
+    await until(()=>evaluate('location.href==='+JSON.stringify(origin+path)+' && document.readyState==="complete"'),path);
+  };
+  await open('/');
+  await waitFor('.xgrid .xcard');
+  assert.equal(await evaluate('localStorage.getItem("stampy.demo.v1")'),null);
+  await open('/experiences?view=map');
+  await waitFor('.xmap-fallback');
+  await waitFor('.p2-results button');
+  await evaluate('document.querySelector(".p2-results button").click()');
+  await waitFor('.p2-map .rv-actions a');
+  await evaluate('Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition:(_,deny)=>deny()}});[...document.querySelectorAll("button")].find(b=>b.textContent==="내 위치 기준").click()');
+  await until(()=>evaluate('document.querySelector(".p2-geo").textContent.includes("직접 입력")'),'location denied');
+  await db.exec('UPDATE venues SET map_approved=false');
+  await open('/experiences?view=map&kind=visit');
+  await until(()=>evaluate('document.querySelector(".p2-count b")?.textContent==="0"'),'unapproved hidden');
+  await open('/login');
+  await until(()=>evaluate('document.querySelector(".p2")?.textContent.includes("로그인 서비스 준비")'),'login unavailable');
+  assert.equal(await evaluate('document.querySelectorAll("a[href*=campaign-ops]").length'),0);
+  assert.deepEqual(exceptions,[]);
+});

@@ -1,0 +1,173 @@
+/* Editorial hierarchy across public, account and staff surfaces.
+   Keep variable-length names, balances and dense data in the body family. */
+.btn { line-height:1.35; box-shadow:none; border-color:var(--ink); border-radius:var(--r-sm) }
+.btn-primary { border-color:var(--grape) }
+.btn:hover { box-shadow:2px 2px 0 var(--ink) }
+.btn:disabled { box-shadow:none }
+.btn:not(.btn-sm) { white-space:normal; padding-block:10px; text-align:center }
+:is(.page-head,.about-hero,.brands-hero) h1,.atlas-browse>h1,.rv-workspace>h1,.auth-box h1,.ac-head h1,.biz-page-heading h1,.shop-head h1,.section-head h2,.featured-head h2,.stamps-grid h2,.final-card h2 {
+  font:clamp(32px,3.4vw,56px)/1.22 var(--f-poster); letter-spacing:.005em;
+}
+.about-hero h1,.brands-hero h1 { font-size:clamp(36px,4.3vw,78px) }
+.about-hero,.brands-hero,.shop-head { background:var(--cream); border-bottom:2px solid; padding:clamp(40px,5vw,88px) 0 }
+.brands-hero { background:var(--lime) }
+.brands-hero .eyebrow,.brands-hero .lead { color:var(--ink) }
+.audience li { padding:0 12px 0 0; border:0; border-right:1px solid; background:none; border-radius:0 }
+.audience li:last-child { border:none }
+.bv-photo,.bv-review,.mock-card,.brand-mapmock,.chapter-art { border:2px solid var(--ink); border-radius:0; box-shadow:none }
+.bv-review { background:var(--cream); transform:rotate(-3deg) }
+.about-world {
+  display:grid; grid-template-columns:repeat(3,1fr); align-content:space-between; gap:84px 16px; padding:6% 4%;
+  background:var(--grape); height:auto; width:100%; transform:none;
+}
+.about-world .aw { position:static; animation:none }
+.about-world .island { display:block; width:100%; height:auto }
+.about-world .aw-m { left:50%; top:50%; transform:translate(-50%,-50%); width:13% }
+.aw-m .mascot { display:block; width:100%; height:auto }
+.chapter { border-top:1px solid; padding-block:32px }
+.faq-item,.faq-item[open] { background:transparent; border:0; border-block-end:1px solid; border-radius:0; box-shadow:none }
+.faq-item[open] summary,.faq-item summary:hover { color:var(--grape) }
+article.discovery { max-width:920px; margin-block:32px; padding-top:32px; border-top:8px solid var(--grape) }
+article.discovery h1 { font-size:clamp(32px,4vw,56px); font-weight:900 }
+article.discovery nav a { text-decoration-thickness:1px; text-underline-offset:5px }
+aside.discovery { border-top:1px solid; margin-top:32px }
+.ui-tabs,.rv-nav,.biz-tabs,.ac-seg { border-width:1px 0; border-color:var(--ink); border-radius:0; background:none; padding-inline:0 }
+.ui-tabs [aria-current=page],.rv-nav a[aria-current],.ac-seg [aria-current=page] { background:var(--grape); color:white }
+.p2 .p2-nav { margin:0 0 24px; font-size:14px }
+.p2-nav a { color:var(--ink-2); text-underline-offset:4px }
+.atlas-browse>h1 { display:flex; align-items:center; gap:16px }
+.atlas-browse>h1::after,.section-head::before,.ui-panel-head::after { content:""; height:2px; background:currentColor; flex:1 }
+.rv-explore-links.rv-tags { gap:0; margin-top:24px; border-bottom:1px solid var(--ink) }
+.rv-explore-links.rv-tags a { border:0; background:none; color:var(--ink); border-radius:0; padding:8px 16px }
+.rv-explore-links.rv-tags a:is(:hover,[aria-current]) { background:var(--ink); color:var(--cream) }
+.atlas-browse>.p2-filters { padding:20px 0; border-bottom:1px solid; margin-top:0 }
+.atlas-browse .p2-more { border-color:var(--line-strong) }
+.p2 .p2-results-head { margin-block:24px 16px }
+.xcard-title { font-weight:800; font-size:21px }
+.cat-tag { box-shadow:none; border:1px solid; color:var(--ink); background:var(--cream); border-radius:0 }
+.xcard-photo,.rcard-photo { border-bottom:1px solid }
+.p2-detail-head { border-block:2px solid; padding-block:24px }
+.p2-detail-head .p2-detail-photo,.p2-detail-head .photo { border-radius:0 }
+.p2-detail .h1 { font-weight:900 }
+.p2-detail .p2-panel,.ui-panel,.ac-panel,.biz-panel,.an-panel { border-radius:0; box-shadow:none; border-top:2px solid var(--ink) }
+.ui-panel-head { gap:16px }
+.ui-panel-head::after { height:1px; color:var(--line) }
+.stamp-count,.rv-cost,.rv-profile .stamp-pill,.stamp-pill { color:var(--press); border-radius:var(--r-sm) }
+.stamp-slot { border-radius:var(--r-sm); border-color:var(--press) }
+.stamp-card-head .en { color:var(--press) }
+.stamp-slot.is-filled { border-color:transparent }
+.stamp-slot .stamp-imprint { width:min(80%,72px); height:auto }
+.book-sec .sb-nav .num { color:var(--cream) }
+.flow8 .flow8-item { background:none; border-width:2px 0 0; border-color:var(--ink); border-radius:0; padding:16px 0 24px }
+.flow8-item .flow8-no { background:none; display:block; width:auto; height:auto; border:none; color:var(--grape); font-size:28px }
+.flow8-no::before { content:'0' }
+.diff-sticker.card { background:var(--lime); border-color:var(--ink) }
+.diff-stamp.card { background:var(--cream); border-color:var(--press) }
+.login-card { border:2px solid; border-top:8px solid var(--grape) }
+.login-card h1 { font-family:var(--f-poster); font-weight:400; letter-spacing:0 }
+.seg { background:var(--cream); border:1px solid var(--ink) }
+.seg button[aria-pressed=true] { color:var(--cream); background:var(--grape); box-shadow:none }
+
+/* The spine, stickers and stamp sheet each retain their own interactions. */
+.section-head { display:flex; align-items:flex-end; gap:32px; max-width:none; margin:0 0 40px; text-align:left }
+.section-head h2 { order:-1 }
+.section-head p { max-width:32em }
+.featured-head { border-bottom:2px solid; padding-bottom:24px }
+.nearby-sec { background:var(--lime); border-block:1px solid }
+.nearby-cta { padding:0; background:none; border:0; box-shadow:none }
+.nearby-art { border-radius:0; border:2px solid }
+.nearby-cta h2 { font-size:clamp(28px,3vw,48px); letter-spacing:-.06em; font-weight:890 }
+.nearby-cta .lead { color:var(--ink) }
+.trail-card { border-radius:0; box-shadow:none; background:none; border:0; border-top:1px solid }
+.trail-node { border-radius:0; border:1px solid var(--ink) }
+.islands-sec { border-block:1px solid; background:var(--cream) }
+.island-grid { border-top:2px solid; gap:0 }
+.island-grid li { min-width:0; border-bottom:1px solid }
+.island-card { background:none; box-shadow:none; border:0; border-radius:0; padding:24px 16px; height:100% }
+.island-card .en { position:absolute; top:16px; left:8px; color:var(--grape); font-size:16px }
+.island-card :is(.h3,.island-count) { color:var(--ink) }
+.island-card .island { max-width:90%; height:auto }
+.island-card:is(:hover,:focus-visible) { background:var(--ivory); color:var(--ink); box-shadow:none }
+.book-sec { background:var(--grape) }
+.book-sec .section-head,.book-sec .section-head :is(.lead,.h2) { color:var(--cream) }
+.book-badge { border-radius:0; background:var(--cream); color:var(--ink); box-shadow:none }
+.sb-spread,.sb-cover,.sbook.is-single .sb-cover { border-radius:0; box-shadow:none }
+.sb-head { border-bottom:1px solid; align-items:center; flex-wrap:wrap }
+.sb-head b { font-weight:820; letter-spacing:-.04em }
+.sb-head .en { color:var(--ink); font-size:12px }
+.sb-count { color:var(--cream); background:var(--ink) }
+.sb-slot.is-locked .sticker-btn { border-radius:0; border:1px dashed var(--ink-2); background:none }
+.sb-slot .sb-name { color:var(--ink) }
+.sb-doodle,.final-card .tape { display:none }
+.sbook .sb-spine { width:1px; background:var(--ink); box-shadow:none }
+.shop-sec { background:var(--butter); border-block:1px solid }
+.final-card { border:none; box-shadow:none; background:none; padding:0 }
+.atlas-emblems { display:flex; gap:12px; justify-content:center; width:100%; margin-bottom:12px }
+.atlas-emblems .sticker { max-width:27%; height:auto }
+
+/* Account pages open like the atlas, preserving the original form and focus order. */
+.atlas-account {
+  width:min(964px,100% - 48px); margin:48px auto; display:grid; grid-template-columns:1fr 1fr;
+  align-items:start; border:2px solid; background:var(--grape);
+}
+.atlas-jacket { position:sticky; top:var(--header-h); display:grid; gap:24px; background:var(--grape); color:var(--cream); min-height:600px; padding:40px }
+.atlas-jacket b { font:clamp(44px,4.5vw,68px)/1.14 var(--f-poster); letter-spacing:.01em }
+.atlas-jacket .island { align-self:end; width:100%; height:auto; rotate:-6deg }
+.atlas-jacket .mascot { position:absolute; right:10%; bottom:6%; rotate:8deg }
+.atlas-account .auth-box { background:var(--ivory); align-self:stretch; align-content:start; width:100%; min-width:0; margin:0; border:0; padding:clamp(24px,3vw,48px); box-shadow:none }
+.atlas-account .auth-box h1 { font-size:clamp(28px,2.6vw,42px) }
+.atlas-account .auth-box fieldset { background:var(--cream); border:1px solid var(--line) }
+.auth-box.card:not(.atlas-account .auth-box) { border-top:6px solid var(--grape); width:min(600px,100% - 32px) }
+
+/* Reviewer, partner, commerce and staff screens use the same rules with smaller type. */
+.rv-profile { background:var(--lime); border:1px solid; border-radius:0 }
+.rv-profile .rv-initial { background:var(--ink); color:var(--cream) }
+.rv-profile p { color:var(--ink) }
+.ui-stats { gap:0; border-block:1px solid }
+.ui-stat { border-radius:0; background:transparent; border:0; border-inline-end:1px solid var(--line) }
+.ui-stat dd,.ui-stat .ui-stat-value { font-weight:400; overflow-wrap:anywhere }
+.ui-stat[data-kind=stamp] { color:var(--press); background:var(--ivory) }
+.ui-stat[data-kind=sticker] { background:var(--lime) }
+.ui-stat[data-kind=sticker] :is(dt,.ui-stat-label,.ui-stat-value) { color:var(--ink) }
+.ac-side,.biz-sidebar { border-radius:0; background:var(--cream); border-color:var(--ink) }
+.ac-side { border:0; border-top:6px solid var(--grape); padding-inline:0 }
+.ac-side a[aria-current=page],.biz-sidebar nav a[aria-current] { background:var(--grape); color:var(--cream); box-shadow:none }
+.biz-sidebar .biz-brand { color:var(--ink) }
+.biz-brand b { font:26px/1 var(--f-en); letter-spacing:-.075em }
+.biz-brand b span { margin-top:6px; letter-spacing:0 }
+.biz-top { background:var(--cream); border-bottom:2px solid }
+.ac-head,.biz-page-heading { padding-block:12px 20px; border-bottom:2px solid }
+.ac-head h1,.biz-page-heading h1,.rv-workspace>h1 { font-size:clamp(28px,2.8vw,42px) }
+.ac-main,.biz-main,.rv-workspace { min-width:0 }
+.an-panel table th,.ac-main thead th,.biz-main thead th,.ui-table thead th { color:var(--ink); background:var(--cream) }
+@media(max-width:760px) {
+  .section-head { display:block; margin-bottom:24px }
+  .section-head::before { display:none }
+  .island-card { padding:32px 6px 16px }
+  .island-card .en { top:8px; font-size:14px }
+  .island-card .h3 { font-size:16px }
+  .about-world { gap:52px 8px }
+  .brands-hero { padding-bottom:72px }
+  .atlas-account { display:block; width:min(520px,100% - 32px); margin:24px auto }
+  .atlas-jacket { position:relative; top:0; padding:20px; min-height:0; display:flex; gap:0; justify-content:space-between; align-items:center }
+  .atlas-jacket b { font-size:clamp(24px,6.8vw,36px) }
+  .atlas-jacket .island { width:33%; max-height:96px }
+  .atlas-jacket .mascot { width:11%; height:auto; right:29% }
+  .atlas-account .auth-box { padding:20px 16px }
+  .atlas-account .auth-box h1 { font-size:26px }
+  .rv-explore-links.rv-tags a { padding:8px 12px }
+  .ui-stat { border-bottom:1px solid var(--line) }
+  .sb-head { gap:6px }
+  .sb-head .en { display:none }
+  .stamp-card { padding:16px }
+  .stamp-grid { gap:6px }
+  .book-sec .sb-nav { gap:8px }
+  .sb-nav .btn { padding-inline:12px; font-size:14px }
+  .book-badge .ico { flex-shrink:0 }
+  .flow-chips li { padding:6px 8px; font-size:13px }
+  .flow-chips li:not(:last-child)::after { margin-left:2px }
+  .sb-head b { font-size:18px }
+  .sb-slot .sticker-btn { max-width:100% }
+  .sb-slot { min-width:0 }
+  .sb-slots { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}

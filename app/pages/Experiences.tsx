@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import {loadView} from '../components/loadView';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { CATEGORIES, campaignStatus } from '../data/catalog';
 import { listCampaigns } from '../api/demo';
 import { useAsync, useDemo } from '../api/hooks';
@@ -9,7 +10,7 @@ import { Empty, ErrorBox, useTitle } from '../components/ui';
 import { Mascot } from '../art/Mascot';
 import { Sticker } from '../art/Sticker';
 
-const ExperienceMap = lazy(() => import('./ExperienceMap'));
+const ExperienceMap = loadView(() => import('./ExperienceMap'));
 
 function ViewToggle({ view, onChange }: { view: 'list' | 'map'; onChange: (v: 'list' | 'map') => void }) {
   return (
@@ -41,7 +42,6 @@ export default function Experiences() {
         <header className="page-head list-head xmap-head">
           <div className="wrap">
             <div>
-              <p className="eyebrow">Nearby · NAVER Map</p>
               <h1 className="h1">내 주변 체험단 지도</h1>
               <p className="lead">카페, 식당, 미용실, 공방처럼 직접 방문하는 체험단을 실제 지도에서 찾아보세요. 일러스트로 둘러보는 보물지도와는 다른 화면이에요.</p>
             </div>
@@ -98,7 +98,6 @@ function ExperienceList({ onView }: { onView: (v: 'list' | 'map') => void }) {
       <header className="page-head list-head">
         <div className="wrap">
           <div>
-            <p className="eyebrow">Experiences</p>
             <h1 className="h1">체험단 모집</h1>
             <p className="lead">마음에 드는 브랜드를 골라 직접 경험해 보세요. 리뷰 미션이 승인되면 스탬프와 스티커를 받아요.</p>
           </div>

@@ -1,7 +1,9 @@
-import { lazy, Suspense, useId, useRef, useState } from 'react';
+import {loadView} from '../components/loadView';
+import { AuthNav } from '../auth/navigation';
+import { Suspense, useContext, useId, useRef, useState } from 'react';
 import { localCampaignMode } from '../phase02/model';
 declare const __STAMPY_PHASE02__: boolean;
-const LocalServices = __STAMPY_PHASE02__ ? lazy(() => import('../business/Services')) : null;
+const LocalServices = __STAMPY_PHASE02__ ? loadView(() => import('../business/Services')) : null;
 import type { BusinessType, CampaignKind } from '../api/types';
 import { submitInquiry, type InquiryForm } from '../api/demo';
 import { useAction } from '../api/hooks';
@@ -87,6 +89,8 @@ function MapMock() {
 
 export default function Brands() {
   useTitle('사장님·브랜드 제휴');
+  const member=useContext(AuthNav);
+  const canJoin=member?.signupEnabled&&member.role===null;
   const id = useId();
   const [form, setForm] = useState<InquiryForm>(emptyForm);
   const [done, setDone] = useState(false);
@@ -116,7 +120,8 @@ export default function Brands() {
             <h1 className="h-display">체험단 모집부터<br />리뷰 관리까지</h1>
             <p className="lead">신청자 확인, 방문·배송 일정, 리뷰 검수와 결과 보고서를 STAMPY 한곳에서 관리하세요.</p>
             <div className="row-btns" style={{ marginTop: 24 }}>
-              <a className="btn btn-primary" href="#how">체험단 진행 알아보기</a>
+              {canJoin&&<Link to="/signup?role=business" className="btn btn-primary">브랜드로 가입하기</Link>}
+              <a className={canJoin?'btn':'btn btn-primary'} href="#how">체험단 진행 알아보기</a>
               <a className="btn" href="#cost">예상 비용 확인</a>
               <a className="btn" href={localCampaignMode?'#business-contact':'#inquiry'} onClick={toForm}>제휴 상담 신청</a>
             </div>
@@ -201,7 +206,7 @@ export default function Brands() {
 
         <section id="cost" className="section" aria-labelledby="cost-title">
           <h2 id="cost-title" className="h2">서비스 상품 및 예상 비용</h2>
-          {localCampaignMode&&LocalServices?<><p>개발 환경에서 예시 조건으로 계산하고 상담을 접수할 수 있어요.</p>
+          {__HOSTED__?<p>상담 서비스 준비 중이에요.</p>:localCampaignMode&&LocalServices?<><p>개발 환경에서 예시 조건으로 계산하고 상담을 접수할 수 있어요.</p>
             <Suspense fallback={<p role="status">상품을 불러오는 중…</p>}><LocalServices publicPage/></Suspense></>:
             <><p>모집 인원, 콘텐츠 채널과 운영 기간에 따라 구성이 달라져요. 비용은 상담에서 확인해 주세요.</p>
               <ul className="brands-challenges">{catalog.map(name=><li key={name}>{name} <small>상담 필요</small></li>)}</ul></>}

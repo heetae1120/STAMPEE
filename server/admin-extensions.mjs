@@ -1,3 +1,4 @@
+import { rewardConfig } from './rewards.mjs';
 import { can } from './admin-permissions.mjs';
 import { dashboardExtensions } from './admin-dashboard.mjs';
 import { inboxSources } from './admin-inbox.mjs';
@@ -6,7 +7,7 @@ import { inboxSources } from './admin-inbox.mjs';
 inboxSources.push(
   { kind: 'reward_redemption', permission: 'reward.fulfill', label: '리워드 교환', sql: `
     SELECT r.id::text AS target, r.item_name AS title, u.nickname||' · 스탬프 '||r.cost AS detail, r.created_at AS since,
-      '/admin/rewards' AS link
+      '/admin/rewards?status=all&id='||r.id AS link
     FROM reward_redemptions r JOIN accounts u ON u.id=r.account_id WHERE r.status='requested'` },
   { kind: 'dispute', permission: 'dispute.manage', label: '분쟁', sql: `
     SELECT d.id::text AS target, left(d.summary,80) AS title, d.kind||' · '||d.state AS detail, d.created_at AS since,
@@ -14,10 +15,9 @@ inboxSources.push(
     FROM disputes d WHERE d.state IN ('open','investigating')` },
 );
 
-export const LOW_STOCK = { threshold: async () => 3 };
 dashboardExtensions.push(async (tx, actor, sections, since) => {
   if (can(actor, 'reward.read')) {
-    const threshold = await LOW_STOCK.threshold(tx);
+    const threshold = await rewardConfig.lowStock(tx);
     sections.rewards = (await tx.query(`SELECT
       (SELECT count(*)::int FROM reward_redemptions WHERE status='requested') AS requested,
       (SELECT count(*)::int FROM reward_redemptions WHERE status='fulfilled' AND updated_at>=$1) AS fulfilled_in_period,

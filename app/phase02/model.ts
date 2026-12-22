@@ -1,4 +1,3 @@
-
 declare const __STAMPY_PHASE02__: boolean;
 export const localCampaignMode = __STAMPY_PHASE02__ && document.querySelector('meta[name="stampy-phase02"][content="local"]') !== null;
 export const stateLabels: Record<string,string> = {
@@ -10,28 +9,31 @@ export const stateLabels: Record<string,string> = {
 export const label=(value:string)=>stateLabels[value] ?? value;
 export const channels={blog:'네이버 블로그',instagram:'인스타그램',youtube:'유튜브',shortform:'릴스·숏폼'};
 export const kinds={visit:'방문형',delivery:'배송형',editorial:'콘텐츠형'};
-export const categories={restaurant:'음식점',cafe:'카페',beauty:'뷰티',culture:'문화',experience:'체험',offline:'오프라인',living:'생활용품',electronics:'디지털',food:'식품',fashion:'패션',other:'기타'};
+export const categories={restaurant:'음식점',cafe:'카페',beauty:'뷰티',culture:'문화',experience:'체험',offline:'오프라인',living:'생활용품',home:'홈데코',electronics:'디지털',food:'식품',fashion:'패션',other:'기타'};
 export const timing={recruit_start:'모집 시작',recruit_end:'모집 마감',announce_at:'선정 발표',experience_start:'체험 시작',experience_end:'체험 종료',review_due:'리뷰 마감'};
 export const timeKeys=Object.keys(timing) as (keyof typeof timing)[];
 export type Kind=keyof typeof kinds;
 export type ChannelKey=keyof typeof channels;
-export interface Actor {id:string; nickname:string; role:'reviewer'|'business'|'admin'; organization_id?:string}
+export interface Actor {owner?:boolean;verification?:string;id:string; nickname:string; role:'reviewer'|'business'|'admin'; organization_id?:string}
 export interface Meta {stickers:{id:string;name:string}[]; organizations:{id:string;name:string}[]}
-export interface Campaign extends Record<keyof typeof timing,string> {
+export interface DisclosureInfo {guides?:{channel:ChannelKey;guidance:string}[];terms?:{policy:string;version:string}[]}
+export interface Campaign extends DisclosureInfo, Record<keyof typeof timing,string> {
   id:string; title:string; state:string; version:number; organization_id:string; kind:Kind; category:keyof typeof categories;
   quota:number; stamps:number; sticker_id:string; channels:ChannelKey[]; applicants?:number; distanceKm?:number|null; mapEligible?:boolean;
-  application?:{id:string;status:string};
+  endingSoon?:boolean; newlyListed?:boolean;
+  application?:{id:string;status:string}; applicationBlock?:string;
   details:{brand:string;venue:string;offering?:string;image:string;gallery:string[];offer:string;benefit:string;eligibility:string[];conditions:string[];
     mission:string[];keywords:string[];notices:string[];region:string;
     visit?:{address:string;latitude:number;longitude:number;naverUrl:string;hours:string;reservation:boolean;companions:number;excludedDays:number[];menu:string;extraCost:string};
     delivery?:{options:string[];method:string;expectedAt:string;feePayer:string}}
 }
-export interface Application {
+export interface Application extends DisclosureInfo {
+ stamps?:number;usage?:{conditions:string;purpose:string;channel:string;expires_at:string};
  id:string; campaign_id:string; reviewer_id:string; nickname:string; status:string; channel:ChannelKey; channel_url:string;
  message:string; plan:string; availability:string; created_at:string; title:string; kind:Kind;
  mission:string[]; benefit?:string; campaign_state?:string; experience_state?:string; scheduled_at?:string; tracking?:string; schedule_request?:string; shipping_registered?:boolean;
  preferred_at?:string; public_profile?:{avatar:string;bio:string;region:string;categories:string[];links:{name:string;url:string;type:string}[];rank:string};
- review_id?:string; review_status?:string; revision?:number; review_reason?:string; review_due?:string;
+ review_id?:string; review_status?:string; revision?:number; review_reason?:string; review_due?:string; review_overdue?:boolean;
  content?:{url:string; additional:string[]; message:string; experienced:boolean;disclosed:boolean;missions:number[]};
  candidate?:{bookmarked:boolean;submitted_at:string|null};
  participated?:number; approved?:number; history?:{title:string;category:string;region?:string;review:string}[];
@@ -57,12 +59,12 @@ export function selected(values:FormDataEntryValue[]){return values.map(String);
 export function lines(value:FormDataEntryValue|null){return String(value??'').split('\n').map(x=>x.trim()).filter(Boolean);}
 
 export class LocalError extends Error {
- constructor(public status:number,message:string,public fields:Record<string,string>){super(message);}
+ constructor(public status:number,message:string,public fields:Record<string,string>,public code?:string){super(message);}
 }
 export async function api<T>(path:string, body?:unknown, method=body===undefined?'GET':'POST',signal?:AbortSignal):Promise<T> {
- const response=await fetch('/api/v1'+path,{method,signal,headers:body===undefined?{}:{'Content-Type':'application/json'},
+ const response=await fetch('/api/v1'+path,{method,signal,headers:body===undefined?{}:{'Content-Type':'application/json','X-Stampy':'1'},
    body:body===undefined?undefined:JSON.stringify(body)});
  const payload=await response.json();
- if(!response.ok)throw new LocalError(response.status,payload.error?.message??'처리 중 오류가 발생했어요.',payload.error?.fields??{});
+ if(!response.ok)throw new LocalError(response.status,payload.error?.message??'처리 중 오류가 발생했어요.',payload.error?.fields??{},payload.error?.code);
  return payload.data;
 }

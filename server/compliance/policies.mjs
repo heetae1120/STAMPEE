@@ -1,0 +1,109 @@
+import {betaDrafts,unfinished} from './beta-drafts.mjs';
+import {one,audit} from '../records.mjs';
+import {requireThat,choice,text,yes,channels} from '../validation.mjs';
+import {rows,secure,access} from './common.mjs';
+import {requirePermission} from '../admin-permissions.mjs';
+
+const columns='policy,version,title,body,audience,impact,effective_on::text,previous,published_at,created_at';
+const effective="status='published' AND (effective_on<=(now() AT TIME ZONE 'Asia/Seoul')::date OR created_by IS NULL)";
+export const currentPolicy=(tx,name)=>one(tx,'SELECT '+columns+' FROM policy_versions WHERE '+effective+
+  ' AND policy=$1 ORDER BY published_at DESC LIMIT 1',[name]);
+export const catalog=tx=>rows(tx,'SELECT DISTINCT ON(policy) '+columns+' FROM policy_versions WHERE '+effective+' ORDER BY policy,published_at DESC');
+export const archive=tx=>rows(tx,"SELECT "+columns+" FROM policy_versions WHERE status='published' ORDER BY policy,published_at DESC");
+// Same effective versions as the signup form. Return no policy text or author information.
+export async function signupReview(tx,versions){
+  const names=['service','privacy','marketing'];
+  const docs=await rows(tx,`SELECT DISTINCT ON(policy) policy,version,
+    audience='all' AND approved_by IS NOT NULL AND created_by IS NOT NULL
+    AND effective_on<=(now() AT TIME ZONE 'Asia/Seoul')::date AS approved
+    FROM policy_versions WHERE ${effective} AND policy=ANY($1::text[]) ORDER BY policy,published_at DESC`,[names]);
+  return names.map(policy=>{
+    const doc=docs.find(d=>d.policy===policy);
+    return {policy,ready:!!doc?.approved&&!/^(test|dev|draft)/i.test(doc.version)&&(!versions||versions[policy]===doc.version)};
+  });
+}
+export async function signupPolicies(tx){
+  const docs=(await catalog(tx)).filter(p=>['service','privacy','marketing'].includes(p.policy));
+  requireThat(docs.length===3,'필수 정책을 확인할 수 없습니다.',503);
+  return {docs,version:docs.every(p=>p.version==='test-09b')?'test-09b':docs.map(p=>p.version).join('|')};
+}
+export async function pending(tx,id,role){
+  if(role==='admin')return [];
+  const docs=await rows(tx,`SELECT DISTINCT ON(policy) ${columns} FROM policy_versions WHERE ${effective}
+    AND impact='reconsent' AND audience IN ('all',$1) ORDER BY policy,published_at DESC`,[role]);
+  const accepted=await rows(tx,`SELECT DISTINCT ON(e.policy) e.policy,e.accepted,p.published_at FROM consent_events e JOIN policy_versions p USING(policy,version)
+    WHERE account_id=$1 ORDER BY e.policy,e.id DESC`,[id]);
+  const needed=docs.filter(d=>!accepted.some(e=>e.policy===d.policy&&e.accepted&&+new Date(e.published_at)>=+new Date(d.published_at)));
+  if(!needed.length)return [];
+  return (await catalog(tx)).filter(p=>needed.some(n=>n.policy===p.policy));
+}
+export async function recordConsent(tx,id,name,accepted,doc){
+  const p=doc??await currentPolicy(tx,name);
+  await tx.query('INSERT INTO consent_events(account_id,policy,version,effective_on,accepted) VALUES($1,$2,$3,$4,$5)',[id,name,p.version,p.effective_on,accepted]);
+}
+export async function reaccept(tx,s,b){
+  const docs=await pending(tx,s.account_id,s.role);
+  requireThat(b.accepted===true&&docs.length&&docs.every(d=>b.versions?.[d.policy]===d.version),'최신 정책과 필수 동의를 확인해 주세요.',422,'CONSENT');
+  for(const d of docs)await recordConsent(tx,s.account_id,d.policy,true,d);
+  await access(tx,s.account_id,s.account_id,'policy.reconsent');
+  return {ok:true};
+}
+export async function listPolicies({tx}){
+  secure(tx);
+  return {betaDrafts:tx.runtime?.privateBeta?betaDrafts:undefined,policies:await rows(tx,'SELECT *,effective_on::text AS effective FROM policy_versions ORDER BY created_at DESC,policy'),
+    rules:await channelRules(tx)};
+}
+export async function editPolicy({tx,actor,b}){
+  secure(tx);
+  const action=choice(b.action,'action',['draft','approve','publish']);
+  requirePermission(actor,action==='draft'?'policy.manage':'policy.publish');
+  const name=text(b.policy,'policy',60),v=text(b.version,'version',40);
+  requireThat(/^[a-z0-9_-]+$/i.test(v),'영문, 숫자, 밑줄, 하이픈을 사용하세요.',422);
+  await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',['policy:'+name]);
+  const previous=await one(tx,"SELECT * FROM policy_versions WHERE policy=$1 AND status='published' ORDER BY published_at DESC LIMIT 1",[name]);
+  if(action==='draft'){
+    if(b.fromBetaTemplate===true){
+      requireThat(tx.runtime?.privateBeta&&betaDrafts.some(d=>d.policy===name),'베타 검토 문서를 확인하세요.',403);
+      requireThat(!(await rows(tx,'SELECT 1 FROM policy_versions WHERE policy=$1 AND version=$2',[name,v])).length,
+        '이미 사용 중인 버전이에요. 문서 이력에서 기존 초안을 수정하세요.',409,'VERSION_CONFLICT');
+    }
+    const impact=choice(b.impact,'impact',name==='marketing'?['optional']:['notice','preserve','reconsent']);
+    const day=text(b.effective,'effective',10);
+    requireThat(/^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day,'시행일을 확인하세요.',422);
+    const result=await tx.query(`INSERT INTO policy_versions(policy,version,title,body,audience,impact,status,effective_on,previous,reason,created_by)
+      VALUES($1,$2,$3,$4,$5,$6,'draft',$7,$8,$9,$10)
+      ON CONFLICT(policy,version) DO UPDATE SET title=excluded.title,body=excluded.body,impact=excluded.impact,
+      effective_on=excluded.effective_on,previous=excluded.previous,reason=excluded.reason WHERE policy_versions.status='draft' RETURNING version`,
+      [name,v,text(b.title,'title',120),text(b.body,'body',20000),previous.audience,impact,day,previous.version,text(b.reason,'reason',500),actor.id]);
+    requireThat(result.rows.length,'이미 승인되었거나 게시된 버전입니다.');
+  }else{
+    const row=await one(tx,'SELECT * FROM policy_versions WHERE policy=$1 AND version=$2 FOR UPDATE',[name,v]);
+    requireThat(!unfinished(row),'이중 대괄호로 표시한 미확정 항목을 모두 검토해 주세요.',409,'POLICY_INCOMPLETE');
+    requireThat(row.previous===previous.version,'기준 버전이 변경됐습니다.');
+    if(action==='approve'){
+      requireThat(row.status==='draft','초안만 승인할 수 있습니다.');
+      await tx.query("UPDATE policy_versions SET status='approved',approved_by=$3 WHERE policy=$1 AND version=$2",[name,v,actor.id]);
+    }else{
+      requireThat(row.status==='approved'&&row.approved_by,'승인 후 게시하세요.');
+      await tx.query("UPDATE policy_versions SET status='published',published_at=clock_timestamp() WHERE policy=$1 AND version=$2",[name,v]);
+      await tx.query(`INSERT INTO notifications(id,account_id,kind,subject,message,dedupe_key)
+        SELECT gen_random_uuid(),account_id,'policy',$1,$2,'policy:'||$1||':'||$3||':'||account_id FROM members
+        WHERE status='ACTIVE' AND role<>'admin' AND ($4='all' OR role=$4) ON CONFLICT DO NOTHING`,
+        [name,row.title+' 개정 안내 · 정책에서 시행일과 내용을 확인하세요.',v,row.audience]);
+    }
+  }
+  await audit(tx,actor.id,null,'policy.'+action,name,'정책 버전 변경',{version:v,requestId:tx.requestId});
+  return {ok:true};
+}
+export const channelRules=tx=>rows(tx,'SELECT DISTINCT ON(channel) channel,version,enabled,mission_type,guidance FROM channel_rules ORDER BY channel,version DESC');
+export async function channelRule({tx,actor,b}){
+  secure(tx);
+  const channel=choice(b.channel,'channel',channels);
+  await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',['channel:'+channel]);
+  const previous=await one(tx,'SELECT version FROM channel_rules WHERE channel=$1 ORDER BY version DESC LIMIT 1',[channel]);
+  requireThat(previous.version===b.version,'채널 기준을 새로고침하세요.');
+  await tx.query('INSERT INTO channel_rules VALUES($1,$2,$3,$4,$5,$6,now())',
+    [channel,previous.version+1,yes(b.enabled,'enabled'),choice(b.mission,'mission',['experience','none']),text(b.guidance,'guidance',1000),actor.id]);
+  await audit(tx,actor.id,null,'policy.channel',channel,'채널 검토 기준 변경',{version:previous.version+1});
+  return {ok:true};
+}

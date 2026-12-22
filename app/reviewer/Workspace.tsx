@@ -1,5 +1,7 @@
+import { SectionMenu } from '../components/SectionMenu';
 
-import { useState } from 'react';
+import { AuthNav } from '../auth/navigation';
+import { useContext, useState } from 'react';
 import { Link } from '../router';
 import { categories, channels, displayTime, kinds, type Activity, type Notice } from '../phase02/model';
 import { DataState, percent, useBusinessData } from '../business/model';
@@ -14,11 +16,11 @@ import { BookmarkPage, Recommendations } from './Discovery';
 import { NoticeLink, Notifications, Support } from './Inbox';
 import { ReviewerAnalytics } from './Analytics';
 import { RewardDetail, RewardShop, Redemptions } from './Rewards';
-import { stage, type ReviewerData, type SavedCampaign, type Stats as StatsData } from './model';
+import { reviewTime, stage, type ReviewerData, type SavedCampaign, type Stats as StatsData } from './model';
 import { Panel, Stat, Stats, StateView, Status, Progress } from '../components/system';
 import { StampGrant } from './StampGrant';
 
-const pages=[['/my','개요'],['/my/experiences','나의 체험단'],['/my/calendar','캘린더'],['/my/bookmarks','찜'],['/my/stickerbook','스티커북'],
+const pages=[['/my','개요'],['/my/experiences','나의 체험단'],['/my/calendar','캘린더'],['/my/bookmarks','찜'],['/my/reviews','리뷰 미션'],['/my/stamps','스탬프 원장'],['/my/stickerbook','스티커북'],
  ['/rewards','리워드샵'],['/my/redemptions','교환 내역'],['/my/stats','활동 통계'],['/my/notifications','알림'],['/my/profile','프로필'],['/my/support','고객지원']];
 const rules={completed:'완료 활동',approved:'승인 리뷰',mission:'미션 이행률',onTime:'기한 준수율',issues:'미이행 기록 기준'};
 const categoryName=(key:string)=>key==='special'?'특별':categories[key as keyof typeof categories]??({home:'홈·인테리어',tech:'테크',kids:'키즈',sports:'스포츠',local:'지역',travel:'여행'}[key]??key);
@@ -93,12 +95,16 @@ const stageTone=(name:string)=>name==='리뷰 보완 요청'?'warn':name==='리�
 function Dashboard({data,account,revision,refresh}:{data:ReviewerData;account?:string;revision:number;refresh:()=>void}){
  const notices=useBusinessData<Notice[]>('/reviewer/inbox',revision);
  const saved=useBusinessData<SavedCampaign[]>('/reviewer/bookmarks',revision);
- const urgent=data.applications.filter(a=>['리뷰 보완 요청','리뷰 작성 대기','선정 완료','체험 예정','체험 진행'].includes(stage(a)));
+ const urgent=data.applications.filter(a=>['리뷰 보완 요청','리뷰 작성 대기','선정 완료','체험 예정','체험 진행'].includes(stage(a)))
+   .sort((a,b)=>Date.parse(a.review_due??'')-Date.parse(b.review_due??''));
  return <>
    {account&&<StampGrant account={account} ledger={data.ledger} stickers={data.stickers} balance={data.balance}/>}
    <header className="rv-profile"><Avatar name={data.profile.nickname} src={data.profile.avatar}/>
     <div><h1>{data.profile.nickname}님의 활동</h1><p>LV.{data.growth.rank.level} {data.growth.rank.name}</p><Next data={data}/></div>
     <Mascot pose="flag" size={76}/></header>
+   <nav aria-label="나의 활동 바로가기" className="rv-actions">
+    <Link to="/my/experiences">신청과 선정</Link><Link to="/my/reviews">리뷰 작성</Link><Link to="/my/calendar">마감 일정</Link><Link to="/rewards">리워드샵</Link>
+   </nav>
    <Stats label="나의 모험 요약">
     <Stat kind="stamp" label="사용 가능 스탬프" value={data.balance} note="적립·사용 내역" to="/my/stamps"/>
     <Stat kind="sticker" label="모은 스티커" value={data.stickers.length} note={'도감 '+STICKERS.length+'장 중'} to="/my/stickerbook"/>
@@ -109,7 +115,7 @@ function Dashboard({data,account,revision,refresh}:{data:ReviewerData;account?:s
     <Panel title="지금 할 일" action={<Link to="/my/calendar">활동 캘린더</Link>}>
      {urgent.length?<ul className="ui-rows">{urgent.map(a=><li key={a.id}>
        <span className="ui-row-main"><Link to={'/my/experiences/'+a.id}>{a.title}</Link>
-        <span className="ui-row-meta">{a.scheduled_at?'방문 '+displayTime(a.scheduled_at):a.review_due?'리뷰 마감 '+displayTime(a.review_due):kinds[a.kind as keyof typeof kinds]}</span></span>
+        <span className="ui-row-meta">{reviewTime(a)&&<strong className="rv-due">{reviewTime(a)} · </strong>}{a.scheduled_at?'방문 '+displayTime(a.scheduled_at):a.review_due?'리뷰 마감 '+displayTime(a.review_due):kinds[a.kind as keyof typeof kinds]}</span></span>
        <Status tone={stageTone(stage(a))}>{stage(a)}</Status></li>)}</ul>
       :<StateView compact level={3} title="지금 처리할 체험이 없어요" actions={<Link className="btn btn-sm" to="/experiences">체험단 찾기</Link>}>선정되거나 리뷰 보완 요청이 오면 여기에 모아 보여 드려요.</StateView>}
     </Panel>
@@ -124,15 +130,17 @@ function Dashboard({data,account,revision,refresh}:{data:ReviewerData;account?:s
  </>;
 }
 function StampsPage({data,account}:{data:ReviewerData;account?:string}){
- const earned=data.ledger.filter(r=>r.amount>0).reduce((a,r)=>a+r.amount,0), used=data.ledger.filter(r=>r.amount<0).reduce((a,r)=>a-r.amount,0);
+ const totals=data.stampTotals;
  return <>
   {account&&<StampGrant account={account} ledger={data.ledger} stickers={data.stickers} balance={data.balance}/>}
   <h1>스탬프 원장</h1>
   <p>리뷰 미션이 승인되면 스탬프가 적립되고, 리워드샵에서 상품으로 교환할 수 있어요. 스탬프는 현금으로 바꾸거나 다른 사람에게 보낼 수 없어요.</p>
   <Stats label="스탬프 요약">
    <Stat kind="stamp" label="사용 가능" value={data.balance}/>
-   <Stat label="누적 적립" value={earned} note="환급 포함"/>
-   <Stat label="누적 사용" value={used} note="리워드 교환"/>
+   <Stat label="리뷰 승인 적립" value={totals.earn}/>
+   <Stat label="교환 차감" value={Math.abs(totals.spend)} to="/my/redemptions"/>
+   <Stat label="취소·반려 환급" value={totals.refund}/>
+   <Stat label="운영 보정" value={totals.adjust+totals.legacy_adjust}/>
   </Stats>
   <Panel title="적립·사용 내역" action={<Link to="/rewards">리워드샵</Link>}>
    {data.ledger.length?<LedgerList rows={data.ledger}/>:<p className="rv-empty">아직 스탬프 기록이 없어요. 리뷰 미션이 승인되면 여기에 쌓여요.</p>}
@@ -140,21 +148,29 @@ function StampsPage({data,account}:{data:ReviewerData;account?:string}){
  </>;
 }
 export default function Workspace({path,query,revision,refresh,account}:{path:string;query:URLSearchParams;revision:number;refresh:()=>void;account?:string}){
+ const trial=useContext(AuthNav)?.trialCampaigns;
  const dashboard=useBusinessData<ReviewerData>('/reviewer/dashboard',revision);
  const id=path.startsWith('/my/experiences/')?path.split('/')[3]:null;
+ const current=id?'/my/experiences':path.startsWith('/rewards/')?'/rewards':path;
  return <div className="rv-workspace">
-   <nav className="rv-nav" aria-label="나의 활동">{pages.map(([url,name])=><Link to={url} key={url} aria-current={path===url||id&&url==='/my/experiences'||url==='/rewards'&&path.startsWith('/rewards/')?'page':undefined}>{name}</Link>)}</nav>
+   {trial&&<aside className="trial-entryway">
+     <div><strong>비공개 체험단 테스트</strong><p>같은 카카오로 등록한 브랜드의 모집글에 신청할 수 있어요.</p></div>
+     <Link className="btn btn-primary" to="/my/trial">테스트 모집 보기 · 신청</Link>
+   </aside>}
+   <SectionMenu className="rv-nav" label="나의 활동" current={pages.find(([url])=>url===current)?.[1]}>
+     {pages.map(([url,name])=><Link to={url} key={url} aria-current={current===url?'page':undefined}>{name}</Link>)}
+   </SectionMenu>
    {id?<ActivityDetail key={id} id={id} revision={revision} refresh={refresh}/>:
    path==='/my/calendar'?<Calendar query={query} revision={revision} refresh={refresh}/>:
    path==='/my/bookmarks'?<BookmarkPage query={query} revision={revision} refresh={refresh}/>:
    path==='/my/support'?<Support query={query} revision={revision} refresh={refresh}/>:
    path==='/rewards'?<RewardShop revision={revision} refresh={refresh}/>:
    path.startsWith('/rewards/')?<RewardDetail id={path.split('/')[2]} revision={revision} refresh={refresh}/>:
-   path==='/my/redemptions'?<Redemptions revision={revision} refresh={refresh}/>:
+   path==='/my/redemptions'?<Redemptions query={query} revision={revision} refresh={refresh}/>:
    <DataState state={dashboard} retry={refresh}>{data=>{
      if(path==='/my/profile')return <Profile profile={data.profile} refresh={refresh}/>;
      if(path==='/my/stats')return <StatsPage data={data} query={query}/>;
-     if(path==='/my/notifications')return <Notifications query={query} revision={revision} refresh={refresh} profile={data.profile}/>;
+     if(path==='/my/notifications')return <Notifications enabled={data.notificationsEnabled} query={query} revision={revision} refresh={refresh} profile={data.profile}/>;
      if(path==='/my/stickerbook')return <Stickers data={data}/>;
      if(path==='/my/stamps')return <StampsPage data={data} account={account}/>;
      if(path==='/my/experiences'||path==='/my/reviews')return <><h1>{path==='/my/reviews'?'나의 리뷰 미션':'나의 체험단'}</h1><ActivityList rows={

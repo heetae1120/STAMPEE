@@ -1,16 +1,17 @@
+import { isolated } from './postgres.mjs';
 import assert from 'node:assert/strict';
 import { openDatabase, seed } from '../../server/db.mjs';
 import { createAppServer } from '../../server/http.mjs';
 
 // Starts an isolated in-memory server with a controllable clock and returns request helpers bound to named
 // cookie jars. `base` fixes the clock origin so period tests can use known KST dates.
-export async function start(t, { base = Date.now() } = {}) {
-  const db = await openDatabase('memory://');
+export async function start(t, { base = Date.now(), database } = {}) {
+  const db = database ?? (process.env.STAMPY_TEST_PG==='1'?await isolated(t):await openDatabase('memory://'));
   const errors = [];
   const at = h => new Date(base + h * 3600000).toISOString();
   const clock = { now: new Date(at(0)) };
   const server = createAppServer(db, { mode: 'test', clock: () => clock.now, reportError: e => errors.push(e.message) });
-  t.after(async () => { if (server.listening) await new Promise(resolve => server.close(resolve)); await db.close(); });
+  t.after(async () => { if (server.listening) await new Promise(resolve => server.close(resolve)); if(!db.native) await db.close(); });
   await seed(db);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -34,12 +35,7 @@ export async function start(t, { base = Date.now() } = {}) {
     return result.data;
   }
   const login = async map => { for (const [who, id] of Object.entries(map)) await request(who, '/dev/session', { id }); };
-  const draft = (over = {}) => ({ organization_id: 'active-shop', title: 'Phase 07 분석 테스트', kind: 'visit', brand: '가상 브랜드', venue: '가상 매장', region: '서울',
-    category: 'cafe', quota: 2, channels: ['blog', 'instagram'], sticker_id: 'st-cup', stamps: 3, image: '', gallery: [], offer: '테스트 메뉴', benefit: '테스트 체험',
-    eligibility: [], conditions: [], mission: ['체험 과정 설명'], keywords: [], notices: [], recruit_start: at(1), recruit_end: at(6),
-    announce_at: at(7), experience_start: at(8), experience_end: at(14), review_due: at(48),
-    visit: { address: '가상 주소', latitude: 37.51, longitude: 127.03, naverUrl: '', hours: '11:00~18:00', reservation: true, companions: 1,
-      excludedDays: [], menu: '테스트 메뉴', extraCost: '없음' }, ...over });
+  const draft = draftFor(at);
   return { db, raw, request, login, at, clock, errors, draft, origin };
 }
 
@@ -52,9 +48,10 @@ export async function standardCampaign(ctx, over = {}, shift = 0) {
   const { request, clock, draft } = ctx;
   const at = h => ctx.at(h + shift);
   const dates = { recruit_start: at(1), recruit_end: at(6), announce_at: at(7), experience_start: at(8), experience_end: at(14), review_due: at(48) };
-  const move = (c, state) => request('ops', '/manage/campaigns/' + c.id + '/state', { state, version: c.version, reason: 'Phase 07 시나리오' });
-  let c = await request('ops', '/manage/campaigns', draft({ quota: 3, ...dates, ...over }));
-  for (const s of ['pending', 'approved', 'scheduled']) c = await move(c, s);
+  const move = (c, state) => request('ops', '/manage/campaigns/' + c.id + '/state', { state, version: c.version, reason: 'Phase 07 시나리오',
+    checks:{benefit:true,eligibility:true,dates:true,mission:true,disclosure:true,compensation:true,industry:true,misleading:true,reuse:true} });
+  let c = await request(ctx.purchase?'brand':'ops', ctx.purchase?'/business/campaigns':'/manage/campaigns', draft({ quota: 3, ...ctx.location, ...dates, ...over }));
+  for (const s of ['pending', 'approved', 'scheduled']) { if(s==='scheduled'&&ctx.purchase)await ctx.purchase(c); c = await move(c, s); }
   clock.now = new Date(at(2));
   const apply = (who, channel) => request(who, '/campaigns/' + c.id + '/applications', { agree: true, channel,
     channelUrl: 'https://' + channel + '.example.test/' + who, message: '신청', plan: '계획', availability: '주말' });
@@ -80,4 +77,14 @@ export async function standardCampaign(ctx, over = {}, shift = 0) {
   clock.now = new Date(at(31));
   await request('ops', '/admin/reviews/' + review.id + '/decision', { decision: 'approved', revision: 2, experienced: true, mission: true, disclosed: true });
   return { campaign: c, applications: a, review };
+}
+
+export function draftFor(at) {
+  const draft = (over = {}) => ({ organization_id: 'active-shop', title: 'Phase 07 분석 테스트', kind: 'visit', brand: '가상 브랜드', venue: '가상 매장', region: '서울',
+    category: 'cafe', quota: 2, channels: ['blog', 'instagram'], sticker_id: 'st-cup', stamps: 3, image: '', gallery: [], offer: '테스트 메뉴', benefit: '테스트 체험',
+    eligibility: [], conditions: [], mission: ['체험 과정 설명'], keywords: [], notices: [], recruit_start: at(1), recruit_end: at(6),
+    announce_at: at(7), experience_start: at(8), experience_end: at(14), review_due: at(48),
+    visit: { address: '가상 주소', latitude: 37.51, longitude: 127.03, naverUrl: '', hours: '11:00~18:00', reservation: true, companions: 1,
+      excludedDays: [], menu: '테스트 메뉴', extraCost: '없음' }, ...over });
+  return draft;
 }

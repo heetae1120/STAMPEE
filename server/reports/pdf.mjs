@@ -1,14 +1,15 @@
+import {renderPaged} from './paged.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+
 import { HttpError } from '../validation.mjs';
 
 // PDF rendering with a local headless Chromium over the DevTools protocol (no paid PDF service).
 // - The browser is found from STAMPY_CHROME or common install paths; without one, rendering fails with 503.
-// - Each render uses a fresh temporary profile and HTML file, A4 portrait, with a page-number footer.
+// - Each render uses a fresh temporary profile and in-memory HTML, A4 portrait, with a page-number footer.
 // - At most PDF_CONCURRENCY renders run at once; each has a hard timeout.
 const CANDIDATES = ['/opt/pw-browsers/chromium', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
@@ -21,24 +22,25 @@ const waiting = [];
 async function slot() {
   if (running < PDF_CONCURRENCY) { running++; return; }
   await new Promise(resolve => waiting.push(resolve));
-  running++;
+  // A queued waiter inherits the released slot.
 }
-function release() { running--; waiting.shift()?.(); }
+function release() { const next=waiting.shift(); if(next)next(); else running--; }
 
 const unavailable = message => new HttpError(503, 'PDF_UNAVAILABLE', message);
 
-export async function renderPdf(html, { footer = 'STAMPY', timeoutMs = PDF_TIMEOUT_MS } = {}) {
+export async function renderPdf(html, { footer = 'STAMPY', timeoutMs = process.env.STAMPY_PDF_ENGINE==='weasyprint' ? 120000 : PDF_TIMEOUT_MS } = {}) {
   const chrome = chromePath();
-  if (!chrome) throw unavailable('PDF를 만들 브라우저(Chromium)를 찾지 못했어요. STAMPY_CHROME 경로를 설정해 주세요.');
+  const paged=process.env.STAMPY_PDF_ENGINE==='weasyprint';
+  if (!paged&&!chrome) throw unavailable('PDF를 만들 브라우저(Chromium)를 찾지 못했어요. STAMPY_CHROME 경로를 설정해 주세요.');
   await slot();
-  const dir = await mkdtemp(join(tmpdir(), 'stampy-pdf-'));
+  let dir;
   let proc, ws, timer;
   try {
-    const page = join(dir, 'report.html');
-    await writeFile(page, html);
+    dir = await mkdtemp(join(tmpdir(), 'stampy-pdf-'));
+    if(paged)return await renderPaged(html,footer,timeoutMs,dir);
     const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
       '--remote-debugging-port=0', '--user-data-dir=' + join(dir, 'profile'), 'about:blank'];
-    if (process.getuid?.() === 0) args.unshift('--no-sandbox');
+
     proc = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'] });
     const work = (async () => {
       const url = await new Promise((resolve, reject) => {
@@ -50,29 +52,25 @@ export async function renderPdf(html, { footer = 'STAMPY', timeoutMs = PDF_TIMEO
       ws = new WebSocket(url);
       await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(unavailable('PDF 브라우저에 연결하지 못했어요.')); });
       let seq = 0;
-      const pending = new Map(), events = [];
+      const pending = new Map();
       ws.onmessage = e => {
         const msg = JSON.parse(e.data);
         if (msg.id && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); msg.error ? p.reject(new Error(msg.error.message)) : p.resolve(msg.result); }
-        else if (msg.method) { events.push(msg); for (const w of [...waiters]) w(msg); }
+
       };
-      const waiters = new Set();
+
       const call = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
         const id = ++seq; pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
-      });
-      const once = (method, sessionId) => new Promise(resolve => {
-        const hit = events.find(e => e.method === method && e.sessionId === sessionId);
-        if (hit) return resolve(hit);
-        const w = msg => { if (msg.method === method && msg.sessionId === sessionId) { waiters.delete(w); resolve(msg); } };
-        waiters.add(w);
       });
       const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
       const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
       await call('Page.enable', {}, sessionId);
-      const loaded = once('Page.loadEventFired', sessionId);
-      await call('Page.navigate', { url: pathToFileURL(page).href }, sessionId);
-      await loaded;
-      await call('Runtime.evaluate', { expression: 'document.fonts.ready.then(() => document.fonts.size)', awaitPromise: true }, sessionId);
+      const {frameTree} = await call('Page.getFrameTree', {}, sessionId);
+      await call('Page.setDocumentContent', { frameId:frameTree.frame.id, html }, sessionId);
+      const font = await call('Runtime.evaluate', {
+        expression: 'document.fonts.load("13px Pretendard").then(fonts=>fonts.length)', awaitPromise:true
+      },sessionId);
+      if(!font.result.value) throw unavailable('PDF 글꼴을 불러올 수 없어요.');
       const escape = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
       const { data } = await call('Page.printToPDF', {
         paperWidth: 8.27, paperHeight: 11.69, marginTop: 0.55, marginBottom: 0.65, marginLeft: 0.6, marginRight: 0.6,
@@ -89,12 +87,18 @@ export async function renderPdf(html, { footer = 'STAMPY', timeoutMs = PDF_TIMEO
     if (pdf.subarray(0, 5).toString() !== '%PDF-') throw unavailable('PDF 결과가 올바르지 않아요.');
     return pdf;
   } catch (error) {
-    throw error instanceof HttpError ? error : unavailable('PDF를 만들지 못했어요: ' + error.message);
+    throw error instanceof HttpError ? error : unavailable('PDF를 만들지 못했어요.');
   } finally {
     clearTimeout(timer);
     try { ws?.close(); } catch {}
-    if (proc && proc.exitCode === null) proc.kill('SIGKILL');
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
+    if (proc?.pid && proc.exitCode===null && proc.signalCode===null) {
+      await new Promise(resolve=>{
+        const stop=setTimeout(()=>proc.kill('SIGKILL'),500);
+        proc.once('exit',()=>{clearTimeout(stop);resolve()});
+        proc.kill('SIGTERM');
+      });
+    }
+    if(dir) await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
     release();
   }
 }

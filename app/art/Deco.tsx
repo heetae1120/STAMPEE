@@ -48,21 +48,20 @@ export function Star({ size = 26, color = C.butter, className = '' }: { size?: n
 }
 
 /** Round rubber-stamp imprint used on stamp cards. */
-export function StampImprint({ size = 56, label = 'STAMPY', className = '', color = C.grape }: { size?: number; label?: string; className?: string; color?: string }) {
-  const id = 'arc-' + label;
-  return (
-    <svg className={'stamp-imprint ' + className} viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
-      <defs><path id={id} d="M20 50a30 30 0 0 1 60 0" /></defs>
-      <g fill="none" stroke={color} strokeWidth="4.5" opacity=".92">
-        <path d="M50 6c6 0 8 4 13 5s9-2 13 2 1 8 4 12 8 5 8 11-5 7-6 12 3 9 0 13-8 2-11 6-2 9-7 11-9-2-14-1-8 5-13 3-6-6-11-8-9 0-11-5 2-9 0-13-7-6-6-11 7-7 8-12-4-8 0-12 9 0 13-3 4-8 8-9" strokeLinejoin="round" />
-        <circle cx="50" cy="50" r="24" strokeWidth="3" />
-      </g>
-      <text fontFamily="Fredoka, sans-serif" fontWeight="700" fontSize="11" letterSpacing="2" fill={color}>
-        <textPath href={'#' + id} startOffset="50%" textAnchor="middle">{label}</textPath>
-      </text>
-      <path transform="translate(50 58) scale(1.2)" d={starPath} fill={color} />
-    </svg>
-  );
+export function StampImprint({ size = 56, label = 'STAMPY', className = '', color = C.press }: { size?: number; label?: string; className?: string; color?: string }) {
+  return <svg className={'stamp-imprint ' + className} viewBox="0 0 200 165" width={size} height={size} aria-hidden="true">
+    <g mask="url(#atlas-print)">
+    <g fill="none" stroke={color}>
+      <path d="M9 12H191V154H9Z" strokeWidth="10"/>
+      <path d="M18 23h164v119H18zM25 82H175M139 28v104" strokeWidth="3"/>
+      <path d="M36 111h85m-30-18 30 18-30 17" strokeWidth="11"/>
+    </g>
+    <g fill={color} fontFamily="var(--f-en)" textAnchor="middle">
+      <text x="158" y="82" transform="rotate(-90 158 82)" fontSize="16">FIELD 01</text>
+      <text x="81" y="66" fontSize="23">{label}</text>
+    </g>
+    </g>
+  </svg>;
 }
 
 /** Rubber stamp tool that presses down in Motion E. */
@@ -92,28 +91,26 @@ export function InkBurst({ size = 90, className = '' }: { size?: number; classNa
 export function Chest({ size = 180, open = false, className = '' }: { size?: number; open?: boolean; className?: string }) {
   return (
     <svg className={`chest ${open ? 'is-open' : ''} ${className}`} viewBox="0 -24 200 194" width={size} height={size * .97} aria-hidden="true">
-      <defs>
-        <radialGradient id="chest-glow" cx=".5" cy=".6" r=".6"><stop offset="0" stopColor="#fff6c9" /><stop offset=".6" stopColor="#ffe39a" stopOpacity=".6" /><stop offset="1" stopColor="#ffe39a" stopOpacity="0" /></radialGradient>
-      </defs>
-      <ellipse cx="100" cy="160" rx="78" ry="8" fill={C.ink} opacity=".12" />
-      <g className="chest-glow"><ellipse cx="100" cy="66" rx="92" ry="64" fill="url(#chest-glow)" />
-        <SvgSparkle x={40} y={30} s={1.2} /><SvgSparkle x={160} y={24} s={1} fill={C.pink} /><SvgSparkle x={100} y={8} s={.9} fill={C.sky} />
+      <g className="chest-inside">
+        <path d="M22 84L37 60H163L178 84Z" fill={C.ink} />
+        <g transform="rotate(6 100 64)">
+          <path d="M50 43H150V87H50Z" fill={C.lime} stroke={C.ink} strokeWidth="3"/>
+          <path d="M65 65H114M96 50L116 65L96 80" stroke={C.grape} strokeWidth="8" fill="none"/>
+          <path d="M131 45V83" stroke={C.ink} strokeDasharray="4 4" strokeWidth="3"/>
+        </g>
       </g>
-      <path className="chest-inside" d="M36 78q64-14 128 0v8H36z" fill={C.grapeD} {...ink(3)} />
       <g className="chest-body">
-        <path d="M32 80h136v62q0 10-10 10H42q-10 0-10-10z" fill={C.peach} {...ink(3.4)} />
-        <path d="M32 104h136" {...ink(3)} />
-        <rect x="52" y="80" width="14" height="72" fill={C.butter} {...ink(3)} />
-        <rect x="134" y="80" width="14" height="72" fill={C.butter} {...ink(3)} />
-        <rect x="86" y="94" width="28" height="30" rx="7" fill={C.butter} {...ink(3)} />
-        <path d="M100 104a4 4 0 0 1 2 7.4V116h-4v-4.6A4 4 0 0 1 100 104z" fill={C.ink} />
-        <path d="M40 118v18" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity=".5" />
+        <path d="M23 80H177V153H23Z" fill={C.grape} stroke={C.ink} strokeWidth="4"/>
+        <path d="M39 82V151M160 82V151" stroke={C.cream} strokeWidth="14"/>
+        <path d="M80 81H120V121H80Z" fill={C.butter} stroke={C.ink} strokeWidth="4"/>
+        <circle cx="100" cy="98" r="6" fill={C.ink}/>
+        <path d="M100 98V111" stroke={C.ink} strokeWidth="6"/>
       </g>
       <g className="chest-lid">
-        <path d="M28 80q0-46 72-46t72 46z" fill="#ffc0ad" {...ink(3.4)} />
-        <path d="M52 78q0-38 7-42M134 78q0-38-7-42" fill="none" />
-        <path d="M54 80V42q6-4 14-5v43zM132 80V42q-6-4-14-5v43z" fill={C.butter} {...ink(3)} />
-        <path d="M44 62q8-16 22-20" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity=".6" />
+        <path d="M72 45V27H127V45" stroke={C.ink} strokeWidth="9" fill="none"/>
+        <path d="M20 43H180V80H20Z" fill={C.coral} stroke={C.ink} strokeWidth="4"/>
+        <path d="M39 45V78M160 45V78" stroke={C.cream} strokeWidth="14"/>
+        <path d="M87 60H113" stroke={C.ink} strokeWidth="7"/>
       </g>
     </svg>
   );

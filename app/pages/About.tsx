@@ -37,9 +37,8 @@ export default function About() {
       <section className="about-hero">
         <div className="wrap about-hero-grid">
           <div>
-            <p className="eyebrow">A Tiny World of Brand Adventures</p>
-            <h1 className="h-display">리뷰 한 편마다<br />스탬프 하나씩</h1>
-            <p className="lead">STAMPY는 브랜드를 탐험하고, 직접 경험하고, 솔직한 이야기를 남기는 작은 세계예요. 다섯 개의 챕터로 STAMPY를 소개할게요.</p>
+            <h1 className="h-display">동네의 경험을<br />모으는 스탬피</h1>
+            <p className="lead">매장과 제품을 직접 체험하고 리뷰를 남겨요. 미션이 승인되면 교환용 스탬프와 나만의 스티커가 쌓여요.</p>
           </div>
           <div className="about-world" aria-hidden="true">
             {CATEGORIES.filter(c => c.id !== 'etc').map((c, i) => <span key={c.id} className={'aw aw' + i}><Island cat={c.id} top={c.color} side={c.deep} size={150} /></span>)}

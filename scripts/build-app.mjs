@@ -1,19 +1,23 @@
 // Builds the STAMPY app and writes an HTML shell for every route so GitHub Pages can serve
 // deep links and refreshes (plus 404.html as the fallback for unknown paths).
 //   BASE=/STAMPY/ node scripts/build-app.mjs
+import { journeyTarget } from '../server/journey.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const BASE = process.env.BASE ?? '/STAMPY/';
+import sharp from 'sharp';
+const hosted = process.argv.includes('--production');
+const BASE = hosted ? '/' : process.env.BASE ?? '/STAMPY/';
 const OUT = 'assets/app';
 const local = process.argv.includes('--phase02');
-const target = local ? '.stampy-local/web' : '.';
+const lab = process.argv.find(a => a.startsWith('--journey='))?.slice('--journey='.length);
+const target = hosted ? (lab ? journeyTarget(lab).dir + '/web' : 'dist') : local ? '.stampy-local/web' : '.';
 const outputDir = join(target, OUT);
 rmSync(outputDir, { recursive: true, force: true });
 
 const result = await build({
-  entryPoints: { main: 'app/main.tsx', app: 'app/styles/app.css' },
+  entryPoints: { main: hosted ? 'app/hosted.ts' : 'app/main.tsx', app: 'app/styles/app.css' },
   outdir: outputDir,
   bundle: true,
   splitting: true,
@@ -21,10 +25,10 @@ const result = await build({
   minify: true,
   target: ['es2020'],
   jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local) },
+  define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local || hosted), __HOSTED__: String(hosted) },
   legalComments: 'linked',
   chunkNames: 'chunks/[name]-[hash]',
-  loader: { '.woff2': 'file' },
+  loader: { '.woff2': 'file', '.webp': 'file' },
   metafile: true,
 });
 
@@ -36,7 +40,7 @@ const mod = await import('data:text/javascript;base64,' + Buffer.from(routesBund
 const pages = [
   ['', 'STAMPY 스탬피 | 리뷰하고 스탬프 모으는 체험단'],
   ['about', 'STAMPY 소개'], ['how-it-works', '이용 방법'], ['explore', '보물지도 탐험'],
-  ['experiences', '체험단 모집'], ['rewards', '리워드샵'], ['brands', '브랜드 제휴'], ['faq', 'FAQ'],
+  ['experiences', '체험단 모집'], ['rewards', '리워드샵'], ['brands', '브랜드 제휴'], ['faq', 'FAQ'], ['policies', '약관 및 운영 정책'],
   ['login', '탐험 시작하기'], ['my', '마이페이지'], ['my/profile', '프로필'], ['my/stickerbook', '나의 스티커북'],
   ['my/stamps', '스탬프 내역'], ['my/experiences', '체험단 활동'], ['my/reviews', '리뷰 미션'],
   ['my/redemptions', '교환 신청 내역'], ['admin', '운영 대시보드'],
@@ -48,15 +52,14 @@ const shell = (title, description) => `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <base href="${BASE}">
 <title>${title.includes('STAMPY') ? title : title + ' | STAMPY 스탬피'}</title>
 <meta name="description" content="${description}">
-<meta name="theme-color" content="#FFF8EB">
+<meta name="theme-color" content="#F9F8EE">
 <link rel="icon" href="assets/app/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/fonts/pretendard.css">
-<link rel="stylesheet" href="assets/fonts/jua/jua.css">
-<link rel="stylesheet" href="assets/fonts/fredoka/fredoka.css">
 <link rel="stylesheet" href="${OUT}/app.css">
 <script type="module" src="${OUT}/main.js"></script>
 </head>
@@ -66,14 +69,26 @@ const shell = (title, description) => `<!doctype html>
 </html>
 `;
 const description = '새로운 브랜드를 발견하고, 직접 경험한 이야기를 남겨보세요. 차곡차곡 모은 스탬프가 진짜 선물이 됩니다.';
-for (const [path, title] of pages) {
+for (const [path, title] of hosted ? pages.slice(0,1) : pages) {
   const file = join(target, path, 'index.html');
   mkdirSync(dirname(file) || '.', { recursive: true });
   writeFileSync(file, shell(title, description));
 }
 writeFileSync(join(target, '404.html'), shell('페이지를 찾을 수 없어요', description));
+for (const font of ['archivoblack', 'gasoekone']) {
+  writeFileSync(join(outputDir, 'LICENSE-' + font + '.txt'), readFileSync('app/art/fonts/' + font + '.txt'));
+}
 writeFileSync(join(outputDir, 'favicon.svg'), readFileSync('app/art/favicon.svg'));
+if(hosted){
+  const mascot=readFileSync('app/art/favicon.svg','utf8').replace('<svg ','<svg x="360" y="75" width="480" height="480" ');
+  for(const variant of ['share','stamp']){
+    const svg=`<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg"><rect width="1200" height="630" fill="#F9F8EE"/>
+      <circle cx="600" cy="315" r="284" fill="#C1EA47" stroke="#1e41d6" stroke-width="8" stroke-dasharray="14 12"/>
+      ${variant==='stamp'?mascot.replaceAll('#D94F4B','#1e41d6').replaceAll('#B73E3A','#162b94'):mascot}</svg>`;
+    await sharp(Buffer.from(svg)).png().toFile(join(outputDir,variant+'.png'));
+  }
+}
 
 const bytes = Object.entries(result.metafile.outputs).filter(([f]) => f.endsWith('.js')).map(([f, o]) => [f, o.bytes]);
 const main = bytes.find(([f]) => f.endsWith('main.js'));
-console.log(`Built app: main ${Math.round(main[1] / 1024)} KiB, ${bytes.length} JS files, ${pages.length} route shells + 404.html (base ${BASE}).`);
+console.log(`Built app: main ${Math.round(main[1] / 1024)} KiB, ${bytes.length} JS files, ${(hosted?1:pages.length)} route shells + 404.html (base ${BASE}).`);

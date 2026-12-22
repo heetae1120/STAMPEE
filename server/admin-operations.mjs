@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { audit, notify, one } from './records.mjs';
 import { can, requirePermission } from './admin-permissions.mjs';
-import { balance, idempotencyKey } from './rewards.mjs';
+import { balance, idempotencyKey, lockAdjustment } from './rewards.mjs';
 import { choice, integer, invalid, requireThat, text, uuid } from './validation.mjs';
 
 // ---- Stamp ledger (read-only view + idempotent adjustments) ----
@@ -33,9 +33,10 @@ export async function adjustBalance(tx, actor, b) {
   requireThat(amount !== 0, '조정 수량이 0일 수 없어요.', 422, 'VALIDATION');
   const reason = text(b.reason, 'reason', 500);
   requireThat(reason.length >= 4, '보정 사유를 구체적으로 적어 주세요.', 422, 'VALIDATION');
+  await lockAdjustment(tx,'stamps',key);
   const replay = (await tx.query('SELECT * FROM stamp_adjustments WHERE idempotency_key=$1', [key])).rows[0];
   if (replay) {
-    requireThat(replay.account_id === account && replay.amount === amount, '같은 요청 키로 다른 보정을 할 수 없어요.', 409, 'IDEMPOTENCY_MISMATCH');
+    requireThat(replay.account_id === account && replay.amount === amount && replay.reason === reason && replay.actor_id === actor.id, '같은 요청 키로 다른 보정을 할 수 없어요.', 409, 'IDEMPOTENCY_MISMATCH');
     return { replayed: true, entryId: replay.ledger_entry_id, balance: await balance(tx, account) };
   }
   await one(tx, 'SELECT account_id FROM stamp_wallets WHERE account_id=$1 FOR UPDATE', [account]);

@@ -1,0 +1,40 @@
+# Persistent local lab. The CLI assigns a unique project and private secrets.
+services:
+  identity-db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_PASSWORD: ${LAB_PASSWORD:?run npm run journey:preview}
+      POSTGRES_DB: stampy_test_journey
+    volumes: [journey-data:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:${JOURNEY_DB_PORT:?}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL","psql -U postgres -d stampy_test_journey -c 'CREATE SCHEMA IF NOT EXISTS auth'"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  identity:
+    image: supabase/gotrue:v2.177.0
+    depends_on:
+      identity-db:
+        condition: service_healthy
+    ports: ["127.0.0.1:${JOURNEY_AUTH_PORT:?}:9999"]
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://127.0.0.1:${JOURNEY_AUTH_PORT:?}
+      GOTRUE_SITE_URL: http://127.0.0.1:${JOURNEY_PORT:?}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://postgres:${LAB_PASSWORD}@identity-db:5432/stampy_test_journey?sslmode=disable&search_path=auth
+      GOTRUE_DB_NAMESPACE: auth
+      GOTRUE_JWT_SECRET: ${LAB_JWT_SECRET:?run npm run journey:preview}
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_ISSUER: http://127.0.0.1:${JOURNEY_AUTH_PORT:?}
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_LOG_LEVEL: error
+
+volumes:
+  journey-data:

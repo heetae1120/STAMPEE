@@ -5,7 +5,7 @@
 .xmap-side { display: grid; gap: 12px; align-content: start; }
 .xmap-filters { display: grid; gap: 10px; padding: 14px; border-radius: var(--r); background: var(--ivory); border: 1px solid var(--line); }
 .xmap-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.select-sm { min-height: 40px; width: auto; padding: 6px 30px 6px 12px; border-radius: 999px; font-size: 14px; }
+.select-sm { min-height: 40px; width: auto; padding: 6px 30px 6px 12px; border-radius:var(--r-sm); font-size: 14px; }
 .xmap-filters .chip { min-height: 40px; padding: 0 12px; font-size: 13px; }
 .xmap-filters .chip-row { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
 .xmap-demo { padding-top: 6px; border-top: 1px dashed var(--line); }
@@ -25,7 +25,7 @@
 .xmap-fallback { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; background: repeating-linear-gradient(45deg, #f7efe2 0 12px, #fbf5ea 12px 24px); }
 .xmap-fallback b { font-size: 18px; }
 .xmap-fallback p { margin: 0; max-width: 32em; color: var(--ink-2); font-size: 14px; }
-.xmap-fallback details { max-width: 34em; font-size: 13px; color: var(--ink-2); text-align: left; background: var(--ivory); border: 1px dashed var(--line-strong); border-radius: 12px; padding: 8px 12px; }
+.xmap-fallback details { max-width: 34em; font-size: 13px; color: var(--ink-2); text-align: left; background: var(--ivory); border: 1px dashed var(--line-strong); border-radius:var(--r); padding: 8px 12px; }
 .xmap-fallback summary { padding: 8px 0; line-height: 24px; cursor: pointer; font-weight: 700; }
 .xmap-fallback code { font-size: 12px; background: var(--cream); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
 .xmap-research { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 5; box-shadow: var(--shadow-up); }
@@ -44,7 +44,7 @@
 /* Venue preview card */
 .xprev { position: relative; display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 12px; border-radius: var(--r); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); }
 .xprev-close { position: absolute; top: 6px; right: 6px; z-index: 2; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 18px; cursor: pointer; }
-.xprev-photo { width: 92px; height: 92px; border-radius: 12px; overflow: hidden; background: var(--cream); }
+.xprev-photo { width: 92px; height: 92px; border-radius:var(--r); overflow: hidden; background: var(--cream); }
 .xprev-photo img, .xprev-photo .photo { width: 100%; height: 100%; object-fit: cover; }
 .xprev-photo .photo-ph span { display: none; }
 .xprev-photo .photo-ph .sticker { width: 48px; height: 48px; }
@@ -64,16 +64,16 @@
 .visit-venue { display: grid; gap: 12px; }
 .visit-name { font-size: 18px; display: block; margin: 4px 0 2px; }
 .visit-map { display: grid; gap: 8px; justify-items: start; }
-.visit-map .xmap { height: 240px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line-strong); }
+.visit-map .xmap { height: 240px; border-radius:var(--r); overflow: hidden; border: 1px solid var(--line-strong); }
 .visit-facts div { grid-template-columns: 84px 1fr; }
 
 /* Home: nearby CTA */
 .nearby-cta { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; align-items: center; padding: 28px 30px; border-radius: var(--r-lg); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); }
 .nearby-cta p { margin: 8px 0 16px; }
-.nearby-art { position: relative; height: 200px; border-radius: 16px; overflow: hidden; background: #eaf1ea; }
+.nearby-art { position: relative; height: 200px; border-radius:var(--r); overflow: hidden; background: #eaf1ea; }
 .nearby-art svg.grid { position: absolute; inset: 0; width: 100%; height: 100%; }
 .nearby-art .xmap-pin { position: absolute; }
-.nearby-art .tag { position: absolute; left: 12px; bottom: 12px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--ink-2); }
+.nearby-art .tag { position: absolute; left: 12px; bottom: 12px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius:var(--r-sm); background: #fff; border: 1px solid var(--line); color: var(--ink-2); }
 
 @media (max-width: 1000px) {
   .xmap-page { grid-template-columns: 1fr; }

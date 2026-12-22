@@ -18,7 +18,7 @@ export function ConsoleForm({children,button,run,onDone,primary=false,confirm,id
   const data=new FormData(e.currentTarget);
   if(idempotent)data.set('key',key);
   try{await run(data);setStatus('처리했어요.');if(idempotent)setKey(newKey());onDone?.();}
-  catch(err){setError(err instanceof LocalError?err.message+(Object.keys(err.fields).length?' ('+Object.keys(err.fields).join(', ')+')':''):'요청에 실패했어요. 개발 서버 상태를 확인해 주세요.');}
+  catch(err){setError(err instanceof LocalError?err.message+(Object.keys(err.fields).length?' ('+Object.keys(err.fields).join(', ')+')':''):'요청에 실패했어요. 서버 상태를 확인해 주세요.');}
   finally{setPending(false);}
  }
  return <form className="ac-form" onSubmit={submit}>

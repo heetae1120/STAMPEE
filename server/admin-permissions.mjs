@@ -2,6 +2,10 @@ import { requireThat } from './validation.mjs';
 
 // Every permission an admin role may hold. Roles in the database are checked against this list in tests.
 export const PERMISSIONS = {
+  'commerce.manage':'모집 상품과 할인·환불 기준 관리','finance.read':'주문과 결제 실적','finance.reconcile':'PG 대사',
+  'refund.review':'환불 심사','refund.execute':'취소 실행','finance.cost':'공헌이익·원가 관리',
+  'verification.review':'사업자 인증 검수','evidence.read':'제출 증빙 열람','privacy.manage':'개인정보 요청 관리',
+  'policy.manage':'정책 초안 작성','policy.publish':'정책 승인 및 게시','retention.manage':'보존 정책 관리',
   'dashboard.read': '운영 대시보드 보기',
   'inbox.read': '작업함 보기', 'inbox.assign': '작업 배정·상태 변경',
   'campaign.read': '캠페인 보기', 'campaign.manage': '캠페인 작성·검토·상태 변경', 'campaign.operate': '선정·체험 진행',

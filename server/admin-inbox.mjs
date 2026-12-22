@@ -5,6 +5,29 @@ import { choice, date, invalid, requireThat, text } from './validation.mjs';
 // Each source turns live records into actionable work. `permission` is what a person needs both to see the
 // item and to triage it; the actual decision still happens in the owning screen and its own API.
 export const inboxSources = [
+  {kind:'pg_alert',payment:true,permission:'finance.reconcile',label:'결제 및 대사 확인',sql:`
+    SELECT order_id::text||'_'||kind AS target,'거래 확인' AS title,kind AS detail,created_at AS since,
+      '/admin/orders?id='||order_id AS link FROM sale_alerts WHERE resolved_at IS NULL AND order_id IN (SELECT id FROM sale_orders WHERE mode=$1)`},
+  {kind:'sale_refund',payment:true,permission:'refund.review',label:'환불 요청',sql:`
+    SELECT id::text AS target,'환불 검토' AS title,state AS detail,created_at AS since,
+      '/admin/orders?id='||order_id AS link FROM sale_refunds WHERE state NOT IN ('succeeded','rejected') AND order_id IN (SELECT id FROM sale_orders WHERE mode=$1)`},
+  {kind:'shortfall',payment:true,permission:'refund.review',label:'모집 미달',sql:`
+    SELECT o.id::text AS target,c.title,'미달 검토' AS detail,c.recruit_end AS since,
+      '/admin/orders?id='||o.id AS link FROM sale_orders o JOIN campaigns c ON c.id=o.campaign_id
+      WHERE o.mode=$1 AND c.state IN ('closed','selecting') AND o.state IN ('paid','partial','promotion')
+      AND EXISTS(SELECT 1 FROM sale_rights r WHERE r.order_id=o.id AND r.state='consumed')
+      AND c.quota>(SELECT count(*) FROM applications a WHERE a.campaign_id=c.id AND
+        CASE WHEN c.state='closed' THEN a.status NOT IN ('cancelled','excluded') ELSE a.status='selected' END)`},
+  {kind:'verification',permission:'verification.review',label:'사업자 인증',sql:`
+    SELECT organization_id AS target,'사업자 인증 검수' AS title, state||' · '||revision||'차' AS detail,
+      submitted_at AS since,'/admin/verification?id='||organization_id AS link,version AS record_version
+    FROM verification_cases WHERE state IN ('submitted','under_review')`},
+  {kind:'business_protection',permission:'verification.review',label:'기존 참여자 보호',sql:`
+    SELECT organization_id AS target,'진행 캠페인 및 보상 검토' AS title,state AS detail, updated_at AS since,
+      '/admin/verification?id='||organization_id AS link,version AS record_version FROM verification_cases WHERE review_open`},
+  {kind:'privacy_request',permission:'privacy.manage',label:'개인정보 요청',sql:`
+    SELECT id::text AS target,'개인정보 요청' AS title, kind AS detail,created_at AS since,
+      '/admin/privacy' AS link,version AS record_version FROM privacy_requests WHERE state IN ('received','reviewing')`},
   { kind: 'campaign_review', permission: 'campaign.manage', label: '캠페인 검토', sql: `
     SELECT c.id::text AS target, c.title, o.name AS detail,
       COALESCE((SELECT max(e.created_at) FROM audit_events e WHERE e.campaign_id=c.id AND e.action='campaign.state'), c.created_at) AS since,
@@ -56,7 +79,7 @@ export async function inboxItems(tx, actor, now, onlyKind) {
   const sources = inboxSources.filter(s => can(actor, s.permission) && (!onlyKind || s.kind === onlyKind));
   const items = [];
   for (const source of sources) {
-    const rows = (await tx.query(source.sql, source.sql.includes('$1') ? [now] : [])).rows;
+    const rows = (await tx.query(source.sql, source.payment ? [tx.gateway?.mode??'OFF'] : source.sql.includes('$1') ? [now] : [])).rows;
     for (const row of rows) items.push({ kind: source.kind, label: source.label, ...row });
   }
   if (!items.length) return items;
@@ -129,7 +152,7 @@ export async function updateWorkItem(tx, actor, kind, target, b, now) {
       snoozed_until=excluded.snoozed_until, note=excluded.note, updated_by=excluded.updated_by, updated_at=excluded.updated_at,
       version=admin_work_items.version+1
     RETURNING *`, [kind, target, status, assignee, priority, snoozedUntil, note, actor.id, now]);
-  await audit(tx, actor.id, null, 'inbox.update', kind + ':' + target, note || '작업 상태 변경',
+  await audit(tx, actor.id, null, 'inbox.update', kind + ':' + target, (['verification','privacy_request','business_protection'].includes(kind)?'':note) || '작업 상태 변경',
     { from: existing ? { status: existing.status, assignee: existing.assignee_id, priority: existing.priority } : null,
       to: { status, assignee, priority } });
   return row;

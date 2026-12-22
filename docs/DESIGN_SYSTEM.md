@@ -1,6 +1,6 @@
 # STAMPY 디자인 시스템
 
-Phase 08에서 정리한 디자인 시스템의 구조와 쓰는 법. **규칙의 원본은 루트의 [`DESIGN.md`](../DESIGN.md)**(토큰 값과 금지 규칙)이고, 이 문서는 그 규칙이 코드 어디에 있고 어떻게 쓰는지를 설명한다. 두 문서가 다르면 `DESIGN.md`가 맞다.
+Phase 08에서 정리한 구조에 [Phase 12 D안](PHASE_12_D_ROLLOUT.md)을 적용했다. **규칙의 원본은 루트의 [`DESIGN.md`](../DESIGN.md)**(토큰 값과 금지 규칙)이고, 이 문서는 그 규칙이 코드 어디에 있고 어떻게 쓰는지를 설명한다. 두 문서가 다르면 `DESIGN.md`가 맞다.
 
 관련 문서: [브랜드](BRAND_GUIDELINES.md) · [컴포넌트](UI_COMPONENTS.md) · [모션](MOTION_GUIDELINES.md) · [반응형](RESPONSIVE_GUIDELINES.md) · [접근성](ACCESSIBILITY_GUIDELINES.md)
 
@@ -12,7 +12,7 @@ Phase 08에서 정리한 디자인 시스템의 구조와 쓰는 법. **규칙�
 | 기본 요소 | `app/styles/base.css` | 버튼(`.btn`, `.btn-primary`, `.btn-ghost`, `.btn-sm`), 배지(`.badge-*`), 알림(`.notice` + `info/ok/warn/bad`), 카드, 포커스, 동작 줄이기 |
 | 공용 컴포넌트 | `app/components/system.tsx` + `app/styles/system.css` (`ui-`) | 탭, 지표 타일, 진행 막대, 패널, 행 목록, 상태 배지, 스켈레톤, 빈·오류·권한 상태, 단계, 하단 고정 바, 표 |
 | 일러스트 | `app/art/*` (`palette.ts`) | 마스코트, 섬, 보물지도, 스티커, 도장 자국·도장 도구 |
-| 영역 스타일 | 공개 `home/pages/map/art.css`, 로컬 `phase02/operations.css`, 리뷰어 `reviewer/reviewer.css`(`rv-`), 사업자 `business/business.css`(`biz-`), 관리자 `admin/admin.css`(`ac-`), 분석 `analytics/analytics.css`(`an-`) | 영역 배치. 색·크기는 토큰만 |
+| 영역 스타일 | 공개 `home/pages/map/art.css`, 지도·표지 `atlas.css`, 공통 지면 `editorial.css`, 로컬 `phase02/operations.css`, 리뷰어 `reviewer/reviewer.css`(`rv-`), 사업자 `business/business.css`(`biz-`), 관리자 `admin/admin.css`(`ac-`), 분석 `analytics/analytics.css`(`an-`) | 영역 배치. 색·크기는 토큰만 |
 
 영역 접두어는 섞지 않는다. 여러 영역이 같이 쓰는 것은 `ui-`로 올린다.
 
@@ -20,17 +20,17 @@ Phase 08에서 정리한 디자인 시스템의 구조와 쓰는 법. **규칙�
 
 값은 `DESIGN.md` 앞부분 YAML에 있다. 쓰는 원칙:
 
-- **색**: 변수만. 새 hex 금지. 빨강은 마스코트·브랜드 도장 전용, 재화 스탬프는 grape, 수집 스티커는 peach.
+- **색**: 변수만. 새 hex 금지. 빨강은 마스코트·브랜드 도장 전용, 주요 행동은 코발트(`--grape`), 스탬프는 보라색 잉크(`--press`), 스티커는 다색 도안.
 - **상태 세트**: `--{ok,info,warn,bad,demo,neutral,sticker}-{l,bd,ink}` = 배경·테두리·글자. 글자는 항상 `-ink`(4.5:1 이상). `--ok`·`--warn` 단색은 글자로 쓰지 않는다.
-- **글자**: `--fs-12/13/14/16/18/21`. 12px 미만 금지. 제목은 `.h-display/.h1/.h2/.h3`. 숫자는 Fredoka(`--f-en`, `.num`), 장식 라벨만 Jua(`--f-deco`).
+- **글자**: `--fs-12/13/14/16/18/21`. 12px 미만 금지. 제목은 `.h-display/.h1/.h2/.h3`. 본문·업무 제목은 Pretendard, 표지 제목은 Gasoek One(`--f-poster`), 번호와 워드마크는 Archivo Black(`--f-en`).
 - **간격**: `--s-1…7` = 4/8/12/16/24/32/48.
-- **모서리·그림자**: `--r-sm`(10) `--r`(16) `--r-lg`(22) `999px`, `--shadow`·`--shadow-up`만.
+- **모서리·그림자**: 평면은 직선, `--r-sm`(2) `--r`(4) `--r-lg`(6), `--shadow`·`--shadow-up`만.
 - **모션**: `--dur-1/2/3` = .2/.3/.45s, `--ease-out` 기본, `--ease-pop`은 도장·스티커 등장만. → [모션](MOTION_GUIDELINES.md)
 - **레이어**: `--z-header 30 · ribbon 40 · tabbar 50 · menu 70 · modal 80 · toast 90`.
 - **터치**: `--tap` = 40px.
-- **입력칸 테두리**: `--field-line`(= `--ink-3`, 바탕 대비 3.1~3.3:1). `--line`·`--line-strong`은 장식 선과 카드 테두리용이다.
+- **입력칸 테두리**: `--field-line`(= `--ink-3`, 바탕 대비 4.21~4.44:1). `--line`·`--line-strong`은 장식 선과 카드 테두리용이다.
 
-대비 확인값(크림 배경 위 글자): ok-ink 4.54, info-ink 4.71, warn-ink 5.31, bad-ink 5.34, demo-ink 4.79, neutral-ink 5.16, grape 6.82, sticker-ink 4.72.
+크림 배경과의 대비는 ok-ink 4.91, info-ink 5.08, warn-ink 5.56, bad-ink 6.09, demo-ink 4.99, neutral-ink 8.41, grape 7.08, sticker-ink 5.46이다.
 
 ## 3. 데이터를 보여 주는 원칙
 
@@ -83,9 +83,9 @@ Phase 08에서 정리한 디자인 시스템의 구조와 쓰는 법. **규칙�
 
 자세한 규칙은 [브랜드 가이드](BRAND_GUIDELINES.md). 요약:
 
-- **마스코트**: `Mascot` 포즈 8종만 쓴다. 새 포즈·새 캐릭터·다시 그리기 금지. 빈·오류 상태와 보상 연출에서 감정을 전하는 데만 쓰고, 버튼 아이콘으로 쓰지 않는다.
-- **스탬프**: 재화. grape 도장 자국(`StampImprint`)과 코인(`StampIcon`), 숫자는 Fredoka. "현금 가치 없음"을 스탬프 화면에 함께 둔다.
-- **스티커**: 수집품. peach 계열, `Sticker` 도감 27종, `StickerBook`. 스탬프와 색·표현을 섞지 않는다.
+- **마스코트**: `Mascot` 포즈 8종만 쓴다. 새 포즈·새 캐릭터·다시 그리기 금지. 표지의 깃발 포즈는 스티커북 소개를 연다. 빈 화면과 보상 안내에도 기존 포즈를 사용한다.
+- **스탬프**: 재화. `--press` 도장 자국(`StampImprint`)과 코인(`StampIcon`), 숫자는 Archivo Black. "현금 가치 없음"을 스탬프 화면에 함께 둔다.
+- **스티커**: 수집품. 다색 도안, `Sticker` 도감 27종, `StickerBook`. 스탬프와 색·표현을 섞지 않는다.
 - **보물지도·섬**: 카테고리 탐색. 섬 숫자는 실제 데이터에서만 센다.
 
 ## 10. 레이아웃 · 모바일 · 접근성
@@ -97,10 +97,9 @@ Phase 08에서 정리한 디자인 시스템의 구조와 쓰는 법. **규칙�
 
 | 영역 | 방향 | 이렇게 보이게 |
 | --- | --- | --- |
-| 공개·리뷰어 | 탐험과 수집의 즐거움 | 보물지도·스티커·도장 연출, 엽서 카드, 둥근 모서리(`--r`·`--r-lg`), 넉넉한 여백 |
+| 공개·리뷰어 | 탐험과 수집의 즐거움 | 보물지도·스티커·도장 연출, 번호와 인쇄선, 넉넉한 여백 |
 | 사업자 | 전문성과 신뢰 | 장식 줄이기, 숫자 타일·건수 퍼널·타임라인, 표, 근거 문구("계약 금액 아님" 등), 화면당 `.biz-primary` 하나 |
 | 운영자 | 업무 효율과 가독성 | 촘촘한 행·표, 상태 배지, 사람이 읽는 작업 이름 + 원래 코드, 확인이 필요한 동작은 확인 대화상자 |
 | 분석·보고서 | 데이터와 일치 | `kpi.mjs` 정의만, 막대 + "표로 보기", 지표 버전, 분모 0은 "계산 불가" |
 
 세 영역 모두 같은 토큰과 `ui-` 컴포넌트를 쓴다. 다른 것은 밀도와 장식의 양이다.
-
