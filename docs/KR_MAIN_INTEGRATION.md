@@ -13,7 +13,7 @@
 
 | 구분 | 기존 코드와 시험 범위 | 아직 필요한 작업 |
 |---|---|---|
-| 8.5 무료 모집 | [주문](../server/commerce/orders.mjs)과 [공개](../server/commerce/publication.mjs)는 0원 프로모션도 거래 가능 상태와 권리를 확인한다. [시험 모집](../server/trial-campaigns.mjs)은 동일 소유자의 카카오 시험 계정 두 개만 연결한다. | 결제를 끈 상태에서 별도 무료 모집 기준을 적용하고 서로 다른 실제 회원의 참여를 검증한다. 유료 권리와 사업자·운영 검수는 유지한다. |
+| 8.5 무료 모집 | 통합 당시에는 0원 주문도 거래 가능 상태와 권리를 확인했다. [시험 모집](../server/trial-campaigns.mjs)은 동일 소유자의 카카오 시험 계정 두 개만 연결했다. | 후속 [8.5단계 작업 브랜치](KR_STAGE_8_5_REPORT.md)에서 별도 무료 모집을 구현했다. 외부 실사용은 보류한다. |
 | 9 서버 전환 | [설정 검사](../scripts/kr-preflight.mjs), [베타 점검](../scripts/kr-beta-preflight.mjs), [복원 훈련](../scripts/restore-rehearsal.mjs), Docker 웹·작업자 구성이 있다. | 전용 인프라에서 승인에 따른 이관·배포·복구 자동화와 장애 대응을 검증한다. |
 | 10 소셜 가입·로그인 | [소셜 인증](../server/auth/social.mjs), [가입 조건](../server/auth/index.mjs), [승인 검사](../server/activation.mjs)와 공급자 모의 시험이 있다. | 카카오·네이버 일반 회원 경로의 운영 조건과 앱 심사·콜백을 확인하고 실제 왕복을 검증한다. |
 | 11 사업자·정책 | [수동 검수](../server/compliance/verification.mjs), [정책 이력](../server/compliance/policies.mjs), [관리자 검토 문안](BETA_POLICY_DRAFTS.md)이 있다. | [사업자 조회](../server/compliance/provider.mjs)의 실제 연결, 사업 주체와 보유 기간 등 미결정 사항 확정, 정책 승인·게시와 재동의 검증이 남았다. |
