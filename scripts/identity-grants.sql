@@ -31,6 +31,11 @@ GRANT DELETE ON stampy.admin_role_assignments,stampy.auth_limits,stampy.auth_lin
   stampy.evidence_tickets,stampy.external_intents,stampy.login_sessions,stampy.measurement_sessions,stampy.oauth_flows,
   stampy.operations,stampy.reviewer_activity_exceptions,stampy.reviewer_review_drafts,stampy.social_identities,
   stampy.verification_claims,stampy.worker_alerts TO stampy_runtime;
+DO $$ BEGIN
+  IF to_regclass('stampy.operating_decisions') IS NOT NULL THEN
+    REVOKE UPDATE ON stampy.operating_decisions,stampy.policy_actions,stampy.verification_approvals FROM stampy_runtime;
+  END IF;
+END $$;
 REVOKE UPDATE ON stampy.trial_pairs,stampy.trial_applications FROM stampy_runtime;
 GRANT DELETE ON stampy.trial_applications TO stampy_runtime;
 COMMIT;

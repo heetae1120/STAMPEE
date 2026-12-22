@@ -30,7 +30,7 @@ test('consent choices, public health, restricted diagnostics, origin and rollbac
  await r('reader',ops,undefined,403);
  await r('analyst',ops,undefined,403);
  const diagnostics=await r('ops',ops);
- assert.equal(diagnostics.db.migration,'038_social_membership.sql');
+ assert.equal(diagnostics.db.migration,'039_business_policy.sql');
  assert.equal(diagnostics.external,false);
  const publicStatus=await r('none','/health');
  assert.deepEqual(Object.keys(publicStatus),['status','database','mode']);

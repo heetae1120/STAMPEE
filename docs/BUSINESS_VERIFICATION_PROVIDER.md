@@ -5,8 +5,8 @@
 | 선택 | 동작 |
 |---|---|
 | disabled 또는 불완전한 설정 | 기본값. 조회 버튼 비활성, 직접 요청은 503 NOT_CONFIGURED. 수동 검수 가능 |
-| mock | hosted가 아닌 test에서만 mock_active 또는 mock_match. 화면에 모의 응답으로 표시 |
-| nts | hosted staging, BUSINESS_LOOKUP_PROVIDER=nts, NTS_LOOKUP_ENABLED=true, 서버 비밀 NTS_SERVICE_KEY 필요. 실제 검증 전 비활성 유지 |
+| mock | 비호스팅 test에서만 동작. 기본 mock_active와 mock_match, 합성 상호명에 따른 mock_closed와 mock_mismatch를 지원 |
+| nts | 대체 전송 함수를 주입한 격리 계약 시험 전용. 기본 fetch에서는 환경변수와 관계없이 비활성. 실제 국세청 호출 불가 |
 
 국세청 공공데이터포털 [사업자등록정보 진위확인 및 상태조회](https://www.data.go.kr/data/15081808/openapi.do)용 후보 계약이다. 2026-12-13 공식 문서가 프록시 403으로 차단되어 최신 명세·신청 조건을 재확인하지 못했다. 등록, 키 발급, 외부 전송 및 실조회는 수행하지 않았다.
 

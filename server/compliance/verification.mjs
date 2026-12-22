@@ -4,7 +4,7 @@ import {choice,text,list,uuid,requireThat,invalid} from '../validation.mjs';
 import {address} from '../auth/accounts.mjs';
 import {oneRow,forbidden} from '../auth/security.mjs';
 import {access,secure,owner,version,rows,open,seal} from './common.mjs';
-import {currentPolicy} from './policies.mjs';
+import {currentPolicy,reviewedPublication} from './policies.mjs';
 
 export function number(input){
   const raw=text(input,'number',12);
@@ -39,16 +39,26 @@ async function record(tx,actor,c,action,reason){
     const {owner_id}=await one(tx,'SELECT owner_id FROM organization_checks WHERE organization_id=$1',[org]);
     await conversion(tx,owner_id,action==='submit'?'business_verification_submitted':'business_verification_complete',{key:org+':'+c.revision});
   }
-  if(actor.role==='admin'&&['approve','reject','revise','suspend','revoke','revision','request'].includes(action)){
+  if(actor.role==='admin'&&['approve','reject','revise','suspend','revoke','recheck'].includes(action)){
     const {owner_id}=await one(tx,'SELECT owner_id FROM organization_checks WHERE organization_id=$1',[org]);
     await notify(tx,owner_id,'verification',org,'사업자 인증 상태가 변경됐어요. 검수 결과를 확인하세요.','check:'+org+':'+c.version);
   }
   await audit(tx,actor.id,null,'verification.'+action,org,'인증 단계 처리',{state:c.state,revision:c.revision,requestId:tx.requestId});
 }
+// A new application must not silently rely on seeded or superseded terms.
+export async function verificationPolicy(tx){
+  const doc=await currentPolicy(tx,'verification');
+  if(tx.runtime?.hosted&&tx.mode==='production'){
+    const approval=await reviewedPublication(tx,'verification',doc.version);
+    requireThat(approval&&!/^(test|draft|dev)/i.test(doc.version),'사업자 정보 처리 기준을 검토 중입니다.',503,'POLICIES_PENDING');
+  }
+  return doc;
+}
 export async function save({tx,actor,b}){
   const org=owner(tx,actor),c=await getCase(tx,org,true);
   version(c,b);
   requireThat(editable.includes(c.state),'검수 상태를 먼저 확인해 주세요.');
+  await verificationPolicy(tx);
   const info=validate(b),revision=c.revision+1;
   const files=list(b.files??[],'files',uuid,4);
   const found=await rows(tx,'SELECT id FROM private_evidence WHERE id=ANY($1::uuid[]) AND organization_id=$2 AND deleted_at IS NULL FOR UPDATE',[files,org]);
@@ -74,7 +84,8 @@ export async function submit({tx,actor,b}){
   const org=owner(tx,actor),c=await getCase(tx,org,true);
   version(c,b);
   requireThat(c.state==='draft','저장한 초안만 제출할 수 있어요.');
-  const policy=await currentPolicy(tx,'verification');
+  await tx.exec('LOCK TABLE policy_versions IN SHARE MODE');
+  const policy=await verificationPolicy(tx);
   requireThat(b.consent===true&&b.policy===policy.version,'최신 사업자 정보 처리 안내에 동의해 주세요.',422,'CONSENT');
   const v=await one(tx,'SELECT * FROM verification_versions WHERE organization_id=$1 AND revision=$2',[org,c.revision]);
   const files=await rows(tx,'SELECT purpose FROM private_evidence WHERE id=ANY($1) AND organization_id=$2 AND deleted_at IS NULL FOR SHARE',[v.files,org]);
@@ -118,8 +129,26 @@ export async function decide({tx,actor,b,m}){
       WHERE o.organization_id=$1 AND o.state='pending' AND m.status='ACTIVE'`,[org]));
     requireThat(b.certificate===true&&b.authority===true&&b.duplicate===true,'증빙, 운영 권한, 중복 여부를 모두 확인하세요.',422);
     forbidden(await oneRow(tx,'SELECT 1 FROM verification_claims WHERE fingerprint=$1 AND organization_id=$2',[v.fingerprint,org]));
-    forbidden(await oneRow(tx,`SELECT 1 FROM sensitive_access WHERE actor_id=$1 AND target IN (SELECT id::text FROM private_evidence WHERE id=ANY($2::uuid[]) AND purpose='certificate' AND deleted_at IS NULL)
-      AND purpose='evidence.download' AND outcome='success' AND created_at>=$3`,[actor.id,v.files,c.submitted_at]));
+    await tx.exec('LOCK TABLE policy_versions IN SHARE MODE');
+    requireThat(v.consent_version===(await verificationPolicy(tx)).version,
+      '정보 처리 안내가 변경됐어요. 보완을 요청하고 새 동의를 받으세요.',409,'STALE_CONSENT');
+    const evidence=await oneRow(tx,`SELECT f.id FROM sensitive_access a JOIN private_evidence f ON a.target=f.id::text
+      WHERE a.actor_id=$1 AND f.id=ANY($2::uuid[]) AND f.organization_id=$4 AND f.purpose='certificate' AND f.deleted_at IS NULL
+        AND a.purpose='evidence.download' AND a.outcome='success' AND a.created_at>=$3
+      ORDER BY a.created_at DESC LIMIT 1 FOR SHARE OF f`,[actor.id,v.files,c.submitted_at,org]);
+    forbidden(evidence);
+    const checks=await rows(tx,`SELECT DISTINCT ON(operation) id,operation,provider,result FROM verification_lookups
+      WHERE organization_id=$1 AND revision=$2 ORDER BY operation,checked_at DESC,id DESC`,[org,c.revision]);
+    for(const check of checks){
+      const ok=check.operation==='status'?'active':'match';
+      const valid=check.provider==='nts'&&check.result===ok||
+        !tx.runtime?.hosted&&tx.mode==='test'&&check.provider==='mock'&&check.result==='mock_'+ok;
+      requireThat(valid,'조회 결과를 확인한 뒤 다시 조회하거나 보완을 요청하세요.',409,'LOOKUP_REVIEW');
+    }
+    await tx.query(`INSERT INTO verification_approvals(organization_id,revision,actor_id,certificate_id,
+      consent_version,status_lookup,validation_lookup) VALUES($1,$2,$3,$4,$5,$6,$7)`,
+      [org,c.revision,actor.id,evidence.id,v.consent_version,checks.find(x=>x.operation==='status')?.id,
+        checks.find(x=>x.operation==='validate')?.id]);
     await tx.query('DELETE FROM verification_claims WHERE organization_id=$1 AND fingerprint<>$2',[org,v.fingerprint]);
   }
   if(action==='reject'&&!c.review_open)await tx.query('DELETE FROM verification_claims WHERE organization_id=$1',[org]);
@@ -149,29 +178,38 @@ export async function detail({tx,actor,m}){
     row.message=open(tx,'reason:'+org,row.message);
     if(!admin)delete row.actor_id;
   }
+  // Keep prior submissions and protection cases readable when new intake is paused.
+  const policy=await currentPolicy(tx,'verification');
   const extra=admin?{
+    currentConsent:policy.version,
+    approvals:await rows(tx,`SELECT revision,recorded_at,consent_version,status_lookup IS NOT NULL AS status_checked,
+      validation_lookup IS NOT NULL AS identity_checked FROM verification_approvals WHERE organization_id=$1 ORDER BY revision DESC`,[org]),
+    impact:await one(tx,`SELECT count(DISTINCT c.id)::int AS campaigns,count(a.id)::int AS applications
+      FROM campaigns c LEFT JOIN applications a ON a.campaign_id=c.id
+      WHERE c.organization_id=$1 AND c.state IN ('scheduled','open','closed','selecting','experiencing','reviewing')`,[org]),
     checks:await rows(tx,'SELECT revision,provider,operation,result,checked_at FROM verification_lookups WHERE organization_id=$1 ORDER BY checked_at DESC',[org]),
-    matches:await rows(tx,`SELECT DISTINCT v.organization_id FROM verification_versions v JOIN verification_versions me
-      ON v.fingerprint=me.fingerprint WHERE me.organization_id=$1 AND me.revision=$2 AND v.organization_id<>$1`,[org,c.revision]),
+    matches:await rows(tx,`SELECT true AS duplicate FROM verification_versions v JOIN verification_versions me
+      ON v.fingerprint=me.fingerprint WHERE me.organization_id=$1 AND me.revision=$2 AND v.organization_id<>$1 GROUP BY v.organization_id`,[org,versions[0].revision]),
     events:await rows(tx,"SELECT actor_id,action,created_at FROM audit_events WHERE target=$1 AND action LIKE 'verification.%' ORDER BY created_at DESC",[org]),
     provider:tx.registry.name
-  }:{policy:await currentPolicy(tx,'verification')};
+  }:{policy};
   await access(tx,actor.id,org,'verification.view');
   return {...c,versions,files,history,...extra};
 }
 export async function queue({tx,actor,query}){
   secure(tx);
-  const items=await rows(tx,`SELECT c.organization_id,c.state,c.version,c.revision,c.submitted_at,c.review_open,
+  const items=await rows(tx,`SELECT c.organization_id,c.state,c.version,v.revision,c.submitted_at,c.review_open,
     v.payload,v.business_type,v.fingerprint,w.assignee_id,u.nickname AS assignee,
     (SELECT count(*)::int FROM verification_versions r WHERE r.organization_id=c.organization_id AND submitted_by IS NOT NULL) AS submissions,
     (c.state IN ('submitted','under_review') AND c.submitted_at<now()-interval '48 hours') AS delayed
-    FROM verification_cases c JOIN verification_versions v USING(organization_id,revision)
+    FROM verification_cases c JOIN LATERAL (SELECT * FROM verification_versions
+      WHERE organization_id=c.organization_id AND submitted_by IS NOT NULL ORDER BY revision DESC LIMIT 1) v ON true
     LEFT JOIN admin_work_items w ON w.kind='verification' AND w.target=c.organization_id LEFT JOIN accounts u ON u.id=w.assignee_id
-    WHERE v.submitted_by IS NOT NULL ORDER BY c.updated_at DESC`);
+    WHERE (v.revision=c.revision OR c.review_open) ORDER BY c.updated_at DESC`);
   const fingerprint=query.get('number')?tx.vault.fingerprint(number(query.get('number'))):null;
   await access(tx,actor.id,'verification','verification.list');
   return {provider:tx.registry.name,items:items.filter(v=>
-    (!fingerprint||fingerprint===v.fingerprint)&&(!query.get('state')||query.get('state')===v.state)&&
+    (!query.get('protection')||v.review_open)&&(!fingerprint||fingerprint===v.fingerprint)&&(!query.get('state')||query.get('state')===v.state)&&
     (!query.get('type')||query.get('type')===v.business_type)&&(!query.get('delayed')||v.delayed)&&
     (!query.get('assignee')||v.assignee?.includes(query.get('assignee')))&&
     (!query.get('day')||new Date(+new Date(v.submitted_at)+32400000).toISOString().startsWith(query.get('day'))))
@@ -184,13 +222,17 @@ export async function lookup({tx,actor,m,b}){
   secure(tx);
   const org=uuid(m[1]),c=await getCase(tx,org,true);
   version(c,b);
+  requireThat(['submitted','under_review','verified'].includes(c.state),'제출된 신청 또는 승인된 자료만 조회할 수 있어요.');
   const v=await one(tx,'SELECT payload FROM verification_versions WHERE organization_id=$1 AND revision=$2 AND submitted_by IS NOT NULL',[org,c.revision]);
   const info=open(tx,key(org,c.revision),v.payload);
   const operation=choice(b.operation,'operation',['status','validate']);
   requireThat(operation!=='validate'||info.opened,'진위 조회에는 개업일이 필요합니다.',422);
   const result=await tx.registry.lookup(operation,info);
-  await tx.query('INSERT INTO verification_lookups(organization_id,revision,provider,operation,result,actor_id) VALUES($1,$2,$3,$4,$5,$6)',
+  await tx.query('INSERT INTO verification_lookups(organization_id,revision,provider,operation,result,actor_id,checked_at) VALUES($1,$2,$3,$4,$5,$6,clock_timestamp())',
     [org,c.revision,tx.registry.name,operation,result,actor.id]);
+  const protection=c.state==='verified'&&['closed','paused','mismatch','mock_closed','mock_paused','mock_mismatch'].includes(result);
+  await tx.query(`UPDATE verification_cases SET version=version+1,updated_at=now(),
+    review_open=review_open OR $2 WHERE organization_id=$1`,[org,protection]);
   await access(tx,actor.id,org,'verification.lookup',result);
   return {provider:tx.registry.name,result};
 }

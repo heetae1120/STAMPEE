@@ -92,6 +92,7 @@ async function settings(j,name,free=j.free){
     DATABASE_URL:`postgresql://postgres:${password}@127.0.0.1:${j.pg}/stampy_test_journey`,
     SESSION_SECRET:session,ENCRYPTION_KEY:encryption,AUTH_PROVIDER:'supabase',SUPABASE_AUTH_URL:j.authUrl,
     EMAIL_PROVIDER:'outbox',SUPABASE_PUBLISHABLE_KEY:await sign('anon'),SUPABASE_SERVER_SECRET_KEY:await sign('service_role'),
+    ...(j.social?{BUSINESS_LOOKUP_PROVIDER:'mock'}:{}),
     ...(free?{FREE_RECRUITMENT_ENABLED:'true'}:{}),
     ...(j.members||free?{PAYMENT_PROVIDER:'disabled',PAYMENT_MODE:'OFF',PAYMENT_ENABLED:'false'}:
       {PAYMENT_PROVIDER:'mock',PAYMENT_MODE:'MOCK',PAYMENT_ENABLED:'true'})};

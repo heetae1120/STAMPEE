@@ -184,7 +184,7 @@ async function records(db,legacy=false){
   }
   return snapshot;
 }
-test('KR9 · 034→035→036→037→038 기존 유료 공고·신청·주문·보상과 회원·관리자·카카오 이력 보존, 별도 DB 복원',async t=>{
+test('KR9 · 034→035→036→037→038→039 기존 유료 공고·신청·주문·보상과 회원·관리자·카카오 이력 보존, 별도 DB 복원',async t=>{
   const db=await database(t,'existing');
   await migrate(db,through(34));
   await db.exec(fixture);
@@ -200,7 +200,11 @@ test('KR9 · 034→035→036→037→038 기존 유료 공고·신청·주문·�
   assert.deepEqual((await db.query('SELECT free_recruitment,free_review_version FROM campaigns')).rows,
     [{free_recruitment:false,free_review_version:null}]);
   await assert.rejects(migrate(db,check),/Pending migration: 038/);
+  await migrate(db,through(38));
+  const snapshot38=await records(db,true);
+  await assert.rejects(migrate(db,check),/Pending migration: 039/);
   await migrate(db,stage);
+  assert.deepEqual(await records(db,true),snapshot38);
   const updated=await records(db,true);
   assert.deepEqual((await db.query("SELECT account_id,signup_channel FROM members ORDER BY 1")).rows.map(x=>[x.account_id,x.signup_channel]),
     [['admin','email'],['other','email'],['owner','owner_trial'],['reader','owner_trial']]);

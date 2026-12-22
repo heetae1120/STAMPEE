@@ -34,7 +34,7 @@ try{
   await provider.checkSettings();
   report.provider='DIRECT_SIGNUP_DISABLED';
   await db.transaction(async tx=>{
-    report.policies=await approvedPolicies(tx,reviewedVersions(c));
+    report.policies=await approvedPolicies(tx,reviewedVersions(c),c.mode==='production');
     report.paused=await paused(tx,'signup');
     if(!report.paused&&await signupReady(tx,c,e))report.enrollment=local?'LOCAL ONLY':'GATES SATISFIED';
   });

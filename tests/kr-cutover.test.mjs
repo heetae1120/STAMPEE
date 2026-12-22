@@ -13,7 +13,7 @@ for(const [start,rev] of [
  ['033','8cae410a5575d03267d75569aef80f91878b5c55'],
  // Same migration and DB sources as staging 2455581, also in this branch's history.
  ['034','e50ba7c183db83596d38d197acc7fb7ea0490de8']
-])test(start+' → 038 · 카카오 연결·프로필·메일과 원장 보존, 권한 검사 및 분리 복원',async t=>{
+])test(start+' → 039 · 카카오 연결·프로필·메일과 원장 보존, 권한 검사 및 분리 복원',async t=>{
  const id=randomUUID(),dir='.stampy-local/kr67/base-'+id;
  const current=start==='034',pending=current?/Pending migration: 035/:/Pending migration: 034/;
  await mkdir(dir,{recursive:true});

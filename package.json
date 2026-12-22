@@ -42,6 +42,7 @@
     "social:preview": "node scripts/journey.mjs social-start --owner",
     "social:stop": "node scripts/journey.mjs social-stop",
     "social:time": "node scripts/journey.mjs social-time",
+    "test:stage11": "BUSINESS_LOOKUP_PROVIDER=mock node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/kr11-*.test.mjs",
     "test:stage10": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/kr10-*.test.mjs tests/social-signup.test.mjs tests/journey-oauth.test.mjs tests/staging-kakao.test.mjs",
     "test:social-free": "node --test --test-name-pattern='KR 10' tests/journey-browser.test.mjs",
     "test:stage9": "node --env-file=.stampy-local/auth.env --test --test-concurrency=1 tests/kr9-*.test.mjs",

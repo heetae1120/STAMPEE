@@ -1,3 +1,4 @@
+import {decidePolicy} from './decisions.mjs';
 import * as verification from './verification.mjs';
 import * as evidence from './evidence.mjs';
 import * as privacy from './privacy.mjs';
@@ -36,6 +37,7 @@ export function complianceAdmin(admin){
   admin('POST',/^\/admin\/console\/privacy\/([^/]+)$/,'privacy.manage',privacy.handle);
   admin('GET',/^\/admin\/console\/retention$/,'retention.manage',privacy.retentionList);
   admin('POST',/^\/admin\/console\/retention$/,'retention.manage',privacy.retention);
+  admin('POST',/^\/admin\/console\/policies\/decisions$/,'policy.manage',decidePolicy);
   admin('GET',/^\/admin\/console\/policies$/,'policy.manage',policy.listPolicies);
   admin('POST',/^\/admin\/console\/policies$/,'policy.manage',policy.editPolicy);
   admin('POST',/^\/admin\/console\/channels$/,'policy.publish',policy.channelRule);

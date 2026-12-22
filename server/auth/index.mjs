@@ -33,12 +33,12 @@ function full(s,rights=false){
 export async function signupReady(tx,c,e){
   if(!c.hosted)return c.mode==='test';
   if(!authorized(c,'signup')||!authorized(c,'email')||!authorized(c,'identity')||(!c.privateBeta&&e.PUBLIC_SIGNUP_ENABLED!=='true'))return false;
-  return approvedPolicies(tx,reviewedVersions(c));
+  return approvedPolicies(tx,reviewedVersions(c),c.mode==='production');
 }
-export async function approvedPolicies(tx,versions){
+export async function approvedPolicies(tx,versions,strict){
   // Prevent an intervening publication between the readiness check and consent.
   await tx.exec('LOCK TABLE policy_versions IN SHARE MODE');
-  return (await signupReview(tx,versions)).every(item=>item.ready);
+  return (await signupReview(tx,versions,strict)).every(item=>item.ready);
 }
 export async function authentication(db,c,{env=process.env,mock,trial=false}={}){
   if(!db.native)throw Error('Native PostgreSQL required');
