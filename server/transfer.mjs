@@ -1,14 +1,20 @@
 // Portable snapshots for small, trusted, non-production databases only.
 // SQL identifiers come from the destination catalog, never from the file.
 import {isDeepStrictEqual} from 'node:util';
-const skip=new Set(['measurement_sessions','measurement_events','worker_pulse','runtime_environment','schema_migrations','dev_sessions','email_outbox','background_jobs','worker_alerts']);
+const skip=new Set(['operation_failures','measurement_sessions','measurement_events','worker_pulse','runtime_environment','schema_migrations','dev_sessions','email_outbox','background_jobs','worker_alerts']);
 const defaults=new Set(['policy_versions','retention_rules','channel_rules','admin_roles','reviewer_levels','reviewer_achievement_definitions','reviewer_policy',
   'automation_rules','platform_setting_versions','platform_settings','service_products','service_product_versions']);
 async function tables(tx){
   if((await tx.query('SELECT 1 FROM identity_runtime')).rows.length)throw Error('Identity databases cannot use portable snapshots');
+  // Only identity databases can publish free listings. In portable snapshots the
+  // nullable back-reference to campaign_terms must be empty, so load campaigns first.
+  // The actual FK stays active during both dry runs and restores.
+  if((await tx.query('SELECT 1 FROM campaigns WHERE free_review_version IS NOT NULL LIMIT 1')).rows.length)
+    throw Error('Free publications require identity database backup');
   const rows=(await tx.query(`SELECT c.relname AS name, p.relname AS parent
     FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace
     LEFT JOIN pg_constraint k ON k.conrelid=c.oid AND k.contype='f'
+      AND NOT (c.relname='campaigns' AND k.conname='free_review_snapshot')
     LEFT JOIN pg_class p ON p.oid=k.confrelid
     WHERE c.relkind='r' AND ns.nspname=current_schema() ORDER BY c.relname`)).rows;
   const pending=new Set(rows.map(r=>r.name).filter(n=>!skip.has(n)));

@@ -1,3 +1,4 @@
+import {verificationPolicy} from './verification.mjs';
 import {consume} from '../intents.mjs';
 import sharp from 'sharp';
 import {randomUUID} from 'node:crypto';
@@ -31,6 +32,7 @@ export async function sanitize(b){
 
 export async function upload({tx,actor,b}){
   const org=owner(tx,actor),purpose=choice(b.purpose,'purpose',['certificate','authority']);
+  await verificationPolicy(tx);
   const count=await one(tx,'SELECT count(*)::int AS n FROM private_evidence WHERE organization_id=$1 AND deleted_at IS NULL',[org]);
   requireThat(count.n<40,'저장 한도를 확인해 주세요.',429);
   const data=await sanitize(b),id=randomUUID();

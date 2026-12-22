@@ -18,6 +18,19 @@ export async function permittedChannels(tx,channels){
   const rules=(await channelRules(tx)).filter(r=>channels.includes(r.channel));
   return rules.length===channels.length&&rules.every(r=>r.enabled&&r.mission_type==='experience')?rules:null;
 }
+// Both publication paths must match the approved revision and the current directory.
+export async function reviewedListing(tx,c,revision){
+ if(!c.brand_id)return null;
+ const terms=await oneRow(tx,'SELECT * FROM campaign_terms WHERE campaign_id=$1 AND campaign_version=$2',[c.id,revision]);
+ if(!terms||!await permittedChannels(tx,c.channels))return null;
+ const brand=await oneRow(tx,'SELECT * FROM brands WHERE organization_id=$1 AND id=$2 FOR SHARE',[c.organization_id,c.brand_id]);
+ if(!brand||brand.profile.name!==c.details.brand)return null;
+ if(c.kind==='visit'){
+   const venue=await oneRow(tx,'SELECT * FROM venues WHERE organization_id=$1 AND brand_id=$2 AND id=$3 FOR SHARE',[c.organization_id,c.brand_id,c.venue_id]);
+   if(!venue?.verified||venue.profile.name!==c.details.venue||venue.profile.address!==c.details.visit.address)return null;
+ }
+ return terms;
+}
 export async function assertCampaign(tx,c,next,actor,b){
   if(!tx.vault)return;
   const gate=await entitlement(tx,c.organization_id);

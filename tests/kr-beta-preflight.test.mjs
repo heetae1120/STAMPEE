@@ -62,6 +62,9 @@ test('일시 중지·약관 누락을 신청 단계별로 구분하고 운영 �
   assert(!JSON.stringify(before).includes(status.sensitive));
   status.switches[2].applied=true;
   assert(observations(status).enrollmentOpen&&!observations(status).recruitmentOpen);
+  assert(observations(status,true).recruitmentOpen);
+  status.switches[1].applied=true;
+  assert(!observations(status,true).recruitmentOpen);
   status.policies.pop();
   assert(!observations(status).policiesReady);
   status.controlsValid=false;
@@ -69,6 +72,19 @@ test('일시 중지·약관 누락을 신청 단계별로 구분하고 운영 �
 });
 
 import {config} from '../server/config.mjs';
+test('무료 모집은 결제 설정 없이 초대·증빙 승인을 요구하고 결제 혼용을 거부한다',async()=>{
+  const env={...target(),FREE_RECRUITMENT_ENABLED:'true'};
+  assert(config(env).freeRecruitment);
+  const r=await preflight(env,{database:true});
+  assert.deepEqual(r.orders,['EVIDENCE_STORAGE']);
+  assert.deepEqual(r.issues,['INVITATION_RELEASE']);
+  assert.equal(r.freeRecruitment,'BLOCKED');
+  assert.equal(r.database,'NOT_RUN');
+  for(const patch of [{PAYMENT_MODE:'MOCK'},{PAYMENT_MODE:'TEST'},{TOSS_SECRET_KEY:key()},
+    {APP_ENV:'production',PRIVATE_BETA_ENABLED:'false'},{FREE_RECRUITMENT_ENABLED:'yes'}]){
+    assert.throws(()=>config({...env,...patch}));
+  }
+});
 test('서버도 사전 점검과 동일하게 초대 전용 환경과 충돌하는 설정을 거부한다',()=>{
   for(const patch of [{KAKAO_ADMIN_TEST:'true'},{KAKAO_TRIAL_CAMPAIGNS:'true'},{STAGING_SOCIAL_INVITE:key()},
     {TRANSACTION_SEND_ENABLED:'true'},{PAYMENT_MODE:'PRODUCTION'},{PAYMENT_TEST_APPROVED:'true'},
@@ -113,6 +129,10 @@ test('승인 대상용 비로그인 화면 검사에서 공개 목록·리디렉
  };
  const read=path=>new Response(typeof pages[path]==='string'?pages[path]:JSON.stringify(pages[path]),{headers});
  assert.deepEqual(await checkGuestPages(read),[]);
+ assert.deepEqual(await checkGuestPages(read,true),['PRIVATE_SHELL','INVITE_ONLY']);
+ pages['/signup']+='<meta name="stampy-free-recruitment">';
+ pages['/api/v1/auth/status'].data.freeRecruitment=true;
+ assert.deepEqual(await checkGuestPages(read,true),[]);
  pages['/api/v1/auth/status'].data.privateBeta=false;
  pages['/api/v1/campaigns'].data.push({title:key()});
  pages['/sitemap.xml']='<urlset><url/></urlset>';

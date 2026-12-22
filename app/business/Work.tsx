@@ -1,3 +1,4 @@
+import {freeRecruitment} from '../auth/managed';
 import { PublicReviewer } from '../reviewer/AdminReviewer';
 import {useState} from 'react';
 import { Link, navigate } from '../router';
@@ -108,14 +109,23 @@ function ReportView({id,revision}:{id:string;revision:number}){
  </Section>}</DataState>;
 }
 const tabs={overview:'현황',applicants:'신청자',progress:'체험 진행',reviews:'리뷰 콘텐츠',report:'보고서',clone:'복제·재진행'};
-export function CampaignWork({id,query,refresh,revision,brands,venues,meta,verified}:{verified?:boolean;id:string;query:URLSearchParams;refresh:()=>void;revision:number;brands:DirectoryRecord[];venues:DirectoryRecord[];meta:Meta}){
+export function CampaignWork({owner,id,query,refresh,revision,brands,venues,meta,verified}:{owner?:boolean;verified?:boolean;id:string;query:URLSearchParams;refresh:()=>void;revision:number;brands:DirectoryRecord[];venues:DirectoryRecord[];meta:Meta}){
  const tab=query.get('tab')??'overview';
  const result=useBusinessData<BusinessDetail>(root+id+'?'+query,revision);
  const change:Change=async(url,body,method)=>{await api(url,body,method);refresh();};
  return <DataState state={result} retry={refresh}>{({campaign:c,applicants,audit})=><>
    <p className="biz-caption">{c.details.brand} {c.details.venue&&'· '+c.details.venue}</p>
    <h1>{c.title}</h1><span className="biz-badge">{label(c.state)}</span>
-   {__HOSTED__&&c.state==='approved'&&<Link className="btn" to={'/business/shop?campaign='+id}>확정 견적과 주문</Link>}
+   {c.free_recruitment&&<span className="biz-badge">무료 모집</span>}
+   {c.free_recruitment&&c.state==='approved'&&(freeRecruitment&&owner?
+     <ActionForm button="무료 모집 공개 또는 예약" run={()=>api(root+id+'/publish-free',{version:c.version})} onDone={refresh}>
+       <p>모집 비용은 없어요. {displayTime(c.recruit_start)} 전에는 예약되고, 모집 기간 중에는 바로 공개됩니다.</p>
+     </ActionForm>:<p>무료 모집이 허용된 환경에서 브랜드 소유자가 공개할 수 있어요.</p>)}
+   {c.free_recruitment&&['scheduled','open'].includes(c.state)&&<p role="status">
+     {c.state==='scheduled'?'무료 모집을 예약했어요. 시작 시각에 승인 조건을 다시 확인합니다.':'무료 모집 중입니다.'}
+     {' '}<Link to={'/experiences/'+c.id}>공고 보기</Link></p>}
+   {__HOSTED__&&freeRecruitment&&!c.free_recruitment&&c.state==='approved'&&<p>기존 주문 대상 공고예요. 무료로 모집하려면 복제한 뒤 다시 검토를 요청하세요.</p>}
+   {__HOSTED__&&!freeRecruitment&&!c.free_recruitment&&c.state==='approved'&&<Link className="btn" to={'/business/shop?campaign='+id}>확정 견적과 주문</Link>}
    {query.get('saved')==='retry'?<p role="alert">초안은 저장했지만 검토 요청을 마치지 못했어요. 인증 상태와 공고 내용을 확인한 뒤 편집에서 다시 요청하세요.</p>:query.get('saved')&&<p role="status">{query.get('saved')==='review'?'운영자에게 검토를 요청했어요.':'임시저장했어요.'}</p>}
    <nav className="biz-tabs" aria-label="캠페인 업무">{Object.entries(tabs).map(([key,name])=><Link key={key} to={root+id+'?tab='+key} aria-current={tab===key?'page':undefined}>{name}</Link>)}</nav>
    {tab==='edit'&&['draft','changes'].includes(c.state)&&<Wizard verified={verified} key={c.version} campaign={c} brands={brands} venues={venues} meta={meta}/>}

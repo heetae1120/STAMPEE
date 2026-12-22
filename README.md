@@ -1,5 +1,57 @@
 # STAMPY 스탬피
 
+## 국내 상용화 11단계 · 사업자 인증과 운영 정책
+
+[개발 결과와 실습 순서](docs/KR_STAGE_11_REPORT.md) · [테스트 결과](docs/KR_STAGE_11_TEST_REPORT.md) · [사업자 검수](docs/BUSINESS_VERIFICATION.md) · [정책 게시](docs/SERVICE_POLICY_MANAGEMENT.md)
+
+**격리 로컬 실습 전용**. Node.js 24와 Docker Compose v2 환경에서 `npm ci` 후 `npm run social:preview`를 실행합니다. 서로 다른 브라우저 프로필로 [브랜드 신청](http://127.0.0.1:3900/business/verification), [관리자 검수](http://127.0.0.1:3900/admin/verification), [운영 기준과 약관](http://127.0.0.1:3900/admin/policies), [체험단 재동의](http://127.0.0.1:3900/my)를 확인하세요. 합성 자료만 사용하고 `npm run social:stop`으로 종료하세요.
+
+039 이관이 필요합니다. 로컬 PostgreSQL과 Chromium에서 `npm run auth:up` → `npm run build:production` → `npm run test:stage11`로 검증합니다. 사업자 조회는 모의 응답이며 운영 문안, 실제 서류 접수, 외부 연동, 결제 및 배포는 보류 중입니다. 기존 Pages 데모에는 서버 기능이 없습니다.
+
+## 국내 상용화 10단계 · 카카오·네이버 일반 회원가입
+
+**격리 로컬 검증용입니다. 일반 가입은 기본 비활성입니다.** [작업 결과](docs/KR_STAGE_10_REPORT.md) · [가입과 연결 정책](docs/KR_STAGE_10_SOCIAL_AUTH.md) · [검증 결과와 화면](docs/KR_STAGE_10_TEST_REPORT.md) · [외부 승인과 복구](docs/KR_STAGE_10_ACTIVATION.md)
+
+Node.js 24와 Docker Compose v2를 준비하고 `npm ci` 후 `npm run social:preview`를 실행하세요. [로그인](http://127.0.0.1:3900/login)에서 가상 카카오·네이버 계정을 선택하고 가입하세요. 브랜드와 체험단은 **서로 다른 가상 계정**과 브라우저 프로필을 사용하세요. 관리자 최초 초대는 실행한 컴퓨터의 `.stampy-local/social/start.html`에서 확인합니다. 실제 정보는 입력하지 마세요. `npm run social:stop`으로 종료하며 재시작해도 이 환경의 데이터는 유지됩니다.
+
+`npm run auth:up` → `npm run build:production` → `npm run test:stage10` → `npm run test:social-free` 순서로 Chromium에서 재현할 수 있습니다. PostgreSQL 17과 로컬 GoTrue를 사용합니다. 소셜 공급자는 로컬에서 모의하며 결제는 OFF입니다. 기존 Pages 데모·소유자 카카오 시험·초대 전용 베타는 각각 독립입니다. 10단계는 038까지 이관했습니다. 외부 공급자 검증과 네이버 검수, 약관 및 배포 승인은 보류 중입니다.
+
+## 국내 상용화 9단계 · 무료 모집용 서버 전환 준비
+
+**로컬 검증 가능 · 외부 초대와 운영 배포 보류.** [9단계 결과](docs/KR_STAGE_9_REPORT.md) · [전용 웹·작업자 배포와 복구](docs/KR_STAGE_9_DEPLOYMENT.md) · [대표자 준비 항목](docs/EXTERNAL_SETUP_REQUIRED.md)
+
+소유자 카카오 시험과 별개인 외부 초대 베타를 준비했다. 무료 공고에 PG 상점이나 토스 키가 필요하지 않다. 전용 [Render 템플릿](deploy/render-private-beta.yaml)은 적용하면 비용이 발생할 수 있다. 현재 승인 기록과 실제 연결이 없어 기동을 차단한다. 기존 GitHub Pages와 소유자 시험 서버는 그대로 유지한다.
+
+Node.js 24, 로컬 Docker Compose v2와 PostgreSQL 17 이미지, Chromium을 준비한 뒤 저장소 루트에서 다음을 실행한다. 9단계 테스트는 외부 계정이나 기존 DB를 사용하지 않는다.
+
+```sh
+npm ci
+npm run auth:up
+npm run build:production
+npm run test:stage9
+npm run test:free
+npm run test:beta
+```
+
+`npm run check:deployment`는 오프라인 설정 검사다. [예시](.env.private-beta.example)만으로는 `BLOCKED`가 정상이다. DB 최신 이력은 037이다. 이관·복원 후 소유자 세션에서 `scripts/identity-grants.sql`을 다시 적용하고 앱 역할로 권한·RLS 검사를 통과해야 한다. 최고 관리자는 `/admin/operations`에서 실제 작업자 신호, 접수 실패 집계와 대기 건수를 확인한다.
+
+## 국내 상용화 8.5단계 · 결제 없는 무료 모집
+
+서로 다른 브랜드와 체험단이 로컬 인증 서버에 가입해 같은 공고에서 모집하고 신청할 수 있다. 무료 모집은 상품·쿠폰·견적·주문·구매 권리를 만들지 않는다. 사업자 인증과 운영자 검수는 유지한다. GitHub Pages는 기존 정적 데모이며 외부 참가자 접속과 운영 배포는 보류 중이다.
+
+Node.js 24와 Docker Compose v2가 있는 PC에서 외부 서비스 환경변수를 넣지 않고 실행한다.
+
+```sh
+npm ci
+npm run free:preview
+```
+
+1. **관리자**는 `.stampy-local/free/start.html`에서 최초 초대를 수락하고 [관리자 로그인](http://127.0.0.1:3800/admin-login)에서 인증 앱을 등록한다.
+2. **브랜드·체험단**은 별도 브라우저 프로필에서 [회원가입](http://127.0.0.1:3800/signup)한다. 서로 다른 `@stampy.test` 주소를 쓴다. 각 프로필에서 위 수신함 파일을 새로고침해 인증 후 [로그인](http://127.0.0.1:3800/login)한다.
+3. [브랜드 센터](http://127.0.0.1:3800/business)에서 사업자 인증과 공고 검토를 요청한다. 관리자가 각각 승인하면 소유자가 공고 현황에서 **무료 모집 공개 또는 예약**을 선택한다. 체험단은 [모집 목록](http://127.0.0.1:3800/experiences)에서 신청하고 [마이페이지](http://127.0.0.1:3800/my)에서 확인한다.
+
+위 주소는 실행한 PC 전용이다. 실명·실제 서류를 입력하거나 수신함을 공유하지 않는다. 다른 터미널에서 `npm run free:stop`으로 종료한다. 다음 실행 때 계정과 공고가 유지된다. [합성 입력 예시와 검증 결과](docs/KR_STAGE_8_5_REPORT.md) · 자동 검증 `npm run test:free`
+
 ## 국내 상용화 8단계 · 외부 비공개 베타 준비
 
 [통합 검증과 8.5~11단계 구현 현황](docs/KR_MAIN_INTEGRATION.md) · [과거 소유자 전용 시험 기록](docs/KR_STAGE_8_REPORT.md)
@@ -25,7 +77,7 @@ npm run beta:preview
 
 모바일에서는 체험단의 **나의 활동**과 관리자 콘솔에서 현재 항목 옆 **전체 메뉴**를 누른다. 브랜드 센터는 **업무 메뉴**에서 이동한다. 로그인 상태나 계정 조회에 실패하면 **다시 시도**로 해당 정보만 불러올 수 있다.
 
-로컬 인증 시험 환경을 준비한 후 `npm run test:cutover`, `npm run test:beta-safety`, `npm run test:beta`, `npm run test:ux`, `npm run check:launch`를 차례로 실행한다. 033·034에서 035로의 이관과 별도 DB 복원, 초대 승인·철회·재사용 차단을 검사한다. `npm run check:cutover`와 `npm run check:beta`는 각각 소유자 시험과 초대 전용 환경을 진단한다. 외부 설정과 승인 없이 실행하면 `BLOCKED`로 종료한다. 실제 발송·공개 회원가입·실결제는 보류한다.
+로컬 인증 시험 환경을 준비한 후 `npm run test:cutover`, `npm run test:beta-safety`, `npm run test:beta`, `npm run test:ux`, `npm run check:launch`를 차례로 실행한다. 033·034에서 037로의 이관과 별도 DB 복원, 초대 승인·철회·재사용 차단을 검사한다. `npm run check:cutover`와 `npm run check:beta`는 각각 소유자 시험과 초대 전용 환경을 진단한다. 외부 설정과 승인 없이 실행하면 `BLOCKED`로 종료한다. 실제 발송·공개 회원가입·실결제는 보류한다.
 
 [6단계 인프라·이관·복구](docs/KR_STAGE_6_REPORT.md) · [7단계 화면·전체 검사 결과](docs/KR_STAGE_7_REPORT.md) · [대표자 외부 설정과 승인 항목](docs/EXTERNAL_SETUP_REQUIRED.md)
 

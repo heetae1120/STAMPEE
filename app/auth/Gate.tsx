@@ -1,4 +1,4 @@
-import {practiceName} from './managed';
+import {practiceName,freeRecruitment} from './managed';
 import {Privacy} from '../compliance/Privacy';
 import {policyUrl,type Doc} from '../compliance/Common';
 import {StateView} from '../components/system';
@@ -23,7 +23,7 @@ const trialLogin='/admin-login?next='+encodeURIComponent(trialStart);
 const trialChoice='/signup?trial=kakao';
 type Fields=Record<string,string>;
 type Result={url?:string;role?:string;ready?:boolean;seed?:string;status?:string};
-type AccountData={brand?:Fields;email:string|null;notifications:boolean;current:string;sessions:{id:string;touched_at:string;expires_at:string}[];
+type AccountData={channel:string;brand?:Fields;email:string|null;notifications:boolean;current:string;sessions:{id:string;login_provider?:string;touched_at:string;expires_at:string}[];
   teams:{id:string;name:string;state:string}[];social:{provider:string}[];
   history:{policy:string;version:string;accepted:boolean;recorded_at:string}[]};
 const members=!!document.querySelector('meta[name="stampy-members"]');
@@ -91,6 +91,10 @@ function Form({action,label,children,extra,done,disabled,secondary=false}:{disab
   const [busy,set]=useState(false),[error,fail]=useState(''),[code,reason]=useState('');
   const [mismatch,mark]=useState(false);
   return <form data-action={action} onInput={e=>{
+    if(action==='signup'){
+      const all=e.currentTarget.querySelector<HTMLInputElement>('[data-agree-all]');
+      if(all&&all!==e.target)all.checked=!e.currentTarget.querySelector('input[type=checkbox][name]:not(:checked)');
+    }
     if(mismatch&&['password','confirm'].includes((e.target as HTMLInputElement).name))mark(false);
   }} aria-busy={busy} onSubmit={async e=>{
     e.preventDefault();
@@ -124,6 +128,7 @@ function Form({action,label,children,extra,done,disabled,secondary=false}:{disab
     {['kakao-trial','kakao-enroll','kakao-trial-cancel'].includes(action)&&error&&
       <a href={trialStart} onClick={event=>{event.preventDefault();go(trialStart)}}>인증 상태 확인하고 다시 시작하기</a>}
     {code==='BETA_REQUIRED'&&<a href="/login?resend=1">이미 신청했다면 이메일 인증 이어가기</a>}
+    {action==='social'&&busy&&<span role="status">인증 화면을 여는 중이에요.</span>}
     {action==='signup'&&code==='FORBIDDEN'&&<a href="/login">인증 시간이나 참여 코드를 확인하고 다시 로그인하기</a>}
     {['DUPLICATE','VERIFY_EMAIL','DELIVERY','LINK'].includes(code)&&
       (action==='verify'||action==='signup'||action==='login'?<a href="/login?resend=1">이메일 인증 다시 요청하기</a>:
@@ -167,10 +172,19 @@ function Social({st,account,signup=false}:{st:Status;account?:AccountData;signup
     if(!linked&&!st.providers.includes(provider))return !st.sandbox||signup?null:<button type="button" className="btn" key={provider} disabled>{title} · 설정 대기</button>;
     const label=provider==='kakao'&&!account
       ?<img className="kakao-login" src="/assets/auth/kakao-login.svg" width="224" height="46" alt="카카오 로그인"/>
-      :title+(linked?' 연결 해제':account?' 연결 확인':signup?'로 시작하기':'로 로그인');
+      :!account?<span className="naver-login"><i aria-hidden="true"/>네이버로 시작하기</span>
+      :title+(linked?' 연결 해제':' 연결하기');
+    const socialOnly=account&&!!st.user?.socialOnly;
+    const last=linked&&socialOnly&&!account.social.some(i=>i.provider!==provider&&st.providers.includes(i.provider));
     return <div key={provider} data-provider={provider}>
-      <Form secondary action={linked?'unlink':'social'} label={label}
-        extra={{provider,link:!!account}} done={()=>go('/login')}>{account&&<Password current={linked}/>}</Form>
+      {account&&<p>{title} · {linked?'연결됨':'연결 안 됨'}</p>}
+      {last?<p>다른 로그인 수단을 먼저 연결하세요.</p>:socialOnly&&!st.user?.recentSocialAuth?
+        <a href="#social-security">연결 변경 전 본인 확인</a>:
+        <Form secondary action={linked?'unlink':'social'} label={label}
+          extra={{provider,link:!!account}} done={()=>go('/login')}>
+          {account&&!socialOnly&&<Password current={linked}/>}
+          {account&&<label><input type="checkbox" name="agreement" required/>{linked?'연결 해제와 모든 기기 로그아웃':'이 계정에 로그인 수단 추가'}에 동의합니다.</label>}
+        </Form>}
     </div>;
   })}</div>;
 }
@@ -180,15 +194,15 @@ function PendingSocial({provider}:{provider:string}){
     <Form secondary action="social-cancel" label="다른 방법으로 가입" done={()=>go('/signup')}/>
   </div>;
 }
-function RoleChoices({trial}:{trial?:KakaoTrial}){
+function RoleChoices({trial,social}:{trial?:KakaoTrial;social?:boolean}){
   return <nav className="signup-options" aria-label="회원 유형 선택">
     {(['business','reviewer'] as const).map(type=>{
       const brand=type==='business';
       const returning=trial?.existing.includes(type);
       return <Link key={type} to={(trial?trialChoice+'&':'/signup?')+'role='+type}>
         <SignupMark business={brand}/>
-        <span><b className="signup-title"><strong>{brand?'브랜드':'체험단'}</strong>{brand?'로':'으로'} {returning?'로그인':'가입'}</b>
-          {brand?'체험단을 모집하고 신청자와 리뷰를 관리해요.':'마음에 드는 체험에 신청하고 리뷰를 남겨요.'}</span>
+        <span><b className="signup-title"><strong>{brand?'브랜드':'체험단'}</strong>{brand?'로':'으로'} {returning?'로그인':social?'시작하기':'가입'}</b>
+          {social?(brand?'우리 브랜드에 어울리는 체험단을 모집해 보세요.':'다양한 브랜드를 경험하고 리뷰를 남겨보세요.'):brand?'체험단을 모집하고 신청자와 리뷰를 관리해요.':'마음에 드는 체험에 신청하고 리뷰를 남겨요.'}</span>
         <span aria-hidden="true">→</span>
       </Link>;
     })}
@@ -231,8 +245,8 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
     {st.localBeta&&<p className="notice">제한 가입 실습 중이에요. 관리자가 허용한 이메일과 회원 유형으로 진행해 주세요.</p>}
     <p className="signup-question">어떤 활동을 하고 싶으세요?</p>
     {st.privateBeta&&<p className="notice">비공개 베타는 초대받은 이메일과 일회용 코드가 필요해요. 초대받은 유형을 선택하세요.</p>}
-    <RoleChoices/>
-    <p>두 유형 모두 가입은 무료예요. 체험단 신청도 무료이며 브랜드 모집은 건별 과금 예정이에요. {(members||lab)&&'이 실습에서는 비용이 들지 않아요.'}</p>
+    <RoleChoices social={socialOnly}/>
+    <p>두 유형 모두 가입은 무료예요. {freeRecruitment?'모집과 신청에도 비용이 들지 않아요.':'체험단 신청도 무료이며 브랜드 모집은 건별 과금 예정이에요.'} {(members||lab)&&'이 실습에서는 비용이 들지 않아요.'}</p>
   </>;
   return <>
     <p className="auth-progress">{socialOnly?'유형 선택 완료 · 2 / 3 약관 동의 · 프로필 설정':'유형 선택 완료 · 2 / 3 계정 입력 · 이메일 인증'}</p>
@@ -241,7 +255,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
       <Link to="/signup">유형 변경</Link>
     </div>
     <p className="signup-guide">{business
-      ?st.privateBeta?(lab?'가입은 무료예요. 사업자 인증과 모집 검수를 거쳐 0원 주문으로 모집할 수 있어요.':'가입은 무료예요. 모집 공개는 사업자 인증과 모집 검수, 시험 주문이 모두 승인된 경우에만 가능해요.'):(members||lab)?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
+      ?freeRecruitment?'브랜드 가입과 모집은 무료예요. 사업자 인증과 운영자 검토를 거친 뒤 직접 공고를 공개할 수 있어요.':st.privateBeta?(lab?'가입은 무료예요. 사업자 인증과 모집 검수를 거쳐 0원 주문으로 모집할 수 있어요.':'가입은 무료예요. 모집 공개는 사업자 인증과 모집 검수, 시험 주문이 모두 승인된 경우에만 가능해요.'):(members||lab)?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
       :'가입과 체험단 신청은 무료예요. 미션을 마치고 리뷰가 승인되면 스탬프와 스티커를 받아요.'}</p>
     {st.pending&&<PendingSocial provider={st.pending}/>}
     {st.localBeta&&<p className="notice">관리자가 허용한 @stampy.test 주소로 가입해 주세요. 가입 신청 후 이메일 인증이 필요해요.</p>}
@@ -260,6 +274,10 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
       {socialOnly&&!st.sandbox&&st.inviteRequired&&<label>시험 참여 코드<input name="invite" type="password" required autoComplete="off"/></label>}
       {st.sandbox&&<p>개발용 정책 초안 · 가상 정보만 입력하세요.</p>}
       {st.docs.map(p=><details key={p.policy}><summary>{p.title} · {p.version}</summary><p>{p.body}</p><a href={policyUrl(p.policy,p.version)} target="_blank" rel="noopener">전문 보기</a></details>)}
+      <label className="auth-all"><input type="checkbox" data-agree-all="" onChange={e=>{
+        for(const input of e.currentTarget.form!.querySelectorAll<HTMLInputElement>('input[type=checkbox][name]'))
+          input.checked=e.currentTarget.checked;
+      }}/>전체 동의 (선택 항목 포함)</label>
       <label><input type="checkbox" name="service" required/>[필수] {st.sandbox?'테스트 ':''}서비스 이용약관</label>
       <label><input type="checkbox" name="privacy" required/>[필수] 개인정보 수집·이용 동의</label>
       <label><input type="checkbox" name="marketing"/>[선택] 마케팅 소식 받기</label>
@@ -287,6 +305,7 @@ function Login({st,admin}:{st:Status;admin:boolean}){
       <Social st={st}/>
       <div className="auth-divider">또는 이메일로 로그인</div>
     </>}
+    {!admin&&st.pending&&st.signupEnabled&&<a href="/signup">{providerNames[st.pending]} 인증 후 가입 이어가기</a>}
     {!admin&&st.resumeSignup&&<a href="/login?resend=1">진행 중인 이메일 인증 이어가기</a>}
     {!admin&&!st.providers.length&&!st.trialEntry&&<p className="auth-method">이메일로 로그인해 주세요. 카카오·네이버 로그인은 준비 중이에요.</p>}
     <Form action="login" label="로그인" extra={{admin}} done={data=>go(admin?'/admin-login'+location.search:data.ready?destination(data.role):'/onboarding'+location.search)}>
@@ -319,6 +338,7 @@ function Onboarding({user,trial}:{user:User;trial?:boolean}){
   const business=user.role==='business';
   return <>
     <h1>{business?'브랜드 정보 등록':'체험단 프로필'}</h1>
+    {user.socialOnly&&!trial&&<p role="status">계정 가입을 마쳤어요. 마지막으로 {business?'브랜드 정보를':'프로필을'} 등록해 주세요.</p>}
     {trial&&<p className="social-notice" role="status">{business?'브랜드':'체험단'} 테스트 계정으로 로그인했어요. 프로필에는 가상 정보만 입력해 주세요.</p>}
     <Form action="onboard" label={business?'브랜드 센터 열기':'체험단 활동 시작하기'} done={()=>go(destination(user.role))}>
       <Nickname label={business?'담당자 이름':'닉네임'}/>
@@ -354,13 +374,13 @@ function Confirm({user}:{user:User|null}){
 }
 function SocialSecurity({user,account,st}:{user:User;account:AccountData;st:Status}){
   if(!user.socialOnly)return null;
-  const provider=account.social[0]?.provider;
+  const methods=account.social.filter(i=>st.providers.includes(i.provider)||st.trialMember&&i.provider==='kakao');
   return <section className="social-security" id="social-security">
     <h2>소셜 계정 확인</h2>
-    <p>내 정보 내려받기, 삭제 요청, 탈퇴 신청 전에는 가입한 계정으로 다시 인증하세요.</p>
+    <p>로그인 수단 변경, 내 정보 내려받기, 삭제 요청, 탈퇴 신청 전에는 연결된 계정으로 다시 인증하세요.</p>
     {user.recentSocialAuth&&<p className="social-notice" role="status">본인 확인을 마쳤어요. 인증 후 5분 안에 진행해 주세요.</p>}
-    {provider&&(st.providers.includes(provider)||(st.trialMember&&provider==='kakao'))?
-      <Form secondary action="social" label={providerNames[provider]+'로 다시 인증하기'} extra={{provider,reauth:true}}/>:
+    {methods.length?methods.map(({provider})=>
+      <Form key={provider} secondary action="social" label={providerNames[provider]+'로 다시 인증하기'} extra={{provider,reauth:true}}/>):
       <p role="alert">지금은 소셜 인증을 이용할 수 없어요. 잠시 후 다시 시도해 주세요.</p>}
   </section>;
 }
@@ -476,7 +496,7 @@ function Account({st,user}:{st:Status;user:User}){
   const sentMail=()=>set(true);
   return <>
     <h1>계정 설정</h1>
-    <p>{user.nickname} · {user.socialOnly?(providerNames[a.social[0]?.provider]||'소셜')+' 계정':a.email}</p>
+    <p>{user.nickname} · {user.socialOnly?(a.social.map(i=>providerNames[i.provider]).join(' · ')||'소셜')+' 계정':a.email}</p>
     {admin&&user.manage&&st.kakaoTrial&&<TrialStart trial={st.kakaoTrial} user={user}/>}
     {st.trialMember&&<p className="social-notice">카카오 테스트 계정이에요. 다른 유형을 시험하려면 로그아웃 후 ‘카카오 테스트 가입’에서 최고관리자로 다시 인증하세요.</p>}
     {!admin&&<SocialResult/>}
@@ -508,9 +528,13 @@ function Account({st,user}:{st:Status;user:User}){
       {a.teams.map(t=><Form key={t.id} action="switch" label={t.name+' · '+(t.state==='verified'?'인증 완료':'인증 대기')+' · 전환'} extra={{organization:t.id}}/>)}
       {user.owner&&!user.socialOnly&&<Form action="team" label="팀원 초대" done={sentMail}><Email/></Form>}
     </details>}
+    {!admin&&!st.trialMember&&<p>가입 경로 · {providerNames[a.channel]||(a.channel==='email'?'이메일':'기존 회원')}</p>}
+    {!admin&&!st.trialMember&&user.socialOnly&&<details><summary>소셜 계정 연결</summary>
+      <p>연결 해제는 스탬피 로그인에 적용돼요. 제공사 앱 권한은 해당 서비스에서 관리하세요.</p>
+      <Social st={st} account={a}/></details>}
     <details><summary>로그인 기기와 세션</summary>
       {a.sessions.map(s=><Form key={s.id} action="revoke" label="세션 종료" extra={{id:s.id}}>
-        <p>{s.id===a.current?'현재 기기':'다른 기기'} · 마지막 사용 {new Date(s.touched_at).toLocaleString('ko-KR')}</p>
+        <p>{s.id===a.current?'현재 기기':'다른 기기'} · {providerNames[s.login_provider||'']||(user.socialOnly?'소셜':'이메일')} · 마지막 사용 {new Date(s.touched_at).toLocaleString('ko-KR')}</p>
       </Form>)}
       <Form action="logout-all" label="모든 기기 로그아웃" done={()=>go('/login')}/>
     </details>

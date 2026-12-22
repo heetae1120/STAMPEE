@@ -1,4 +1,4 @@
-import {managed,practiceName} from '../auth/managed';
+import {managed,practiceName,freeRecruitment} from '../auth/managed';
 import {useState} from 'react';
 import {ActionForm,Area,Field,Select} from '../phase02/forms';
 import {api,displayTime,LocalError} from '../phase02/model';
@@ -14,7 +14,10 @@ const types:Record<string,string>={individual:'개인사업자',company:'법인'
 const fields:Record<string,string>={number:'사업자등록번호',name:'상호명',representative:'대표자명',address:'사업장 주소',industry:'업태',category:'종목',contact:'담당자명',email:'담당자 이메일',phone:'담당자 연락처',authority:'조직 운영 권한과 근거',opened:'개업일 (선택)'};
 const purposes:Record<string,string>={certificate:'사업자등록증',authority:'운영 권한 증빙'};
 type Evidence={id:string;purpose:string;created_at:string;size_bytes:number;held:boolean};
-type Detail={organization_id:string;state:string;version:number;revision:number;review_open:boolean;claims:string[];policy:Doc;
+const lookupLabels:Record<string,string>={active:'계속 사업',match:'일치',paused:'휴업',closed:'폐업',mismatch:'불일치',unknown:'확인 불가',timeout:'시간 초과',unavailable:'조회 장애'};
+type Detail={currentConsent:string;impact:{campaigns:number;applications:number};
+ approvals:{revision:number;recorded_at:string;consent_version:string;status_checked:boolean;identity_checked:boolean}[];
+ organization_id:string;state:string;version:number;revision:number;review_open:boolean;claims:string[];policy:Doc;
  versions:{info:Record<string,string>;files:string[];revision:number;consent_at:string;consent_version:string}[];
  history:{action:string;message:string;created_at:string;actor_id?:string;revision:number}[];files:Evidence[];
  provider:string;matches:{organization_id:string}[];checks:{provider:string;operation:string;result:string;revision:number;checked_at:string}[];events:{action:string;actor_id:string;created_at:string}[]};
@@ -82,11 +85,16 @@ export function Verification({owner,betaEvidence}:{owner?:boolean;betaEvidence?:
  if((managed||practiceName==='beta')&&!(owner&&betaEvidence))return <><h1>사업자 인증</h1><p>증빙 접수 준비 중입니다. 브랜드 정보 등록과 캠페인 초안 작성은 가능합니다.</p><Link to="/account">브랜드 정보 관리</Link></>;
  return <><h1>사업자 인증</h1>
  {!owner?<p>조직 소유자만 신청과 증빙 관리를 할 수 있어요.</p>:<View<Detail> path={base}>{(d,refresh)=><>
-  <section><Status tone={d.state==='verified'?'ok':'info'}>{states[d.state]}</Status>
+  <section>
+   <p>신청 단계 · {d.state==='verified'?'검수 완료':d.state==='submitted'||d.state==='under_review'?'검수 결과 대기':d.state==='draft'?'첨부 확인과 동의':'자료 준비'}</p>
+   <Status tone={d.state==='verified'?'ok':'info'}>{states[d.state]}</Status>
    {document.querySelector('meta[name="stampy-journey"]')?
-     <p>외부 조회 없이 관리자가 합성 자료를 수동 검수해요. 실제 서류 대신 이 PC의 <code>.stampy-local/{practiceName}/sample.png</code> 파일을 올리세요. 승인 후에는 이 PC 안에서만 0원 쿠폰으로 모집을 연습할 수 있어요.</p>:
+     <p>외부 조회 없이 관리자가 합성 자료를 수동 검수해요. 실제 서류 대신 이 PC의 <code>.stampy-local/{practiceName}/sample.png</code> 파일을 올리세요. {freeRecruitment?'인증을 마치면 무료 모집 검토를 요청할 수 있어요.':'승인 후에는 이 PC 안에서만 0원 쿠폰으로 모집을 연습할 수 있어요.'}</p>:
+     managed&&!document.querySelector('meta[name="stampy-private-beta"]')?<p>제출 기준과 정보 처리 동의를 확인해 주세요. 사업자 인증과 모집 검토를 마친 뒤 무료 모집을 게시할 수 있어요.</p>:
      managed?<p>초대 베타에서는 승인된 가상 자료만 제출하세요. 운영자가 직접 검토하며 실제 사업자등록증은 받지 않아요.</p>:
      <p>가상 정보만 사용하는 수동 검수입니다. 승인해도 유료 모집을 구매하거나 실제로 공개할 수 없어요.</p>}
+   {d.state==='needs_revision'&&<p>수정할 내용을 확인하고 신청서를 다시 저장한 뒤 최신 안내에 동의해 제출하세요.</p>}
+   {d.state==='verified'&&<Link to="/business/campaigns">모집 관리로 이동</Link>}
    {d.history[0]?.message&&<p role="status">담당자 안내 · {d.history[0].message}</p>}
    <Link to="/business/inquiries">이미 등록된 조직이거나 검토가 필요한 경우 문의하기</Link>
   </section>
@@ -99,20 +107,20 @@ export function Verification({owner,betaEvidence}:{owner?:boolean;betaEvidence?:
    </ActionForm></section>}
  </>}</View>}</>;
 }
-type Queue={provider:string;items:{organization_id:string;state:string;name:string;ending:string;business_type:string;submitted_at:string;assignee:string;submissions:number;delayed:boolean}[]};
+type Queue={provider:string;items:{review_open:boolean;organization_id:string;state:string;name:string;ending:string;business_type:string;submitted_at:string;assignee:string;submissions:number;delayed:boolean}[]};
 function QueueView(){
  const [filter,set]=useState<object>({});
  return <><ActionForm button="검수 검색" run={async f=>set(Object.fromEntries(f))}>
   <div className="p2-grid"><Field type="date" name="day" label="신청일"/><Select label="유형" name="type" options={{'':'전체',...types}}/>
    <Field name="name" label="상호명"/><Field name="number" label="사업자등록번호"/><Field name="assignee" label="담당자"/>
-   <Select name="state" label="상태" options={{'':'전체',...states}}/></div><Check name="delayed" text="48시간 이상 지연"/>
+   <Select name="state" label="상태" options={{'':'전체',...states}}/></div><Check name="delayed" text="48시간 이상 지연"/><Check name="protection" text="참여자 보호 검토 필요"/>
  </ActionForm>
  <View<Queue> path={review+'search'} filter={filter}>{d=><section>
   <p>외부 조회 · {d.provider} · 수동 검수 필수</p>
   {!d.items.length&&<p>해당하는 신청이 없어요.</p>}
   {d.items.map(x=><article key={x.organization_id}>
    <Link to={'/admin/verification?id='+x.organization_id}>{x.name} · ***-**-*{x.ending} · {types[x.business_type]}</Link>
-   <p>{states[x.state]} {x.delayed&&'· 지연'} · {date(x.submitted_at)} · {x.submissions}회 제출 · {x.assignee||'미배정'}</p>
+   <p>{states[x.state]} {x.review_open&&'· 보호 검토'} {x.delayed&&'· 지연'} · {date(x.submitted_at)} · {x.submissions}회 제출 · {x.assignee||'미배정'}</p>
   </article>)}
  </section>}</View></>;
 }
@@ -123,12 +131,17 @@ export function VerificationAdmin({id}:{id:string|null}){
   {!id?<QueueView/>:<View<Detail> key={id} path={path}>{(d,refresh)=><>
    <section><h2>{states[d.state]} · {d.revision}차</h2>
    <p>중복 번호 확인 대상 {d.matches.length}개 조직 · 소유권과 조직 초대 여부를 확인하세요.</p>
+   <p>진행·예약 모집 {d.impact.campaigns}건 · 해당 신청 기록 {d.impact.applications}건</p>
+   {d.state==='under_review'&&d.versions[0]?.consent_version!==d.currentConsent&&
+    <p role="alert">정보 처리 안내가 변경됐어요. 보완을 요청하고 새 동의를 받으세요.</p>}
+   {d.approvals.map(a=><p key={a.revision}>{a.revision}차 수동 승인 · {date(a.recorded_at)} · 동의 {a.consent_version}
+     {a.status_checked&&' · 상태 조회 확인'}{a.identity_checked&&' · 진위 조회 확인'}</p>)}
    {d.review_open&&<p>기존 참여자의 보상, 분쟁 및 진행 캠페인 검토 필요</p>}</section>
    <Records data={d} admin/>
    <section><h2>외부 조회 · {d.provider==='disabled'?'미설정':d.provider==='mock'?'모의 응답':'국세청'}</h2>
-    <p>조회 결과만으로 운영 권한을 인증할 수 없어요.</p>
-    {d.checks.map((c,i)=><p key={i}>{date(c.checked_at)} · {c.revision}차 · {c.provider} · {c.operation} · {c.result}</p>)}
-    {d.provider!=='disabled'&&<ActionForm secondary button="조회하기" onDone={refresh} run={f=>api(path+'/lookup',{operation:f.get('operation'),version:d.version})}>
+    <p>조회 결과만으로 운영 권한을 인증할 수 없어요. 휴업·폐업·불일치나 조회 오류가 있으면 다시 조회하거나 보완을 요청하세요.</p>
+    {d.checks.map((c,i)=><p key={i}>{date(c.checked_at)} · {c.revision}차 · {c.provider==='mock'?'모의':'국세청'} · {c.operation==='status'?'사업 상태':'진위 확인'} · {lookupLabels[c.result.replace(/^mock_/,'')]||'확인 불가'}</p>)}
+    {d.provider!=='disabled'&&['submitted','under_review','verified'].includes(d.state)&&<ActionForm secondary button="조회하기" onDone={refresh} run={f=>api(path+'/lookup',{operation:f.get('operation'),version:d.version})}>
      <Select name="operation" label="조회 항목" options={{status:'상태',validate:'진위'}}/></ActionForm>}
    </section>
    <section><h2>수동 검수</h2>

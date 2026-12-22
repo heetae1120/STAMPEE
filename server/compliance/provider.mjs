@@ -4,7 +4,12 @@ import {requireThat,choice} from '../validation.mjs';
 export function registry(c,e,transport=fetch){
   const name=e.BUSINESS_LOOKUP_PROVIDER||'disabled';
   if(name==='mock'&&c.mode==='test'&&!c.hosted){
-    return {name,lookup:async operation=>operation==='status'?'mock_active':'mock_match'};
+    return {name,async lookup(operation,info){
+      choice(operation,'operation',['status','validate']);
+      // Synthetic scenarios are selected exclusively on the server, never from a decision payload.
+      if(operation==='status')return info?.name==='가상 폐업 상점'?'mock_closed':'mock_active';
+      return info?.name==='가상 불일치 상점'?'mock_mismatch':'mock_match';
+    }};
   }
   if(transport===fetch||name!=='nts'||!c.hosted||c.mode!=='staging'||!e.NTS_SERVICE_KEY||e.NTS_LOOKUP_ENABLED!=='true')
     return {name:'disabled',lookup:async()=>requireThat(false,'외부 조회 설정이 필요합니다. 수동 검수는 가능합니다.',503,'NOT_CONFIGURED')};

@@ -56,8 +56,8 @@ export async function register(tx,b,identity,provider,admin){
     const id=randomUUID();
     await tx.query("INSERT INTO accounts(id,nickname) VALUES($1,'새 회원')",[id]);
     await tx.query('INSERT INTO account_roles VALUES($1,$2)',[id,role]);
-    const {rows:[member]}=await tx.query(`INSERT INTO members(account_id,role,status,social_verified_at)
-      VALUES($1,$2,'ACTIVE',now()) RETURNING *`,[id,role]);
+    const {rows:[member]}=await tx.query(`INSERT INTO members(account_id,role,status,social_verified_at,signup_channel)
+      VALUES($1,$2,'ACTIVE',now(),$3) RETURNING *`,[id,role,identity.subject.startsWith('trial:')?'owner_trial':identity.provider]);
     await identity.bind(tx,id);
     for(const doc of accepted.docs)await consent(tx,id,doc.policy,b[doc.policy]===true,doc);
     if(role==='reviewer')await tx.query('INSERT INTO stamp_wallets VALUES($1)',[id]);
@@ -114,8 +114,8 @@ export async function onboard(tx,s,b,link){
 
 export async function details(tx,s){
   const rows=async sql=>(await tx.query(sql,[s.account_id])).rows;
-  return {brand:await brandProfile(tx,s),email:s.email,notifications:s.notifications,
-    sessions:await rows('SELECT id,touched_at,expires_at FROM login_sessions WHERE account_id=$1 AND expires_at>now() ORDER BY touched_at DESC'),
+  return {channel:s.signup_channel,brand:await brandProfile(tx,s),email:s.email,notifications:s.notifications,
+    sessions:await rows('SELECT id,touched_at,expires_at,login_provider FROM login_sessions WHERE account_id=$1 AND expires_at>now() ORDER BY touched_at DESC'),
     current:s.sid,history:await rows('SELECT policy,version,effective_on,accepted,recorded_at FROM consent_events WHERE account_id=$1 ORDER BY id DESC'),
     social:await rows('SELECT provider FROM social_identities WHERE account_id=$1'),
     teams:await rows(`SELECT o.id,o.name,c.state FROM memberships m JOIN organizations o ON o.id=m.organization_id

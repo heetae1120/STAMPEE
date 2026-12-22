@@ -78,7 +78,7 @@ ${[1,2,3,4].map(n=>`<label><input type="radio" name="person" value="${n}" requir
 
 export async function journeyOAuth(env){
   const c=config(env);
-  if(c.hosted||c.mode!=='test'||!c.journey||env.STAMPY_JOURNEY!=='journey'||
+  if(c.hosted||c.mode!=='test'||!c.journey||(!c.journey.social&&env.STAMPY_JOURNEY!=='journey')||
      Object.entries(env).some(([k,v])=>v&&/^(KAKAO_|NAVER_|TOSS_|RESEND_)/i.test(k)))throw Error('Local social preview only');
   const css=(await readFile(new URL('../app/styles/base.css',import.meta.url),'utf8')).replace(/^@font-face.*$/gm,'');
   const consents=tickets(),codes=tickets(),tokens=tickets();
@@ -141,5 +141,5 @@ export async function journeyOAuth(env){
   });
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
-  return {origin:'http://127.0.0.1:'+server.address().port,close:()=>new Promise(resolve=>server.close(resolve))};
+  return {origin:'http://127.0.0.1:'+server.address().port,close:()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections()})};
 }

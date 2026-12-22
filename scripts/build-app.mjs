@@ -28,7 +28,7 @@ const result = await build({
   define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local || hosted), __HOSTED__: String(hosted) },
   legalComments: 'linked',
   chunkNames: 'chunks/[name]-[hash]',
-  loader: { '.woff2': 'file', '.webp': 'file' },
+  loader: { '.woff2': 'file', '.webp': 'file', '.svg': 'file' },
   metafile: true,
 });
 

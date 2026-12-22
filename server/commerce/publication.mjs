@@ -9,6 +9,7 @@ import {catalog} from '../compliance/policies.mjs';
 import {duration} from './pricing.mjs';
 
 export async function permit(tx,c,next,now,id){
+ if(c.free_recruitment)return false;
  if(['scheduled','open'].includes(next)&&await paused(tx,'recruitment'))return false;
  const o=await oneRow(tx,`SELECT o.*,q.snapshot,r.state AS right_state,p.approved_amount FROM sale_orders o
    JOIN commerce_quotes q ON q.id=o.quote_id JOIN sale_rights r ON r.order_id=o.id
@@ -62,7 +63,7 @@ export async function publish({tx,actor,m,now}){
  return {state:next};
 }
 export async function canApply(tx,c,orderId=null){
- return trading(tx.mode,tx.gateway)&&!await paymentHold(tx,c.id)&&publicationAllowed(await entitlement(tx,c.organization_id))&&!!await oneRow(tx,`SELECT 1 FROM sale_rights r
+ return !c.free_recruitment&&trading(tx.mode,tx.gateway)&&!await paymentHold(tx,c.id)&&publicationAllowed(await entitlement(tx,c.organization_id))&&!!await oneRow(tx,`SELECT 1 FROM sale_rights r
  JOIN sale_orders o ON o.id=r.order_id WHERE r.campaign_id=$1 AND r.state='consumed' AND o.mode=$2 AND o.state IN ('paid','partial','promotion')
  AND ($3::uuid IS NULL OR o.id=$3)
  AND NOT EXISTS(SELECT 1 FROM sale_alerts a WHERE a.order_id=o.id AND a.kind IN ('refund','mismatch') AND a.resolved_at IS NULL)

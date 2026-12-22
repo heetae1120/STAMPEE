@@ -1,11 +1,10 @@
-import {canApply} from './commerce/publication.mjs';
 
 import {access,seal} from './compliance/common.mjs';
 import {permittedChannels} from './compliance/campaigns.mjs';
 import { reviewerRestriction } from './reviewer-profile.mjs';
 import { refreshGrowth } from './reviewer-growth.mjs';
 import { randomUUID } from 'node:crypto';
-import { admin, reviewer, manageable, getCampaign } from './campaigns.mjs';
+import { admin, reviewer, manageable, getCampaign, applicationAllowed } from './campaigns.mjs';
 import { one, audit, notify } from './records.mjs';
 import { choice, channels, date, https, integer, list, requireThat, text, uuid, yes } from './validation.mjs';
 
@@ -24,9 +23,10 @@ export async function apply(tx,actor,id,b,now) {
   reviewer(actor);
   requireThat(!await reviewerRestriction(tx,actor.id),'현재 새 체험단 신청이 제한돼 있어요. 운영자에게 문의해 주세요.',403,'ACTIVITY_RESTRICTED');
   const c=await getCampaign(tx,id,true);
-  if(tx.vault)requireThat(await canApply(tx,c),'현재 모집이 제한된 조직입니다.',403,'NO_ENTITLEMENT');
+  if(tx.vault&&!c.free_recruitment)requireThat(await applicationAllowed(tx,c),'현재 모집이 제한된 조직입니다.',403,'NO_ENTITLEMENT');
   requireThat(c.state==='open' && Date.parse(c.recruit_start)<=Date.parse(now) &&
     Date.parse(now)<Date.parse(c.recruit_end),'모집 중인 체험단에만 신청할 수 있어요.');
+  if(c.free_recruitment)requireThat(await applicationAllowed(tx,c),'현재 무료 모집이 제한된 공고입니다.',403,'RECRUITMENT_RESTRICTED');
   requireThat(b.agree===true,'필수 조건에 동의해 주세요.',422,'VALIDATION');
   const channel=choice(b.channel,'channel',c.channels);
   if(tx.vault)requireThat(await permittedChannels(tx,[channel]),'현재 모집이 중단된 채널입니다.',403,'CHANNEL');

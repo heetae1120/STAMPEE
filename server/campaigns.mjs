@@ -1,4 +1,5 @@
 import {conversion,paused} from './measurement.mjs';
+import {freeEnabled,canOpenFree,canApplyFree} from './free-recruitment.mjs';
 import {permit,canApply} from './commerce/publication.mjs';
 
 import {assertCampaign,disclosure} from './compliance/campaigns.mjs';
@@ -33,7 +34,10 @@ export async function refreshStates(tx, now) {
     ORDER BY id FOR UPDATE`, [now])).rows;
   for (const c of due) {
     const next = Date.parse(c.recruit_end) <= Date.parse(now) ? 'closed' : 'open';
-    if(c.state==='scheduled'){
+    if(c.state==='scheduled'&&c.free_recruitment){
+      // Expired reservations close even when intake is paused. Never open them late.
+      if(next==='open'&&!await canOpenFree(tx,c))continue;
+    }else if(c.state==='scheduled'){
       const gated=(await tx.query("SELECT 1 FROM identity_runtime UNION ALL SELECT 1 FROM runtime_environment WHERE mode IN ('production','staging')")).rows.length;
       if(gated&&(!tx.gateway||!await permit(tx,c,next,now)))continue;
     }
@@ -79,9 +83,9 @@ export async function writeCampaign(tx,actor,body,id,location) {
        recruit_start=$9,recruit_end=$10,announce_at=$11,experience_start=$12,experience_end=$13,review_due=$14,details=$15,version=version+1
        WHERE id=$1 RETURNING *`,[key,...fields])
     : await tx.query(`INSERT INTO campaigns(id,title,kind,category,quota,stamps,sticker_id,channels,recruit_start,recruit_end,
-        announce_at,experience_start,experience_end,review_due,details,slug,organization_id)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
-      [key,...fields,key,org]);
+        announce_at,experience_start,experience_end,review_due,details,slug,organization_id,free_recruitment)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
+      [key,...fields,key,org,!!(location&&tx.vault&&actor.role==='business'&&freeEnabled(tx))]);
   if(location){
     const result=await tx.query('UPDATE campaigns SET brand_id=$2,venue_id=$3 WHERE id=$1 RETURNING *',[key,location.brandId,location.venueId]);
     rows.rows[0]=result.rows[0];
@@ -124,6 +128,7 @@ export async function moveCampaign(tx,actor,id,body,now) {
   }
   const reason = text(body.reason,'reason',500);
   const published = ['scheduled','open'].includes(next);
+  requireThat(!published||!c.free_recruitment,'브랜드 소유자가 무료 모집 공개를 요청해야 해요.',403,'NO_ENTITLEMENT');
   if(tx.vault&&published)requireThat(await permit(tx,c,next,now),'유효한 구매 권리가 필요해요.',403,'NO_ENTITLEMENT');
   const row = (await tx.query(`UPDATE campaigns SET state=$2,version=version+1,published_at=CASE
     WHEN $3 THEN COALESCE(published_at, $4::timestamptz) ELSE published_at END WHERE id=$1 RETURNING *`,
@@ -192,6 +197,9 @@ export async function publicCampaigns(tx,query,now) {
     newlyListed:!!c.published_at&&Date.parse(c.published_at)<=Date.parse(now)&&Date.parse(now)-Date.parse(c.published_at)<=7*86400000
   }));
 }
+export function applicationAllowed(tx,c){
+  return c.free_recruitment?canApplyFree(tx,c):canApply(tx,c);
+}
 export async function publicDetail(tx,id,actor) {
   const c = await getCampaign(tx,id);
   requireThat(publicStates.includes(c.state),'체험단을 찾을 수 없어요.',404,'NOT_FOUND');
@@ -199,7 +207,7 @@ export async function publicDetail(tx,id,actor) {
   const application = actor?.role === 'reviewer' ? (await tx.query('SELECT id,status FROM applications WHERE campaign_id=$1 AND reviewer_id=$2',[id,actor.id])).rows[0] : null;
   let applicationBlock;
   if(tx.vault&&actor?.role==='reviewer'&&!application&&c.state==='open'){
-    if(await paused(tx,'recruitment')||!await canApply(tx,c))applicationBlock='현재 이 공고는 신규 신청을 받지 않아요.';
+    if(await paused(tx,'recruitment')||!await applicationAllowed(tx,c))applicationBlock='현재 이 공고는 신규 신청을 받지 않아요.';
     else if((await tx.query('SELECT activity_restricted FROM reviewer_profiles WHERE account_id=$1',[actor.id])).rows[0]?.activity_restricted)
       applicationBlock='현재 새 체험단 신청이 제한돼 있어요. 운영자에게 문의해 주세요.';
   }

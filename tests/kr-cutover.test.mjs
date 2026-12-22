@@ -13,7 +13,7 @@ for(const [start,rev] of [
  ['033','8cae410a5575d03267d75569aef80f91878b5c55'],
  // Same migration and DB sources as staging 2455581, also in this branch's history.
  ['034','e50ba7c183db83596d38d197acc7fb7ea0490de8']
-])test(start+' → 035 · 카카오 연결·프로필·메일과 원장 보존, 권한 검사 및 분리 복원',async t=>{
+])test(start+' → 039 · 카카오 연결·프로필·메일과 원장 보존, 권한 검사 및 분리 복원',async t=>{
  const id=randomUUID(),dir='.stampy-local/kr67/base-'+id;
  const current=start==='034',pending=current?/Pending migration: 035/:/Pending migration: 034/;
  await mkdir(dir,{recursive:true});
@@ -62,10 +62,11 @@ for(const [start,rev] of [
      INSERT INTO transaction_mail(notification_id,environment,template,state)
        SELECT id,'staging','reward_requested','sending' FROM n`);
  const grants=await readFile('scripts/identity-grants.sql','utf8');
- await db.exec(grants.replace(/^BEGIN;|^COMMIT;/gm,''));
+ const applyGrants=target=>target.exec(grants.replace(/^BEGIN;|^COMMIT;/gm,''));
+ await applyGrants(db);
  const snapshot=async p=>Promise.all(['members','admin_role_assignments','memberships','brand_profiles','reviewer_profiles','trial_pairs','social_identities','stamp_wallets','stamp_ledger','notifications','transaction_mail']
    .map(async table=>{
-     const omit=table==='transaction_mail'?"-'retry_blocked'":!current&&table.endsWith('_profiles')?"-'revision'":'';
+     const omit=table==='members'?"-'signup_channel'":table==='transaction_mail'?"-'retry_blocked'":!current&&table.endsWith('_profiles')?"-'revision'":'';
      return (await p.query('SELECT to_jsonb(t)'+omit+' AS record FROM '+table+' t ORDER BY 1')).rows;
    }));
  const original=await snapshot(db);
@@ -78,9 +79,14 @@ for(const [start,rev] of [
  const reader=asRuntime(db);
  if(current)await assert.rejects(inspectDatabase(reader,runtime),pending);
  await migrate(db,{mode:'staging'});await migrate(db,check);
+ await assert.rejects(reader.transaction(checkIsolation),/grants and RLS/);
+ await applyGrants(db);
  if(current)await assert.rejects(old.migrate(db,check),/Unexpected migration/);
  else await old.migrate(db,check);
  assert.deepEqual(await snapshot(db),original);
+ const checkChannels=async target=>assert.deepEqual((await target.query(
+   "SELECT signup_channel FROM members ORDER BY account_id")).rows.map(r=>r.signup_channel),['email','owner_trial','owner_trial']);
+ await checkChannels(db);
  const read=()=>db.query('SELECT revision FROM brand_profiles UNION SELECT revision FROM reviewer_profiles');
  assert.equal((await read()).rowCount,2);
  await db.transaction(async tx=>{
@@ -117,6 +123,8 @@ for(const [start,rev] of [
  await migrate(restored,{mode:'staging'});
  await migrate(restored,{mode:'staging'});
  await migrate(restored,check);
+ await applyGrants(restored);
+ await checkChannels(restored);
  await restored.transaction(async tx=>{
    await tx.exec('SET LOCAL ROLE stampy_runtime');await checkIsolation(tx);
  });
@@ -126,7 +134,7 @@ for(const [start,rev] of [
    const beta=connect('invitation');
    await beta.exec('CREATE SCHEMA stampy');
    await migrate(beta,{mode:'staging'});
-   await beta.exec(grants.replace(/^BEGIN;|^COMMIT;/gm,''));
+   await applyGrants(beta);
    const observer=asRuntime(beta);
    const status=await inspectDatabase(observer,runtime);
    assert.equal(status.binding,true);

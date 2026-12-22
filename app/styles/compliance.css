@@ -19,6 +19,7 @@
   border: 1px solid var(--field-line); border-radius: var(--r-sm); color: var(--ink); padding: var(--s-2);
 }
 .policy-flow :is(a,summary) { color: var(--grape-d); text-decoration: underline; text-underline-offset: 3px; }
+.policy-flow :is(section, article) > a { display: flex; align-items: center; min-height: 44px; }
 .policy-flow .policy-check, .policy-check { display: flex; align-items: center; min-height: 44px; gap: var(--s-2); }
 .policy-check input[type=checkbox] { width: 18px; flex: none; height: 18px; accent-color: var(--grape); }
 .policy-public { max-width: 760px; padding-block: var(--s-7); }

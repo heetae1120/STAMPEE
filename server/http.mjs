@@ -1,3 +1,5 @@
+import {failureSeries,recordFailure} from './operation-health.mjs';
+import {transientDatabaseError} from './postgres.mjs';
 import {campaignTime,campaignRoute} from './journey.mjs';
 import {receiveMail} from './auth/receipts.mjs';
 import {authorized} from './activation.mjs';
@@ -128,7 +130,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
   if(!hosted && (['production','staging'].includes(process.env.APP_ENV)||!['development','test'].includes(mode)||process.env.NODE_ENV==='production'||process.env.STAMPY_ENV==='production'))throw new Error('Phase 02 server is restricted to development/test.');
   const server=createServer(async(req,res)=>{
     const requestId=randomUUID(),rollback=[];
-    let subject=null,sensitive=null;
+    let subject=null,sensitive=null,path='';
     const send=(status,body)=>{
       res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
       res.end(JSON.stringify(body));
@@ -143,6 +145,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       if(!hosted)requireThat(req.headers.host==='127.0.0.1:'+localPort,'허용되지 않은 개발 서버 주소예요.',403,'FORBIDDEN');
       res.setHeader('X-Robots-Tag','noindex, nofollow');
       const url=new URL(req.url,origin);
+      path=url.pathname.replace(/^\/api\/v1(?=\/)/,'');
       if(site){
         protect(req,res,url);
         // Cookies share a host across ports. Isolate optional measurement as well as auth.
@@ -173,6 +176,8 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
               const card=lab.mockCard===true&&runtime.gateway?.mode==='MOCK'?' data-mock-card="true"':'';
               html=html.replace('<head>',`<head><meta name="stampy-journey" content="${campaignTime(lab,clock().toISOString())}"${card}>`);
             }
+            if(lab?.social)html=html.replace('<head>','<head><meta name="stampy-social-lab" content="yes">');
+            if(runtime?.freeRecruitment)html=html.replace('<head>','<head><meta name="stampy-free-recruitment" content="yes">');
             if(runtime?.privateBeta){
               res.setHeader('X-Robots-Tag','noindex, nofollow');
               html=html.replace('<head>','<head><meta name="stampy-private-beta" content="yes">');
@@ -211,7 +216,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
         return send(200,{data:await webhook(db,runtime.gateway,await readBody(req,65536,true),req.headers,clock().toISOString())});
       }
       if(req.method!=='GET') requireThat(req.headers.origin===origin,'같은 사이트에서 요청해 주세요.',403,'ORIGIN');
-      const path=url.pathname.replace(/^\/api\/v1(?=\/)/,'');
+
       if(auth&&/\/(verification|evidence|privacy|retention|shipping)(\/|$)/.test(path))
         sensitive=path.match(/\/(verification|evidence|privacy|retention|shipping)(\/|$)/)[1];
       if(auth&&subject===null&&!sensitive){
@@ -289,7 +294,11 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
       if(error instanceof URIError)return send(400,{error:{code:'BAD_PATH',message:'요청 주소를 확인해 주세요.'},requestId});
       const known=error instanceof HttpError;
       if(!known)reportError(error,requestId);
-      send(known?error.status:500,{error:{code:known?error.code:'INTERNAL',message:known?error.message:'처리 중 오류가 발생했어요.',
+      const offline=!known&&transientDatabaseError(error);
+      const status=known?error.status:offline?503:500;
+      if(auth&&!offline)await recordFailure(db,mode,failureSeries(req.method,path,status,known?error.code:null));
+      send(status,{error:{code:known?error.code:offline?'UNAVAILABLE':'INTERNAL',
+        message:known?error.message:offline?'일시적으로 연결할 수 없어요. 잠시 후 다시 확인하세요.':'처리 중 오류가 발생했어요.',
         fields:known?error.fields:{}},requestId});
     }
   });

@@ -101,13 +101,15 @@ function Applicant({c,a,actor,change}:{c:Campaign;a:Application;actor:Actor;chan
 }
 export function ManagerDetail({data,actor,meta,report,change,query}:{data:Management;actor:Actor;meta:Meta;report?:Report;change:Change;query:URLSearchParams}){
  const {campaign:c,applicants,audit}=data;
- const states=(moves[c.state]??[]).filter(next=>actor.role==='admin'||next==='pending');
+ const states=(moves[c.state]??[]).filter(next=>(actor.role==='admin'||next==='pending')&&
+    !(c.free_recruitment&&['scheduled','open'].includes(next)));
  return <>
   <Link to="/admin/campaigns">← 캠페인 목록</Link>
   <h1 className="h1">{c.title}</h1><p>{kinds[c.kind]} · {label(c.state)} · 기준 버전 {c.version}</p>
   <p>{c.details.brand} · 정원 {c.quota}명 · {c.channels.map(k=>channels[k]).join(', ')} · 승인 시 스탬프 {c.stamps}개</p>
   <p>{c.details.offer} · {c.details.benefit} · {c.details.mission.join(' / ')}</p>
-  {__HOSTED__&&c.state==='approved'&&<p>승인만으로 공개되지 않아요. 조직 소유자가 주문 후 공개를 요청해야 합니다.</p>}
+  {c.free_recruitment&&<p>무료 모집 · 검수 승인 후 브랜드 소유자가 주문 없이 직접 공개하거나 예약합니다.</p>}
+  {__HOSTED__&&!c.free_recruitment&&c.state==='approved'&&<p>승인만으로 공개되지 않아요. 조직 소유자가 주문 후 공개를 요청해야 합니다.</p>}
   {states.length>0&&<ActionForm button="캠페인 상태 변경" run={f=>change('/manage/campaigns/'+c.id+'/state',{checks:checks(f),state:f.get('state'),version:c.version,reason:f.get('reason')})}>
    {states.includes("approved")&&<Checklist/>}<Select label="다음 상태" name="state" options={choices(states)}/><Area label="변경 사유" name="reason" required/>
   </ActionForm>}

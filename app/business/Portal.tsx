@@ -1,3 +1,4 @@
+import {freeRecruitment} from '../auth/managed';
 import { useSectionMenu } from '../components/SectionMenu';
 import {Orders,buy} from '../commerce/Orders';
 import {Store} from '../commerce/Catalog';
@@ -135,7 +136,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
    <aside className="biz-sidebar" onKeyDown={menu.onKeyDown} onClick={menu.onClick}>
      <Link className="biz-brand" to="/business"><Mascot pose="idle" size={34}/><b>STAMPY <span>사업자 센터</span></b></Link>
      <button type="button" className="biz-menu-toggle" aria-controls="biz-menu" {...menu.toggle}>{menu.open?'메뉴 닫기':'업무 메뉴'}</button>
-     <nav id="biz-menu" data-open={menu.open} aria-label="사업자 업무">{Object.entries(menus).map(([key,name])=>
+     <nav id="biz-menu" data-open={menu.open} aria-label="사업자 업무">{Object.entries(menus).filter(([key])=>!freeRecruitment||!['shop','services','orders'].includes(key)).map(([key,name])=>
        <Link key={key} to={key==='business'?'/business':'/business/'+key} aria-current={group===key?'page':undefined}>{name}</Link>)}
        <Link to="/brands">서비스 소개</Link>
      </nav>
@@ -156,7 +157,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
        <div><strong>비공개 모집 테스트</strong><p>내 카카오 체험단 계정으로 신청하고 여기서 신청자를 확인해 보세요. 결제는 없어요.</p></div>
        <Link className="btn btn-primary" to="/business/trial">테스트 모집 등록 · 신청자 확인</Link>
      </aside>}
-     <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?(session?.privateBeta?'수동 인증 승인 · 베타 무료 모집 전용':document.querySelector('meta[name="stampy-journey"]')?'수동 인증 승인 · 검토를 통과한 모집에 시험 쿠폰을 적용하세요.':'수동 인증 승인 · 결제 준비 중'):'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
+     <p className="biz-environment">{__HOSTED__?(actor.verification==='verified'?(freeRecruitment?'사업자 인증 완료 · 무료 모집':session?.privateBeta?'수동 인증 승인 · 베타 무료 모집 전용':document.querySelector('meta[name="stampy-journey"]')?'수동 인증 승인 · 검토를 통과한 모집에 시험 쿠폰을 적용하세요.':'수동 인증 승인 · 결제 준비 중'):'사업자 인증 대기 · 브랜드와 캠페인 초안을 준비할 수 있습니다. 모집 공개와 구매는 제한됩니다.'):'개발 환경 · 테스트 데이터만 사용'} {__HOSTED__&&<Link to="/business/verification">인증 상태 확인</Link>}</p>
      {__HOSTED__&&group==='verification'&&<Verification owner={actor.owner} betaEvidence={session?.privateBeta&&session.betaEvidence}/>}
      {listPage&&<>
        <div className="biz-page-heading"><div><h1>{group==='business'?'사업자 대시보드':menus[group as keyof typeof menus]}</h1>
@@ -165,7 +166,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
           <Link to="/business/brands">01 브랜드 {brands.data?.length?'관리':'등록'}</Link>
           {__HOSTED__&&<Link to="/business/verification">02 사업자 {actor.verification==='verified'?'승인 완료':'인증'}</Link>}
           <Link to="/business/campaigns?state=draft">{__HOSTED__?'03':'02'} 임시저장한 모집 이어쓰기</Link>
-          {session?.privateBeta&&<p>초대 베타는 검수 승인 후 전액 할인 쿠폰으로 0원 주문을 완료해야 공개할 수 있어요. 유료 모집은 중지 상태예요.</p>}
+          {freeRecruitment?<p>모집 비용은 없어요. 운영자 승인 후 캠페인 현황에서 직접 공개하거나 예약하세요.</p>:session?.privateBeta&&<p>초대 베타는 검수 승인 후 전액 할인 쿠폰으로 0원 주문을 완료해야 공개할 수 있어요. 유료 모집은 중지 상태예요.</p>}
        </nav>}
        {group!=='business'&&<form className="biz-filters" key={query.toString()} onSubmit={e=>{
          e.preventDefault();const next=new URLSearchParams(query);for(const [key,value] of new FormData(e.currentTarget)){if(value)next.set(key,String(value));else next.delete(key);}
@@ -181,13 +182,14 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
      {(mode||id)&&<DataState state={brands} retry={refresh}>{brandList=><DataState state={venues} retry={refresh}>{venueList=>
        mode?<Directory mode={mode} records={mode==='brands'?brandList:venueList} brands={brandList} refresh={refresh}/>:
        <DataState state={meta} retry={refresh}>{data=>id==='new'?<><h1>새 캠페인 등록</h1><Wizard verified={actor.verification==='verified'} brands={brandList} venues={venueList} meta={data}/></>:
-         <CampaignWork verified={actor.verification==='verified'} key={id} id={id!} query={query} refresh={refresh} revision={revision} brands={brandList} venues={venueList} meta={data}/>}</DataState>
+         <CampaignWork owner={actor.owner} verified={actor.verification==='verified'} key={id} id={id!} query={query} refresh={refresh} revision={revision} brands={brandList} venues={venueList} meta={data}/>}</DataState>
      }</DataState>}</DataState>}
      {group==='analytics'&&<BusinessAnalytics query={query}/>}
-     {__HOSTED__&&group==='shop'&&<Store buy={buy}/>}
-     {__HOSTED__&&group==='orders'&&<Orders/>}
-     {__HOSTED__&&group==='services'&&<Link className="btn" to="/business/shop">판매 상품과 확정 견적</Link>}
-     {group==='services'&&<><h1>서비스 상품과 예상 비용</h1><Services/></>}
+     {freeRecruitment&&['shop','services','orders'].includes(group)&&<p>무료 모집은 주문 없이 진행해요. <Link to="/business/campaigns">내 캠페인 보기</Link></p>}
+     {__HOSTED__&&!freeRecruitment&&group==='shop'&&<Store buy={buy}/>}
+     {__HOSTED__&&!freeRecruitment&&group==='orders'&&<Orders/>}
+     {__HOSTED__&&!freeRecruitment&&group==='services'&&<Link className="btn" to="/business/shop">판매 상품과 확정 견적</Link>}
+     {!freeRecruitment&&group==='services'&&<><h1>서비스 상품과 예상 비용</h1><Services/></>}
      {group==='notifications'&&<Notifications rev={revision} refresh={refresh}/>}
      {group==='inquiries'&&<Inquiries query={query} rev={revision} refresh={refresh}/>}
      {group==='settings'&&<Settings rev={revision} refresh={refresh}/>}

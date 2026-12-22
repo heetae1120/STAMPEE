@@ -44,7 +44,13 @@ async function main(){
     if(stop.started)return;
     stop.started=true;
     await mock?.close();
-    await new Promise(resolve=>app.close(resolve));
+    await new Promise(resolve=>{
+      app.close(resolve);
+      // Chromium can leave speculative idle connections open during teardown.
+      const timer=setTimeout(()=>app.closeAllConnections(),3000);
+      timer.unref();
+      app.once('close',()=>clearTimeout(timer));
+    });
     await close();
     await db.close();
     if(process.connected)process.disconnect();
