@@ -12,8 +12,13 @@ const example=parseEnv(await readFile(new URL('../.env.private-beta.example',imp
 const random=()=>randomBytes(32).toString('hex');
 const sha=random().slice(0,40);
 const origin='https://beta-testing.onrender.com';
+function testDatabase(){
+  const url=new URL('postgresql://stampy_runtime@db.beta.supabase.co/postgres');
+  url.password=random();
+  return url.href;
+}
 const target=()=>({...example,STAMPY_RELEASE_SHA:sha,APP_BASE_URL:origin,AUTH_SEND_ENABLED:'true',
-  EVIDENCE_STORAGE_APPROVED:'true',DATABASE_URL:'postgresql://stampy_runtime:'+random()+'@db.beta.supabase.co/postgres',
+  EVIDENCE_STORAGE_APPROVED:'true',DATABASE_URL:testDatabase(),
   SUPABASE_URL:'https://beta.supabase.co',SUPABASE_SERVER_SECRET_KEY:random(),SUPABASE_PUBLISHABLE_KEY:random(),
   ENCRYPTION_KEY:random(),SESSION_SECRET:random(),EMAIL_FROM:'sender@example.org',
   RESEND_ACCOUNT_EMAIL:'owner@example.org',AUTH_TEST_RECIPIENTS:'owner@example.org,second@example.org',
