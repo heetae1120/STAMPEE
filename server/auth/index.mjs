@@ -253,7 +253,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
       if(action==='status'){
         const signupEnabled=!privateTrial.enabled&&await signupReady(tx,c,env)&&!await paused(tx,'signup');
         const {docs,version}=signupEnabled?await signupPolicies(tx):{};
-        return {user:status(s),resumeSignup:!s&&signupEnabled&&sec.read(req,'joining')==='verify'||undefined,privateBeta:c.privateBeta||undefined,localBeta:localBeta(c)||undefined,signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
+        return {user:status(s),freeRecruitment:c.freeRecruitment||undefined,resumeSignup:!s&&signupEnabled&&sec.read(req,'joining')==='verify'||undefined,privateBeta:c.privateBeta||undefined,localBeta:localBeta(c)||undefined,signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
           // Display hint only. The storage adapter and organization checks still guard every operation.
           betaEvidence:c.privateBeta&&s?.role==='business'&&s.owner&&vault.objects.configured||undefined,
           trialEntry:privateTrial.enabled&&!s&&!await paused(tx,'signup')||undefined,

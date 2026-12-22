@@ -10,6 +10,7 @@ import {security} from '../server/auth/security.mjs';
 import {paymentGateway,trading} from '../server/commerce/gateway.mjs';
 import {postgres} from '../server/postgres.mjs';
 import {invitationIssues} from '../server/beta-readiness.mjs';
+import {recruitmentPolicies} from '../server/compliance/policies.mjs';
 import {launchStatus} from '../server/launch.mjs';
 
 function recipients(c,e){
@@ -22,14 +23,14 @@ function recipients(c,e){
   }catch{return false}
 }
 
-export function observations(status){
+export function observations(status,free=false){
   const {binding,ownerMfa,worker,policies,controlsValid,switches,failed,overdue,mailIssues}=status;
   const running=key=>controlsValid&&switches.some(s=>s.key==='pause.'+key&&s.applied===false);
   return {
     binding,ownerMfa,worker,policyCount:policies.filter(p=>p.ready).length,
     policiesReady:['privacy','service','marketing'].every(key=>policies.some(p=>p.policy===key&&p.ready)),
     enrollmentOpen:running('maintenance')&&running('signup'),
-    recruitmentOpen:['maintenance','recruitment','orders','payment'].every(running),
+    recruitmentOpen:(free?['maintenance','recruitment']:['maintenance','recruitment','orders','payment']).every(running),
     failed,overdue,mailIssues,activeInvites:status.grants,issues:invitationIssues(status),
     authMail:status.authMail&&{accepted:status.authMail.accepted,delivered:status.authMail.delivered,
       issues:status.authMail.issues,local:status.authMail.local}
@@ -43,13 +44,15 @@ export async function inspectDatabase(db,c){
     await checkIsolation(tx);
     await verifyMigrationHistory(tx);
     await assertBetaDatabase(tx,c);
-    return observations(await launchStatus({...tx,runtime:c},null));
+    const result=observations(await launchStatus({...tx,runtime:c},null),c.freeRecruitment);
+    if(c.freeRecruitment)result.recruitmentPoliciesReady=!!await recruitmentPolicies(tx,true);
+    return result;
   });
 }
 
 // The transport receives a fixed relative path, never an arbitrary URL or
 // credentials. Do not echo response bodies, headers, user data or redirects.
-export async function checkGuestPages(read){
+export async function checkGuestPages(read,free=false){
   const checks=[
     ['HEALTH','/api/v1/health',async r=>{
       const {data}=await r.json();
@@ -58,11 +61,12 @@ export async function checkGuestPages(read){
     ['PRIVATE_SHELL','/signup',async r=>{
       const html=await r.text();
       return ['stampy-managed','stampy-auth','stampy-private-beta'].every(name=>html.includes('name="'+name+'"'))
+        &&html.includes('name="stampy-free-recruitment"')===free
         &&!html.includes('name="stampy-journey"')&&r.headers.get('content-security-policy')?.includes("frame-ancestors 'none'");
     }],
     ['INVITE_ONLY','/api/v1/auth/status',async r=>{
       const {data}=await r.json();
-      return data?.privateBeta===true&&data.sandbox===false&&data.user===null&&data.signupEnabled===true&&
+      return data?.privateBeta===true&&!!data.freeRecruitment===free&&data.sandbox===false&&data.user===null&&data.signupEnabled===true&&
         data.socialSignupEnabled===false&&Array.isArray(data.providers)&&!data.providers.length;
     }],
     ['PRIVATE_CATALOG','/api/v1/campaigns',async r=>{
@@ -106,7 +110,7 @@ export async function preflight(e,{database=false,https=false}={}){
   else need(recipients(c,e),'APPROVED_RECIPIENTS');
   if(!reviewed||!authorized(c,'evidence')||e.EVIDENCE_STORAGE_APPROVED!=='true')orders.push('EVIDENCE_STORAGE');
   // Constructing the gateway sends no request. Use the same capability as buyer().
-  if(!reviewed||!trading('staging',paymentGateway({native:true},c,e)))orders.push('TEST_GATEWAY');
+  if(!c?.freeRecruitment&&(!reviewed||!trading('staging',paymentGateway({native:true},c,e))))orders.push('TEST_GATEWAY');
   let signals=null;
   if(database&&reviewed&&target&&!issues.length){
     let db;
@@ -114,6 +118,7 @@ export async function preflight(e,{database=false,https=false}={}){
       db=postgres({...c,max:1});
       signals=await inspectDatabase(db,c);
       issues.push(...signals.issues);
+      if(signals.recruitmentPoliciesReady===false)orders.push('RECRUITMENT_POLICIES');
       if(!signals.recruitmentOpen)orders.push('RECRUITMENT_PAUSED');
     }catch{issues.push('DB_CHECK')}
     finally{await db?.close()}
@@ -122,7 +127,7 @@ export async function preflight(e,{database=false,https=false}={}){
   if(https&&reviewed&&target&&!issues.length){
     const failures=await checkGuestPages(path=>fetch(c.origin+path,{
       method:'GET',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(8000)
-    }));
+    }),c.freeRecruitment);
     guestPages=failures.length?'BLOCKED':'CHECKED_ONLY';
     issues.push(...failures.map(code=>'HTTPS_'+code));
   }

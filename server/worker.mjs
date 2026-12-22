@@ -9,6 +9,7 @@ import {recoverObject,recoverIdentities} from './intents.mjs';
 import {identityProvider} from './auth/provider.mjs';
 import {evidenceStorage} from './storage.mjs';
 import {authorized} from './activation.mjs';
+import {refreshStates} from './campaigns.mjs';
 import {commerceTick} from './commerce/tick.mjs';
 import {paymentGateway} from './commerce/gateway.mjs';
 import {setTimeout as wait} from 'node:timers/promises';
@@ -39,7 +40,9 @@ async function main(){
   if(c.journey&&process.send)process.once('disconnect',()=>{stop=true});
   try{
     do{
-      await commerceTick(db,gateway,c.mode,undefined,campaignClock());
+      if(c.freeRecruitment){
+        await db.transaction(tx=>refreshStates(Object.assign(tx,{mode:c.mode,runtime:c,gateway}),campaignClock()));
+      }else await commerceTick(db,gateway,c.mode,undefined,campaignClock());
       await schedule(db);
       if(Date.now()>=recoveryDue){
         recoveryDue=Date.now()+60000;

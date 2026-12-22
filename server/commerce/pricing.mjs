@@ -73,7 +73,9 @@ export async function compute(tx,org,b,c,now,ignore){
 }
 export async function quote({tx,actor,b,now}){
  const org=organization(tx,actor);
+ requireThat(!tx.runtime?.freeRecruitment,'무료 모집에는 견적이 필요하지 않아요.',409,'FREE_RECRUITMENT');
  const c=b.campaign?await one(tx,"SELECT * FROM campaigns WHERE id=$1 AND organization_id=$2 AND state='approved'",[uuid(b.campaign),org]):null;
+ requireThat(!c?.free_recruitment,'무료 모집은 주문할 수 없어요.',409,'FREE_RECRUITMENT');
  if(c)forbidden(actor.verification==='verified'&&actor.owner);
  const snapshot=await compute(tx,org,b,c,now);
  const quote=await one(tx,`INSERT INTO commerce_quotes(organization_id,buyer,campaign_id,snapshot,created_at,expires_at)

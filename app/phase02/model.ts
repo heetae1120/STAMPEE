@@ -20,7 +20,7 @@ export interface DisclosureInfo {guides?:{channel:ChannelKey;guidance:string}[];
 export interface Campaign extends DisclosureInfo, Record<keyof typeof timing,string> {
   id:string; title:string; state:string; version:number; organization_id:string; kind:Kind; category:keyof typeof categories;
   quota:number; stamps:number; sticker_id:string; channels:ChannelKey[]; applicants?:number; distanceKm?:number|null; mapEligible?:boolean;
-  endingSoon?:boolean; newlyListed?:boolean;
+  free_recruitment?:boolean; endingSoon?:boolean; newlyListed?:boolean;
   application?:{id:string;status:string}; applicationBlock?:string;
   details:{brand:string;venue:string;offering?:string;image:string;gallery:string[];offer:string;benefit:string;eligibility:string[];conditions:string[];
     mission:string[];keywords:string[];notices:string[];region:string;

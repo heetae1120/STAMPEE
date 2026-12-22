@@ -73,7 +73,7 @@ export async function catalog({tx,actor,now}){
   const org=organization(tx,actor);
   const products=await rows(tx,"SELECT DISTINCT ON(code) code,version,spec FROM commerce_versions WHERE family='product' ORDER BY code,version DESC");
   const campaigns=actor.verification==='verified'?await rows(tx,`SELECT id,title,kind,quota,channels,recruit_start,recruit_end FROM campaigns
-    WHERE organization_id=$1 AND state='approved' ORDER BY created_at DESC`,[org]):[];
+    WHERE organization_id=$1 AND NOT free_recruitment AND state='approved' ORDER BY created_at DESC`,[org]):[];
   return {products:products.filter(p=>p.spec.visible&&available(p.spec,now)).sort((a,b)=>a.spec.sort-b.spec.sort),campaigns,
     eligible:!!(actor.owner&&actor.verification==='verified'),mode:trading(tx.mode,tx.gateway)?tx.gateway.mode:'OFF'};
 }

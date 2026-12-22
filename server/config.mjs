@@ -65,7 +65,7 @@ export function config(e=process.env,{ownerInvite=false}={}) {
     database:new URL(url).host+new URL(url).pathname+'/'+schema}):null;
   if(e.PRIVATE_BETA_ENABLED && !['true','false'].includes(e.PRIVATE_BETA_ENABLED))throw Error('Invalid private beta mode');
   const privateBeta=e.PRIVATE_BETA_ENABLED==='true';
-  // Even a zero-total order needs a fully reviewed TEST gateway. OFF is signup-only.
+  // Free recruitment never creates an order. Legacy coupon orders still need a gateway.
   const betaOrders=selected.PAYMENT==='toss'&&e.PAYMENT_ENABLED==='true'&&
     e.PAYMENT_MODE==='TEST'&&e.PAYMENT_TEST_APPROVED==='true';
   // Only the one-shot CLI may carry owner approval. bootstrap still checks the
@@ -81,7 +81,13 @@ export function config(e=process.env,{ownerInvite=false}={}) {
       ((ownerInvite||e.APPROVE_OWNER_INVITE||e.ADMIN_INVITE_EMAIL)&&!ownerSetup)||
       e.EMAIL_FROM?.trim().toLowerCase()==='onboarding@resend.dev'||e.AUTH_SEND_ENABLED!=='true'||!e.AUTH_TEST_RECIPIENTS))
     throw Error('Dedicated private beta configuration required');
-  return {privateBeta,journey:localJourney(e),mode,hosted,origin,port,max,ssl,url,selected,schema,target,
+  const freeRecruitment=e.FREE_RECRUITMENT_ENABLED==='true';
+  if(e.FREE_RECRUITMENT_ENABLED&&!['true','false'].includes(e.FREE_RECRUITMENT_ENABLED))
+    throw Error('Invalid free recruitment setting');
+  if(freeRecruitment&&(!betaOff||e.PAYMENT_MODE!=='OFF'||Object.keys(e).some(k=>k.startsWith('TOSS_')&&e[k])||
+      selected.AUTH!=='supabase'||!(privateBeta||mode==='test'&&selected.EMAIL==='outbox')))
+    throw Error('Free recruitment requires isolated membership with payments off');
+  return {freeRecruitment,evidenceApproved:e.EVIDENCE_STORAGE_APPROVED==='true',privateBeta,journey:localJourney(e),mode,hosted,origin,port,max,ssl,url,selected,schema,target,
     mapKey:selected.MAP==='naver'?e.NAVER_MAP_CLIENT_ID||'':'',
     location:mode==='test'?'memory://':e.STAMPY_DB_DIR||'.stampy-local/pgdata'};
 }

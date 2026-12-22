@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {one,audit,notify} from '../records.mjs';
 import {uuid,requireThat} from '../validation.mjs';
 import {rows} from '../compliance/common.mjs';
-import {entitlement,permittedChannels} from '../compliance/campaigns.mjs';
+import {entitlement,reviewedListing} from '../compliance/campaigns.mjs';
 import {oneRow,forbidden} from '../auth/security.mjs';
 import {organization} from './catalog.mjs';
 import {reprice,reserve} from './pricing.mjs';
@@ -39,14 +39,8 @@ export async function buyer(tx,actor){
  return org;
 }
 export async function approved(tx,c,now){
- if(!c.brand_id||c.state!=='approved'||+new Date(c.recruit_end)<=Date.parse(now))return false;
- const terms=await oneRow(tx,'SELECT * FROM campaign_terms WHERE campaign_id=$1 AND campaign_version=$2',[c.id,c.version-1]);
- if(!terms||!await permittedChannels(tx,c.channels))return false;
- const brand=await oneRow(tx,'SELECT * FROM brands WHERE organization_id=$1 AND id=$2 FOR SHARE',[c.organization_id,c.brand_id]);
- if(!brand||brand.profile.name!==c.details.brand)return false;
- if(c.kind!=='visit')return true;
- const venue=await oneRow(tx,'SELECT * FROM venues WHERE organization_id=$1 AND brand_id=$2 AND id=$3 FOR SHARE',[c.organization_id,c.brand_id,c.venue_id]);
- return !!(venue?.verified&&venue.profile.name===c.details.venue&&venue.profile.address===c.details.visit.address);
+ return !c.free_recruitment&&c.state==='approved'&&+new Date(c.recruit_end)>Date.parse(now)&&
+   !!await reviewedListing(tx,c,c.version-1);
 }
 export async function issue(tx,o,now,active=true){
  const r=await oneRow(tx,`INSERT INTO sale_rights(order_id,campaign_id,organization_id,source,state,issued_at)

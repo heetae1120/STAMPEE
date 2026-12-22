@@ -8,8 +8,9 @@ import {profile} from './helpers/journey.mjs';
 import {readFile} from 'node:fs/promises';
 import {info} from './helpers/compliance.mjs';
 
-test('KR 2 · six Chromium sessions, verified tenants, one campaign and persistent awards',async t=>{
-  const lab=await journey({qa:true,owner:true});
+for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free recruitment without commerce':'KR 2 · six Chromium sessions, verified tenants, one campaign and persistent awards',async t=>{
+  const lab=await journey({qa:true,owner:true,free});
+  assert.equal(lab.env.PAYMENT_MODE,free?'OFF':'MOCK');
   let db;
   t.after(async()=>{await db?.close();await lab.dispose()});
   lab.build();
@@ -25,7 +26,9 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   await brand.signup(true,'가상담당',true);
   await brand.open('/account');
   await brand.submit('brand-profile',{description:'가상 작업실 설명'});
-  await brand.check('document.querySelector("[name=description]")?.value==="가상 작업실 설명"','brand profile');
+  const checkBrandProfile=()=>brand.check(
+    'document.querySelector("[data-action=brand-profile] input[name=description]")?.value==="가상 작업실 설명"','brand profile');
+  await checkBrandProfile();
   await expect('SELECT COUNT(*)::int FROM brand_profiles',1);
   await other.signup(true,'다른담당');
   await first.signup(false,'종이수집');
@@ -131,15 +134,17 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   await other.has('.biz-environment');
   await other.denied(work,404,'NOT_FOUND');
   await expect("SELECT count(*)::int FROM organization_checks WHERE state='verified'",2);
-  await admin.open('/admin/commerce');
-  await admin.choose('시험 상품 3개 등록');
-  await admin.text('STARTER · v1');
-  await admin.js(`document.querySelector('form:has([name=perOrg])').closest('details').open=true`);
-  await admin.fields({code:'PAPER',method:'percent',value:100,minimum:1,maxDiscount:49000,limit:1,perOrg:1,
-    product:'STARTER',first:true,free:true,active:true},'form:has([name=perOrg])');
-  await admin.choose('새 버전 저장','form:has([name=perOrg]) button');
-  await admin.text('PAPER · v1');
-  console.log('15 · verified and coupon issued');
+  if(!free){
+    await admin.open('/admin/commerce');
+    await admin.choose('시험 상품 3개 등록');
+    await admin.text('STARTER · v1');
+    await admin.js(`document.querySelector('form:has([name=perOrg])').closest('details').open=true`);
+    await admin.fields({code:'PAPER',method:'percent',value:100,minimum:1,maxDiscount:49000,limit:1,perOrg:1,
+      product:'STARTER',first:true,free:true,active:true},'form:has([name=perOrg])');
+    await admin.choose('새 버전 저장','form:has([name=perOrg]) button');
+    await admin.text('PAPER · v1');
+    console.log('15 · verified and coupon issued');
+  }
   const desk='/admin?campaign='+campaign.id;
   async function submit(benefit){
     await brand.open('/business/campaigns');
@@ -176,25 +181,37 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   await admin.denied(manage+'/state',403,'NO_ENTITLEMENT',{state:'scheduled',version:approved.version,reason:'구매 전 예약 확인'});
   await state('approved');
   await first.denied(publicPath,404,'NOT_FOUND');
-  await brand.open(work);await brand.choose('확정 견적과 주문','a');
-  await brand.choose('확정 견적 확인');
-  await brand.text('0원 쿠폰을 적용하고 다시 견적을 확인하세요.');
-  assert(!await brand.js('!!document.querySelector("[name=accept]")'));
-  await brand.fields({coupon:'PAPER'});await brand.choose('확정 견적 확인');
-  await brand.text('합계 0원');
-  await brand.fields({accept:true});await brand.choose('주문 만들기');
-  await brand.text('무료 프로모션');await brand.text('권리 배정');
-  await state('approved');
-  await brand.sweep('free order','form:has(button) button');
-  await brand.choose('모집 공개 또는 예약');await brand.text('캠페인 예약');await state('scheduled');
-  const sale=await one('SELECT o.id,o.campaign_id,o.state,o.total,r.state entitlement FROM sale_orders o JOIN sale_rights r ON o.id=r.order_id');
-  assert.equal(sale.state,'promotion');assert.equal(Number(sale.total),0);assert.equal(sale.campaign_id,campaign.id);
-  assert.equal(sale.entitlement,'assigned');
+  let sale;
+  if(free){
+    await brand.open(work);await brand.text('무료 모집 공개 또는 예약');
+    assert(!await brand.js(`!!document.querySelector('a[href^="/business/shop"]')`));
+    await other.denied(work+'/publish-free',404,'NOT_FOUND',{version:approved.version});
+    await brand.sweep('free publication','form:has(button) button');
+    await brand.choose('무료 모집 공개 또는 예약');await brand.text('무료 모집을 예약했어요.');
+    await state('scheduled');
+  }else{
+    await brand.open(work);await brand.choose('확정 견적과 주문','a');
+    await brand.choose('확정 견적 확인');
+    await brand.text('0원 쿠폰을 적용하고 다시 견적을 확인하세요.');
+    assert(!await brand.js('!!document.querySelector("[name=accept]")'));
+    await brand.fields({coupon:'PAPER'});await brand.choose('확정 견적 확인');
+    await brand.text('합계 0원');
+    await brand.fields({accept:true});await brand.choose('주문 만들기');
+    await brand.text('무료 프로모션');await brand.text('권리 배정');
+    await state('approved');
+    await brand.sweep('free order','form:has(button) button');
+    await brand.choose('모집 공개 또는 예약');await brand.text('캠페인 예약');await state('scheduled');
+    sale=await one('SELECT o.id,o.campaign_id,o.state,o.total,r.state entitlement FROM sale_orders o JOIN sale_rights r ON o.id=r.order_id');
+    assert.equal(sale.state,'promotion');assert.equal(Number(sale.total),0);assert.equal(sale.campaign_id,campaign.id);
+    assert.equal(sale.entitlement,'assigned');
+  }
   const request={channel:'blog',channelUrl:'https://example.test/duplicate',message:'직접 신청',plan:'계획',agree:true};
-  await other.denied('/business/commerce/orders/'+sale.id,404,'NOT_FOUND');
-  await first.denied(publicPath+'/applications',403,'NO_ENTITLEMENT',request);
+  if(!free)await other.denied('/business/commerce/orders/'+sale.id,404,'NOT_FOUND');
+  await first.denied(publicPath+'/applications',free?409:403,free?'INVALID_STATE':'NO_ENTITLEMENT',request);
   await first.logout();
-  await setClock(lab,at(1));await first.open('/experiences/'+campaign.id);
+  await setClock(lab,at(1));
+  if(free)await state('open'); // Verify the worker before any client refreshes the campaign.
+  await first.open('/experiences/'+campaign.id);
   await first.has('a[href^="/login?next="]');
   await first.check('document.querySelector(".p2-detail-photo img")?.naturalWidth>0','published photo');
   await first.sweep('published details');
@@ -203,8 +220,8 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   await first.login(true);await first.has('#application-form');
   assert.equal(await first.js('location.pathname'),'/experiences/'+campaign.id);
   await state('open');
-  await expect('SELECT state FROM sale_rights','consumed');
-  console.log('15 · changes, approval, zero promotion, scheduled → open');
+  if(!free)await expect('SELECT state FROM sale_rights','consumed');
+  console.log('15 · changes, approval, publication, scheduled → open');
 
   async function fillApplication(person,index){
     if(index){
@@ -353,13 +370,16 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   const decisionUrl='/admin/reviews/'+review.id+'/decision';
   const approval={decision:'approved',revision:2,experienced:true,mission:true,disclosed:true,reason:'미션 확인'};
   await admin.denied(decisionUrl,409,'INVALID_STATE',{...approval,revision:1});
-  await admin.open('/admin/orders?id='+sale.id);await admin.text('권리 사용');
+  if(!free){await admin.open('/admin/orders?id='+sale.id);await admin.text('권리 사용');}
   await admin.open('/admin/audit');await admin.has('.ac-main');
   await admin.open(desk);await move('completed');
   await admin.choose('캠페인 결과 보고서','summary');
   await admin.text('모집 1 · 신청 3(취소 1) · 선정 1 · 체험 완료 1');
   await admin.text('제출 1 · 승인 1 · 완료율 100% · 지급 스탬프 1');
   const reconcile=async()=>{
+    if(free)for(const table of ['commerce_quotes','sale_orders','sale_rights','sale_events','coupon_claims']){
+      assert.equal((await one('SELECT count(*)::int AS n FROM '+table)).n,0,table);
+    }
     await other.open('/business/campaigns');await other.has('.biz-environment');
     await other.denied(work,404,'NOT_FOUND');
     await other.denied(work+'/content-export',404,'NOT_FOUND');
@@ -395,7 +415,7 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
     await first.open('/my/stickerbook');await first.text('전체 수집 1/');
     assert.deepEqual(await one(`SELECT
       (SELECT count(*)::int FROM simulated_pg) pg,(SELECT count(*)::int FROM sale_payments) payments,
-      (SELECT sum(total)::int FROM sale_orders) revenue,
+      (SELECT COALESCE(sum(total),0)::int FROM sale_orders) revenue,
       (SELECT count(*)::int FROM sale_rights WHERE state='consumed') rights,
       (SELECT count(*)::int FROM review_decisions WHERE decision='approved') decisions,
       (SELECT count(*)::int FROM sale_events WHERE kind='consumed') consumed,
@@ -404,7 +424,7 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
       (SELECT count(*)::int FROM review_submissions) versions,(SELECT count(*)::int FROM user_stickers) stickers,
       (SELECT sum(amount)::int FROM stamp_ledger) balance,(SELECT count(*)::int FROM stamp_ledger) ledger,
       (SELECT count(*)::int FROM notifications WHERE kind IN ('stamps_awarded','sticker_awarded','review_approved')) alerts`),
-      {pg:0,payments:0,revenue:0,rights:1,decisions:1,consumed:1,applications:3,selected:1,approved:1,versions:2,stickers:1,balance:1,ledger:1,alerts:3});
+      {pg:0,payments:0,revenue:0,rights:free?0:1,decisions:1,consumed:free?0:1,applications:3,selected:1,approved:1,versions:2,stickers:1,balance:1,ledger:1,alerts:3});
   };
   await reconcile();
   console.log('15.5 · review v2, stamps, sticker, notifications and report');
@@ -416,8 +436,8 @@ test('KR 2 · six Chromium sessions, verified tenants, one campaign and persiste
   db=postgres(config(lab.env));
   await admin.login();await admin.open('/admin/members');await admin.has('[aria-label="가입 회원 목록"]');
   await brand.login();await brand.has('.biz-environment');await brand.text('다음 날 이어쓰기');
-  await brand.open('/account');await brand.has('[name=description]');
-  assert.equal(await brand.value('[name=description]'),'가상 작업실 설명');
+  await brand.open('/account');
+  await checkBrandProfile(); // A description meta tag can appear before the account form.
   await state('completed');await expect("SELECT count(*)::int FROM campaigns WHERE state='draft'",1);
   await first.login();await first.has('.rv-profile');
   await reconcile();

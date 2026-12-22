@@ -1,3 +1,4 @@
+import {freeRecruitment} from '../auth/managed';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, asKst, categories, channels, kinds, lines, localTime, timing, timeKeys, type Kind, type Meta } from '../phase02/model';
 import { Area, Field, Select } from '../phase02/forms';
@@ -153,7 +154,8 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
      <p>{String(preview.get('offer'))} · {String(preview.get('benefit'))}</p><p>{String(preview.get('mission'))}</p>
      <dl className="biz-values">{timeKeys.map(key=><div key={key}><dt>{timing[key]}</dt><dd>{String(preview.get(key)).replace('T',' ')} KST</dd></div>)}</dl>
      <p>광고·제공 사실과 비용 부담을 표시하고 솔직하게 작성해 주세요. 리뷰 승인 시 스탬프 {campaign?.stamps??1}개와 {meta.stickers.find(s=>s.id===(campaign?.sticker_id??meta.stickers[0]?.id))?.name} 스티커를 지급해요. 같은 스티커는 한 번만 수집해요.</p>
-     <p>검토 승인 후에도 견적과 주문, 별도 공개 요청이 필요해요. <Link target="_blank" rel="noopener" to="/business/services">서비스 구성과 예상 비용 확인</Link></p>
+     {(campaign?.free_recruitment??freeRecruitment)?<p>무료 모집입니다. 사업자 인증과 운영자 검토가 끝나면 캠페인 현황에서 공개하세요. 시작일 전에는 예약됩니다.</p>:
+     <p>검토 승인 후에도 견적과 주문, 별도 공개 요청이 필요해요. <Link target="_blank" rel="noopener" to="/business/services">서비스 구성과 예상 비용 확인</Link></p>}
    </div>}
    {message&&<p role="alert">{message}</p>}
    <div className="biz-actions">

@@ -14,7 +14,7 @@ const privateFile={flag:'wx',mode:0o600};
 const kst=iso=>new Date(Date.parse(iso)+9*3600000).toISOString().slice(0,16);
 
 export function checkHost(env){
-  if(Object.keys(env).some(k=>/^(DATABASE_|PGHOST|PGSERVICE|PGPORT|SUPABASE_|STAMPY_JOURNEY|TOSS_|RESEND_|APP_BASE_URL|PAYMENT_|AUTH_PROVIDER|EMAIL_PROVIDER|SESSION_SECRET|ENCRYPTION_KEY|COMPOSE_FILE|DOCKER_HOST|KAKAO_|NAVER_)/i.test(k)&&env[k])||
+  if(Object.keys(env).some(k=>/^(DATABASE_|PGHOST|PGSERVICE|PGPORT|SUPABASE_|STAMPY_JOURNEY|FREE_RECRUITMENT_ENABLED|TOSS_|RESEND_|APP_BASE_URL|PAYMENT_|AUTH_PROVIDER|EMAIL_PROVIDER|SESSION_SECRET|ENCRYPTION_KEY|COMPOSE_FILE|DOCKER_HOST|KAKAO_|NAVER_)/i.test(k)&&env[k])||
      [env.NODE_ENV,env.APP_ENV,env.STAMPY_ENV].some(v=>v&&!['test','development'].includes(v)))
     throw Error('외부 설정이 없는 새 터미널에서 실행하세요.');
 }
@@ -36,7 +36,7 @@ function localDocker(){
   if(!/^(unix|npipe):\/\//.test(docker(['context','inspect','--format','{{.Endpoints.docker.Host}}'])))
     throw Error('로컬 Docker 엔진만 사용할 수 있습니다.');
 }
-async function free(port,claim){
+async function ensurePortAvailable(port,claim){
   const probe=createServer(socket=>socket.destroy());
   try{probe.listen(port,'127.0.0.1');await once(probe,'listening')}
   catch{throw Error('이미 사용 중인 로컬 포트 '+port+' · 기존 프로세스를 확인하세요.')}
@@ -55,7 +55,7 @@ async function running(file){
 // must never both take ownership of the same persistent member environment.
 export async function claimRun({dir,port}){
   const file=dir+'/running';
-  await free(port,async()=>{
+  await ensurePortAvailable(port,async()=>{
     if(existsSync(file)&&await running(file))throw Error('이미 실행 중인 실습입니다.');
     const temp=file+'.'+randomUUID();
     await writeFile(temp,String(process.pid),privateFile);
@@ -76,7 +76,7 @@ export async function setClock(j,value){
   await rename(temp,file);
 }
 
-async function settings(j,name){
+async function settings(j,name,free=name==='free'){
   await mkdir(j.dir,{recursive:true,mode:0o700});
   const path=j.dir+'/keys.json';
   if(!existsSync(path)){
@@ -92,7 +92,8 @@ async function settings(j,name){
     DATABASE_URL:`postgresql://postgres:${password}@127.0.0.1:${j.pg}/stampy_test_journey`,
     SESSION_SECRET:session,ENCRYPTION_KEY:encryption,AUTH_PROVIDER:'supabase',SUPABASE_AUTH_URL:j.authUrl,
     EMAIL_PROVIDER:'outbox',SUPABASE_PUBLISHABLE_KEY:await sign('anon'),SUPABASE_SERVER_SECRET_KEY:await sign('service_role'),
-    ...(j.members?{PAYMENT_PROVIDER:'disabled',PAYMENT_MODE:'OFF',PAYMENT_ENABLED:'false'}:
+    ...(free?{FREE_RECRUITMENT_ENABLED:'true'}:{}),
+    ...(j.members||free?{PAYMENT_PROVIDER:'disabled',PAYMENT_MODE:'OFF',PAYMENT_ENABLED:'false'}:
       {PAYMENT_PROVIDER:'mock',PAYMENT_MODE:'MOCK',PAYMENT_ENABLED:'true'})};
   config(env);
   const compose=(...args)=>docker(['compose','-f','compose.journey.yaml','-p',project,...args],
@@ -101,20 +102,21 @@ async function settings(j,name){
   return {env,compose};
 }
 
-export async function journey({qa=false,owner=false,social=false,mockCard=false,members=false,beta=false,privateBeta=false}={}){
+export async function journey({qa=false,free=false,owner=false,social=false,mockCard=false,members=false,beta=false,privateBeta=false}={}){
+  if(free&&(members||beta||mockCard||social||privateBeta))throw Error('별도 무료 모집 환경을 사용하세요.');
   if(privateBeta&&(members||social||mockCard||beta))throw Error('초대 전용 환경 옵션을 확인하세요.');
   if(beta&&(members||social||mockCard))throw Error('제한 가입 실습은 이메일과 0원 주문으로만 운영합니다.');
   if(members&&(owner||social||mockCard))throw Error('회원 서버에서는 이메일 가입만 사용할 수 있습니다.');
   if(qa&&(social||mockCard))throw Error('소셜·모의 카드 실습은 수동 환경 전용입니다.');
   checkHost(process.env);
   localDocker();
-  const name=qa?(members?'members-qa-':'qa-')+key().slice(0,16):privateBeta?'beta':members?'members':'journey';
+  const name=qa?(members?'members-qa-':free?'free-qa-':'qa-')+key().slice(0,16):free?'free':privateBeta?'beta':members?'members':'journey';
   const j=journeyTarget(name);
   if(qa){
     await mkdir('.stampy-local',{mode:0o700,recursive:true});
     await mkdir(j.dir,{mode:0o700});
   }
-  const {env,compose}=await settings(j,name);
+  const {env,compose}=await settings(j,name,free);
   let running=false,children=[];
   const stopped=()=>children.some(p=>p.exitCode!==null||p.signalCode!==null);
   async function service(script){
@@ -131,12 +133,12 @@ export async function journey({qa=false,owner=false,social=false,mockCard=false,
     if(!ready)throw Error('실습 서비스 시작 실패 '+script+' · 인증 설정과 DB 연결을 확인하세요.');
   }
   async function start(){
-    await free(j.port);
+    await ensurePortAvailable(j.port);
     // A host crash can leave the two Compose services running. Only reuse
     // containers belonging to the saved local project, on their exact ports.
     const active=qa?[]:compose('ps','--status','running','--services').split(/\s+/);
     for(const [id,inside,port] of [['identity-db','5432',j.pg],['identity','9999',j.auth]]){
-      if(!active.includes(id))await free(port);
+      if(!active.includes(id))await ensurePortAvailable(port);
       else if(compose('port',id,inside)!=='127.0.0.1:'+port)throw Error('실습 포트 연결 불일치');
     }
     compose('up','-d','--wait','--wait-timeout','100','--no-recreate');
@@ -196,11 +198,13 @@ async function main([action,...args]){
     if(args.length)throw Error('회원 서버에는 추가 옵션을 사용할 수 없습니다.');
     action=action.slice('members-'.length);
   }
+  const free=action.startsWith('free-');
+  if(free)action=action.slice(5);
   const privateBeta=action.startsWith('beta-');
   if(privateBeta)action=action.slice(5);
-  const name=privateBeta?'beta':members?'members':'journey';
+  const name=free?'free':privateBeta?'beta':members?'members':'journey';
   const local=journeyTarget(name);
-  const stopCommand=privateBeta?'npm run beta:stop':members?'npm run members:stop':'npm run journey:stop';
+  const stopCommand=free?'npm run free:stop':privateBeta?'npm run beta:stop':members?'npm run members:stop':'npm run journey:stop';
   const [arg]=args;
   checkHost(process.env);
   const file=local.dir+'/running',signal=local.dir+'/stop';
@@ -233,9 +237,10 @@ async function main([action,...args]){
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{exit=true});
   try{
     await rm(signal,{force:true});
-    lab=await journey({members,privateBeta,beta:args.includes('--beta'),owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
+    lab=await journey({members,free,privateBeta,beta:args.includes('--beta'),owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
     lab.build();
     await lab.start();
+    if(free)console.log('무료 모집 · 사업자 인증과 검수 후 주문 없이 공개합니다. 결제 기능은 꺼져 있습니다.');
     if(args.includes('--beta'))console.log('제한 가입 실습 · 최고 관리자가 시스템·연동 상태에서 허용한 주소와 회원 유형만 새로 가입할 수 있습니다.');
     if(args.includes('--social'))console.log('소셜 로그인 실습 · 이 PC의 가상 계정만 사용합니다. 외부 로그인과 연동되지 않습니다.');
     if(args.includes('--mock-card'))console.log('모의 카드 결제 실습 · 카드 정보 입력과 실제 청구 없이 모집 1건의 주문·승인 절차를 확인합니다.');

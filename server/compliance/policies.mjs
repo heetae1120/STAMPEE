@@ -22,6 +22,15 @@ export async function signupReview(tx,versions){
     return {policy,ready:!!doc?.approved&&!/^(test|dev|draft)/i.test(doc.version)&&(!versions||versions[policy]===doc.version)};
   });
 }
+// Payment and refund terms do not govern a listing without a sale.
+export async function recruitmentPolicies(tx,hosted){
+  const names=['service','campaign','brand'];
+  const docs=await rows(tx,`SELECT DISTINCT ON(policy) policy,version,
+    approved_by IS NOT NULL AND created_by IS NOT NULL AS approved
+    FROM policy_versions WHERE ${effective} AND policy=ANY($1::text[]) ORDER BY policy,published_at DESC`,[names]);
+  if(docs.length!==names.length||hosted&&docs.some(d=>!d.approved||/^(test|dev|draft)/i.test(d.version)))return null;
+  return docs;
+}
 export async function signupPolicies(tx){
   const docs=(await catalog(tx)).filter(p=>['service','privacy','marketing'].includes(p.policy));
   requireThat(docs.length===3,'필수 정책을 확인할 수 없습니다.',503);

@@ -1,4 +1,4 @@
-import {practiceName} from './managed';
+import {practiceName,freeRecruitment} from './managed';
 import {Privacy} from '../compliance/Privacy';
 import {policyUrl,type Doc} from '../compliance/Common';
 import {StateView} from '../components/system';
@@ -241,7 +241,7 @@ function Signup({st,role}:{st:Status;role:ReturnType<typeof signupRole>}){
       <Link to="/signup">유형 변경</Link>
     </div>
     <p className="signup-guide">{business
-      ?st.privateBeta?(lab?'가입은 무료예요. 사업자 인증과 모집 검수를 거쳐 0원 주문으로 모집할 수 있어요.':'가입은 무료예요. 모집 공개는 사업자 인증과 모집 검수, 시험 주문이 모두 승인된 경우에만 가능해요.'):(members||lab)?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
+      ?freeRecruitment?'브랜드 가입과 모집은 무료예요. 사업자 인증과 운영자 검토를 거친 뒤 직접 공고를 공개할 수 있어요.':st.privateBeta?(lab?'가입은 무료예요. 사업자 인증과 모집 검수를 거쳐 0원 주문으로 모집할 수 있어요.':'가입은 무료예요. 모집 공개는 사업자 인증과 모집 검수, 시험 주문이 모두 승인된 경우에만 가능해요.'):(members||lab)?'브랜드 가입과 이 실습은 무료예요. 실제 모집은 건별 과금 예정이에요.':'브랜드 가입은 무료예요. 사업자 인증을 받은 후 모집 건별로 결제해요.'
       :'가입과 체험단 신청은 무료예요. 미션을 마치고 리뷰가 승인되면 스탬프와 스티커를 받아요.'}</p>
     {st.pending&&<PendingSocial provider={st.pending}/>}
     {st.localBeta&&<p className="notice">관리자가 허용한 @stampy.test 주소로 가입해 주세요. 가입 신청 후 이메일 인증이 필요해요.</p>}

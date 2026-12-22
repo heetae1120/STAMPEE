@@ -1,4 +1,5 @@
 
+import {publishFree} from './free-recruitment.mjs';
 import { admin } from './campaigns.mjs';
 import { one, notify } from './records.mjs';
 import { business, contacts, getDirectory, saveDirectory, verifyVenue } from './business-org.mjs';
@@ -62,6 +63,8 @@ export function registerBusinessRoutes(route){
   route('POST',/^\/business\/campaigns$/,({tx,actor,b})=>saveBusinessCampaign(tx,actor,b));
   route('GET',/^\/business\/campaigns\/([^/]+)$/,({tx,actor,m,query})=>campaignDetail(tx,actor,m[1],query));
   route('PATCH',/^\/business\/campaigns\/([^/]+)$/,({tx,actor,m,b})=>saveBusinessCampaign(tx,actor,b,m[1]));
+  // Owner only. Unmapped admin requests are deliberately denied.
+  route('POST',/^\/business\/campaigns\/([^/]+)\/publish-free$/,publishFree);
   route('POST',/^\/business\/campaigns\/([^/]+)\/submit$/,({tx,actor,m,b,now})=>submitForReview(tx,actor,m[1],b,now));
   route('POST',/^\/business\/campaigns\/([^/]+)\/clone$/,({tx,actor,m,b,now})=>cloneCampaign(tx,actor,m[1],b,now));
   route('POST',/^\/business\/campaigns\/([^/]+)\/candidates$/,({tx,actor,m,b})=>candidates(tx,actor,m[1],b));
