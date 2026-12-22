@@ -2,13 +2,17 @@
 
 ## 국내 상용화 8단계 · 외부 비공개 베타 준비
 
+[통합 검증과 8.5~11단계 구현 현황](docs/KR_MAIN_INTEGRATION.md) · [과거 소유자 전용 시험 기록](docs/KR_STAGE_8_REPORT.md)
+
+GitHub Pages에는 기존 D안 정적 데모를 유지한다. 서버 기능을 확인하려면 아래 실습을 실행한다. 저장소의 코드 통합은 외부 서비스 활성화나 운영 배포를 승인하지 않는다.
+
 [8단계 검증 결과](docs/KR_STAGE_8_RECHECK.md) · [정책 검토용 워드 파일](docs/BETA_POLICY_WORKSHEET.docx) · [운영자 결정표와 검토 문안](docs/BETA_POLICY_DRAFTS.md) · [외부 설정 순서](docs/EXTERNAL_SETUP_REQUIRED.md)
 
 현재 발신 도메인이 없고 운영 정책은 초안이다. 관리자의 **시스템·연동 상태 → 외부 초대 준비**에서 인증메일 집계와 정책 초안을 확인할 수 있다. 아래 실습은 개인 PC의 가상 수신함을 사용한다.
 
 **로컬 실습 가능 · 외부 초대와 배포 보류**. [7단계 재검증과 실행 명령](docs/KR_STAGE_7_RECHECK.md) · [6단계 이관과 복원](docs/KR_STAGE_6_RECHECK.md) · [세 역할로 직접 사용하기](docs/BETA_READINESS.md) · [변경 전후 PC와 모바일](docs/UI_UX_AUDIT.md#7단계-재검증) · [모바일 검사](docs/MOBILE_QA_REPORT.md)
 
-Node.js 24와 Docker Compose v2를 준비한다. `feature/kr-stage-8-private-beta-recheck` 작업 폴더에서 외부 서비스 설정이 없는 셸로 실행한다.
+Node.js 24와 Docker Compose v2를 준비한다. 통합본 작업 폴더에서 외부 서비스 설정이 없는 셸로 실행한다.
 
 ```sh
 npm ci
