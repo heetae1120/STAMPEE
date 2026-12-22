@@ -62,6 +62,8 @@ export function reviewedAuth(c,capability,review){
 }
 export function authorized(c,capability){
   if(['identity','signup','email'].includes(capability))return reviewedAuth(c,capability,identityRelease(c));
+  if(c.mode==='production'&&c.publicSocial&&capability==='evidence')
+    return authorized(c,'signup')&&evidence(releases.production.storage);
   if(c.mode==='staging'&&['social','evidence'].includes(capability)){
     const review=stageReview(c);
     return reviewedStage(c,review)&&(capability==='evidence'
@@ -102,6 +104,22 @@ export function paymentApproved(c){
 }
 export function stagingPaymentApproved(c,e){
   return reviewedStagePayment(c,e,stageReview(c));
+}
+// A separate production release pins each provider and the exact callback.
+export function reviewedPublicProvider(c,e,name,review){
+  if(!c.publicSocial||c.privateBeta||c.mode!=='production'||!['kakao','naver'].includes(name)||
+    c.origin!==c.target?.origin||c.origin==='https://stampy-staging.onrender.com'||
+    c.schema!=='stampy'||c.ssl!=='verify-full'||!matchesBetaProject(c)||
+    !reviewedAuth(c,'signup',review)||!evidence(review.storage)||!evidence(review.publicSocial))return false;
+  const app=review.social?.[name],prefix=name.toUpperCase();
+  return !!app&&evidence(app.callback)&&evidence(app.privacy)&&evidence(app.approval)&&
+    app.redirect===c.origin+'/api/v1/auth/callback/'+name&&
+    typeof app.clientId==='string'&&/^\S+$/.test(app.clientId)&&app.clientId===e[prefix+'_CLIENT_ID']&&
+    /^\S+$/.test(e[prefix+'_CLIENT_SECRET']||'')&&e[prefix+'_CLIENT_SECRET']!==app.clientId&&
+    (name!=='naver'||app.pkce===(e.NAVER_PKCE==='true'));
+}
+export function publicProviderApproved(c,e,name){
+  return reviewedPublicProvider(c,e,name,releases.production);
 }
 export function stagingSocialApproved(c,e,name){
   return reviewedSocial(c,e,name,releases.staging);

@@ -1,4 +1,4 @@
-import {stagingSocialApproved} from '../activation.mjs';
+import {publicProviderApproved,stagingSocialApproved} from '../activation.mjs';
 import * as oauth from 'oauth4webapi';
 import {callbacks} from '../providers.mjs';
 import {choice,requireThat} from '../validation.mjs';
@@ -34,7 +34,7 @@ export function social(c,e,sec,mock,trialMock=false){
   for(const [name,[issuer,authorize,token,profile]] of Object.entries(endpoints)){
     const prefix=name.toUpperCase();
     const id=e[prefix+'_CLIENT_ID'],secret=e[prefix+'_CLIENT_SECRET'];
-    const enabled=!trialEnabled&&(mock||stagingSocialApproved(c,e,name)&&id&&secret);
+    const enabled=!trialEnabled&&(mock||publicProviderApproved(c,e,name)||stagingSocialApproved(c,e,name)&&id&&secret);
     const diagnostic=name==='kakao'&&(mock||ownerCheckEnabled(c,e));
     if(!enabled&&!diagnostic)continue;
     const settings={
@@ -55,7 +55,7 @@ export function social(c,e,sec,mock,trialMock=false){
     const state=(flow?.prefix??'')+oauth.generateRandomState(),browser=random(),verifier=oauth.generateRandomCodeVerifier();
     const url=new URL(as.authorization_endpoint);
     url.search=new URLSearchParams({response_type:'code',client_id:client.client_id,redirect_uri:redirect,state});
-    if(flow||s?.social_verified_at){
+    if(flow||s){
       if(name==='kakao')url.searchParams.set('prompt','login');
       else url.searchParams.set('auth_type','reauthenticate');
     }
@@ -63,24 +63,33 @@ export function social(c,e,sec,mock,trialMock=false){
       url.searchParams.set('code_challenge_method','S256');
       url.searchParams.set('code_challenge',await oauth.calculatePKCECodeChallenge(verifier));
     }
-    await tx.query(`INSERT INTO oauth_flows(digest,browser,provider,session_id,verifier,expires_at)
-      VALUES($1,$2,$3,$4,$5,now()+interval '5 minutes')`,
-      [sec.digest(state),sec.digest(browser),flow?.provider??name,s?.sid,pkce?sec.encrypt(state,verifier):null]);
+    await tx.query(`INSERT INTO oauth_flows(digest,browser,provider,session_id,verifier,expires_at,link_account)
+      VALUES($1,$2,$3,$4,$5,now()+interval '5 minutes',$6)`,
+      [sec.digest(state),sec.digest(browser),flow?.provider??name,s?.sid,pkce?sec.encrypt(state,verifier):null,!!flow?.link]);
     sec.set(res,flow?.cookie??'flow',browser,300);
     return {url:url.href};
   }
-  const begin=(tx,res,name,s)=>start(tx,res,name,s,provider(name));
+  const begin=(tx,res,name,s,link=false)=>start(tx,res,name,s,provider(name),link?{link:true}:null);
   async function exchange(db,req,url,name){
     const settings=provider(name);
     forbidden(url.origin+url.pathname===settings.redirect && url.searchParams.getAll('state').length===1);
     const state=url.searchParams.get('state');
+    forbidden(/^[A-Za-z0-9_-]{20,128}$/.test(state));
     // Commit deletion even on denial, malformed upstream responses or timeout.
     const flow=await oneRow(db,`DELETE FROM oauth_flows WHERE digest=$1 AND browser=$2 AND provider=$3
       AND subject IS NULL AND expires_at>now() RETURNING *`,[sec.digest(state),sec.digest(sec.read(req,'flow')),name]);
     forbidden(flow);
+    const codes=url.searchParams.getAll('code');
+    if(codes.length){
+      forbidden(codes.length===1&&codes[0].length>0&&codes[0].length<=2048&&!url.searchParams.has('error'));
+      // A second browser or a new state must not redeem a previously seen code.
+      forbidden(await oneRow(db,`INSERT INTO auth_limits(digest,until_at,attempts)
+        VALUES ($1,now()+interval '15 minutes',1) ON CONFLICT DO NOTHING RETURNING attempts`,
+        [sec.digest('oauth-code:'+name+':'+codes[0])]));
+    }
     const result=await token(settings,url,name,flow);
     const subject=await readSubject(settings,name,result);
-    return {provider:name,subject,session:flow.session_id};
+    return {provider:name,subject,session:flow.session_id,link:flow.link_account};
   }
   const options=()=>({[oauth.allowInsecureRequests]:!!mock,signal:AbortSignal.timeout(7000)});
   async function token({as,client,redirect,secret},url,name,flow){

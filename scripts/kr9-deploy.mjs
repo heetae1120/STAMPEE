@@ -27,6 +27,7 @@ export async function inspectRelease(e,role,imageCommit){
   const issues=[...result.issues,...result.orders.filter(code=>code!=='TEST_GATEWAY')];
   const need=(ok,name)=>{if(!ok)issues.push(name)};
   for(const [key,value] of Object.entries(required))need(e[key]===value,key);
+  need(!e.PUBLIC_SOCIAL_SIGNUP_ENABLED||e.PUBLIC_SOCIAL_SIGNUP_ENABLED==='false','SOCIAL_ISOLATION');
   need(!Object.keys(e).some(key=>e[key]&&/^(TOSS_|KAKAO_CLIENT|NAVER_|STAMPY_JOURNEY|SUPABASE_AUTH_URL|ADMIN_INVITE_EMAIL|APPROVE_|STAGING_SOCIAL_INVITE)/.test(key)),'ISOLATED_SECRETS');
   need(/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(e.APP_BASE_URL)&&
        e.APP_BASE_URL!=='https://stampy-staging.onrender.com','BETA_ORIGIN');

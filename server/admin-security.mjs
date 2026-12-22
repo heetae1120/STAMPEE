@@ -9,21 +9,32 @@ export async function memberDirectory({ tx, actor, query }) {
   requirePermission(actor, 'privacy.manage');
   requireThat(actor.adminRoles.includes('SUPER_ADMIN'), '최고 관리자만 볼 수 있어요.', 403, 'FORBIDDEN');
   const role = choice(query.get('role') ?? 'all', 'role', ['all', 'business', 'reviewer']);
+  const detailed=query.has('channel');
+  const channel=choice(query.get('channel')??'all','channel',['all','email','kakao','naver','owner_trial','unknown']);
   const page = integer(Number(query.get('page') ?? 1), 'page', 1, 1_000_000);
   const size = 20;
   await access(tx, actor.id, 'members', 'privacy.members');
   const totals = await one(tx, `SELECT count(*) FILTER (WHERE role='business')::int AS business,
-    count(*) FILTER (WHERE role='reviewer')::int AS reviewer FROM members`);
+    count(*) FILTER (WHERE role='reviewer')::int AS reviewer FROM members
+      WHERE $1='all' OR signup_channel=$1`,[channel]);
+  const channels=detailed?(await tx.query(`SELECT m.signup_channel AS channel,count(*)::int AS total,
+    count(*) FILTER (WHERE a.created_at>=now()-interval '7 days')::int AS week
+    FROM members m JOIN accounts a ON a.id=m.account_id
+    WHERE m.role IN ('business','reviewer') AND ($1='all' OR m.role=$1)
+    GROUP BY m.signup_channel ORDER BY m.signup_channel`,[role])).rows:undefined;
   // Only read the masked address. Multiple organizations must not duplicate a signup.
   const { rows } = await tx.query(`WITH signups AS (
       SELECT m.account_id, m.role, a.created_at, m.status, m.verified_at IS NOT NULL AS verified,
+        ${detailed?`m.signup_channel,m.last_login,
+          ARRAY(SELECT provider FROM social_identities WHERE account_id=m.account_id
+            AND m.status<>'WITHDRAWN' ORDER BY provider) AS providers,`:''}
         m.onboarded_at IS NOT NULL AS onboarded,
         CASE WHEN m.status='WITHDRAWN' THEN NULL
           WHEN m.social_verified_at IS NOT NULL THEN '소셜 계정'
           WHEN strpos(m.email,'@')>3 THEN left(m.email,2)||'***@***'
           ELSE '***@***' END AS masked_email
       FROM members m JOIN accounts a ON a.id=m.account_id
-      WHERE m.role IN ('business','reviewer') AND ($1='all' OR m.role=$1)
+      WHERE m.role IN ('business','reviewer') AND ($1='all' OR m.role=$1) AND ($4='all' OR m.signup_channel=$4)
       ORDER BY a.created_at DESC, m.account_id DESC LIMIT $2 OFFSET $3
     )
     SELECT s.*, orgs.total AS organizations, orgs.verified AS verified_organizations
@@ -35,9 +46,9 @@ export async function memberDirectory({ tx, actor, query }) {
       LEFT JOIN verification_cases v USING(organization_id)
       WHERE b.account_id=s.account_id
     ) orgs ON s.role='business'
-    ORDER BY s.created_at DESC, s.account_id DESC`, [role, size, (page - 1) * size]);
+    ORDER BY s.created_at DESC, s.account_id DESC`, [role, size, (page - 1) * size,channel]);
   const total = role === 'all' ? totals.business + totals.reviewer : totals[role];
-  return { rows, totals, page, hasMore: page * size < total };
+  return { rows, totals, channels, page, hasMore: page * size < total };
 }
 
 // ---- Admin role management ----

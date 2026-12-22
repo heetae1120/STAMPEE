@@ -22,7 +22,7 @@ export function hostedOrigin(e){
      e.RENDER_EXTERNAL_URL==='https://'+host)return e.RENDER_EXTERNAL_URL;
 }
 export function isolatedInvitation(e){
-  return e.PUBLIC_SIGNUP_ENABLED==='false'&&e.SEARCH_INDEXING!=='enabled'&&
+  return e.PUBLIC_SIGNUP_ENABLED==='false'&&(!e.PUBLIC_SOCIAL_SIGNUP_ENABLED||e.PUBLIC_SOCIAL_SIGNUP_ENABLED==='false')&&e.SEARCH_INDEXING!=='enabled'&&
     !['KAKAO_ADMIN_TEST','KAKAO_OWNER_SIGNUP','KAKAO_TRIAL_CAMPAIGNS','TRANSACTION_SEND_ENABLED']
       .some(k=>e[k]==='true')&&!e.STAGING_SOCIAL_INVITE;
 }
@@ -81,13 +81,23 @@ export function config(e=process.env,{ownerInvite=false}={}) {
       ((ownerInvite||e.APPROVE_OWNER_INVITE||e.ADMIN_INVITE_EMAIL)&&!ownerSetup)||
       e.EMAIL_FROM?.trim().toLowerCase()==='onboarding@resend.dev'||e.AUTH_SEND_ENABLED!=='true'||!e.AUTH_TEST_RECIPIENTS))
     throw Error('Dedicated private beta configuration required');
+  const publicSocial=e.PUBLIC_SOCIAL_SIGNUP_ENABLED==='true';
+  if(e.PUBLIC_SOCIAL_SIGNUP_ENABLED!==undefined&&!['true','false'].includes(e.PUBLIC_SOCIAL_SIGNUP_ENABLED))
+    throw Error('Invalid public social setting');
+  if(publicSocial&&(mode!=='production'||privateBeta||!betaOff||e.PUBLIC_SIGNUP_ENABLED!=='true'||
+    e.EMAIL_FROM?.trim().toLowerCase()==='onboarding@resend.dev'||!/^([^@\s,]+)@[^@\s,]+\.[a-z]{2,}$/i.test(e.EMAIL_FROM||'')||
+    (e.NAVER_PKCE!==undefined&&!['true','false'].includes(e.NAVER_PKCE))||
+    e.AUTH_SEND_ENABLED!=='true'||e.FREE_RECRUITMENT_ENABLED!=='true'||selected.EMAIL!=='resend'||
+    selected.STORAGE!=='supabase'||e.EVIDENCE_STORAGE_APPROVED!=='true'||e.STAGING_SOCIAL_INVITE||
+    [e.KAKAO_OWNER_SIGNUP,e.KAKAO_ADMIN_TEST,e.KAKAO_TRIAL_CAMPAIGNS].includes('true')))
+    throw Error('Dedicated public social release required');
   const freeRecruitment=e.FREE_RECRUITMENT_ENABLED==='true';
   if(e.FREE_RECRUITMENT_ENABLED&&!['true','false'].includes(e.FREE_RECRUITMENT_ENABLED))
     throw Error('Invalid free recruitment setting');
   if(freeRecruitment&&(!betaOff||e.PAYMENT_MODE!=='OFF'||Object.keys(e).some(k=>k.startsWith('TOSS_')&&e[k])||
-      selected.AUTH!=='supabase'||!(privateBeta||mode==='test'&&selected.EMAIL==='outbox')))
+      selected.AUTH!=='supabase'||!(publicSocial||privateBeta||mode==='test'&&selected.EMAIL==='outbox')))
     throw Error('Free recruitment requires isolated membership with payments off');
-  return {freeRecruitment,evidenceApproved:e.EVIDENCE_STORAGE_APPROVED==='true',privateBeta,journey:localJourney(e),mode,hosted,origin,port,max,ssl,url,selected,schema,target,
+  return {publicSocial,freeRecruitment,evidenceApproved:e.EVIDENCE_STORAGE_APPROVED==='true',privateBeta,journey:localJourney(e),mode,hosted,origin,port,max,ssl,url,selected,schema,target,
     mapKey:selected.MAP==='naver'?e.NAVER_MAP_CLIENT_ID||'':'',
     location:mode==='test'?'memory://':e.STAMPY_DB_DIR||'.stampy-local/pgdata'};
 }

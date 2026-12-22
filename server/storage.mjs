@@ -98,7 +98,7 @@ export function evidenceStorage(c,e,root=(c.journey?.dir??'.stampy-local')+'/pri
       idPath(id);
       // A private beta bucket may have changed since the last request. Preserve
       // deletion for already tombstoned files even if visibility has changed.
-      if(c.privateBeta&&method!=='DELETE')await checkBucket();
+      if((c.privateBeta||c.publicSocial)&&method!=='DELETE')await checkBucket();
       const res=await transport(project+'/storage/v1/object/'+bucket+'/evidence/'+id,{
         method,body,headers:{...headers,'Content-Type':'application/octet-stream'},
         redirect:'error',signal:AbortSignal.timeout(8000)});

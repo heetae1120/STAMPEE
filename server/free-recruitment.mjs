@@ -1,5 +1,5 @@
 import {entitlement,reviewedListing} from './compliance/campaigns.mjs';
-import {privateBetaApproved} from './activation.mjs';
+import {privateBetaApproved,authorized} from './activation.mjs';
 import {recruitmentPolicies} from './compliance/policies.mjs';
 import {paused} from './measurement.mjs';
 import {requireThat,uuid} from './validation.mjs';
@@ -8,7 +8,8 @@ import {one,audit} from './records.mjs';
 export function freeEnabled(tx){
   const c=tx.runtime;
   return c?.freeRecruitment===true&&tx.gateway?.mode==='OFF'&&
-    (tx.mode==='test'&&!c.hosted||tx.mode==='staging'&&c.hosted&&privateBetaApproved(c));
+    (tx.mode==='test'&&!c.hosted||tx.mode==='staging'&&c.hosted&&privateBetaApproved(c)||
+      tx.mode==='production'&&c.publicSocial&&authorized(c,'evidence'));
 }
 
 // The immutable review snapshot is the only authority for a free listing.

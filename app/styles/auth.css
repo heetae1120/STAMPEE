@@ -149,3 +149,18 @@
 .auth-box .auth-method {padding-inline-start:var(--s-3);border-inline-start:3px solid var(--grape)}
 .auth-box .auth-progress{font-size:var(--fs-14);font-weight:700;color:var(--grape-d)}
 .auth-box .auth-row{flex-wrap:wrap}
+
+.auth-social .btn:has(.naver-login) {
+  background: #fff; color: #1e1e1e; padding: 0; border: 1px solid #aaa; box-shadow: none;
+  border-radius: 6px; min-height: 46px; width: 100%;
+}
+.naver-login { position: relative; display: block; width: 100%; padding: 0 2rem; font-weight: 700; font-size: var(--fs-16); }
+.naver-login i {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px;
+  background: #03c75a; mask: url("../../assets/icons/naver.svg") center / contain no-repeat;
+}
+@media (max-width: 760px) {
+  body:has(.auth-box) .tabbar { position: static; }
+  body:has(.auth-box) main { padding-bottom: var(--s-4); }
+}
+.auth-all { padding-block: var(--s-2); border-bottom: 1px solid var(--line); font-weight: 700; }

@@ -31,7 +31,7 @@ export function Marketing(){
 }
 const mailStates:Record<string,string>={held:'발송 보류',queued:'발송 대기',sending:'처리 중',accepted:'접수',
  delivered:'수신 서버 도착',failed:'실패',unknown:'접수 불명',bounced:'반송',suppressed:'발송 제한',cancelled:'취소'};
-const areas={signup:'가입·인증',recruitment:'모집 처리',application:'신청',web:'웹 서버',worker:'작업자'};
+const areas={kakao:'카카오 인증',naver:'네이버 인증',login:'이메일 로그인',signup:'가입·인증',recruitment:'모집 처리',application:'신청',web:'웹 서버',worker:'작업자'};
 const reasons={rejected:'요청 거절',limited:'횟수 제한',paused:'접수 중지',unavailable:'연결·서비스 지연',internal:'처리 오류'};
 const services={identity:'회원 인증',storage:'비공개 증빙',mail:'인증메일'};
 const connection={blocked:'차단',local:'로컬 전용',startup:'서버 시작 시 확인',configured:'설정됨 · 연결 검증 필요'};

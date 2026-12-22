@@ -176,6 +176,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
               const card=lab.mockCard===true&&runtime.gateway?.mode==='MOCK'?' data-mock-card="true"':'';
               html=html.replace('<head>',`<head><meta name="stampy-journey" content="${campaignTime(lab,clock().toISOString())}"${card}>`);
             }
+            if(lab?.social)html=html.replace('<head>','<head><meta name="stampy-social-lab" content="yes">');
             if(runtime?.freeRecruitment)html=html.replace('<head>','<head><meta name="stampy-free-recruitment" content="yes">');
             if(runtime?.privateBeta){
               res.setHeader('X-Robots-Tag','noindex, nofollow');

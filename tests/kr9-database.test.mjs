@@ -184,13 +184,13 @@ async function records(db,legacy=false){
   }
   return snapshot;
 }
-test('KR9 · 034→035→036 기존 유료 공고·신청·주문·보상과 회원·관리자·카카오 이력 보존, 별도 DB 복원',async t=>{
+test('KR9 · 034→035→036→037→038 기존 유료 공고·신청·주문·보상과 회원·관리자·카카오 이력 보존, 별도 DB 복원',async t=>{
   const db=await database(t,'existing');
   await migrate(db,through(34));
   await db.exec(fixture);
   const before=await records(db,true),admin=await loadAdminAccess(db,'admin');
   assert.equal(admin.permissions.length,54);
-  for(const n of [35,36]){
+  for(const n of [35,36,37]){
     await assert.rejects(migrate(db,check),new RegExp('Pending migration: '+files[n-1]));
     await migrate(db,through(n));
     assert.deepEqual(await versions(db),files.slice(0,n));
@@ -199,7 +199,13 @@ test('KR9 · 034→035→036 기존 유료 공고·신청·주문·보상과 회
   assert.deepEqual((await db.query('SELECT item_version FROM reward_redemptions')).rows,[{item_version:null}]);
   assert.deepEqual((await db.query('SELECT free_recruitment,free_review_version FROM campaigns')).rows,
     [{free_recruitment:false,free_review_version:null}]);
+  await assert.rejects(migrate(db,check),/Pending migration: 038/);
   await migrate(db,stage);
+  const updated=await records(db,true);
+  assert.deepEqual((await db.query("SELECT account_id,signup_channel FROM members ORDER BY 1")).rows.map(x=>[x.account_id,x.signup_channel]),
+    [['admin','email'],['other','email'],['owner','owner_trial'],['reader','owner_trial']]);
+  updated.members=(await db.query("SELECT (to_jsonb(m)-'signup_channel')::text AS row FROM members m ORDER BY 1")).rows.map(m=>m.row);
+  assert.deepEqual(updated,before);
   await db.exec(grants);
   await runtime(db,checkIsolation);
   const original=await records(db);

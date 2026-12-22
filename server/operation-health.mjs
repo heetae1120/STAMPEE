@@ -4,7 +4,8 @@ import {log} from './security.mjs';
 
 // Fixed vocabulary only. No URLs, provider text, account IDs or IP addresses in the DB.
 export function failureSeries(method,path,status,code){
-  const scope=method==='POST'&&/^\/auth\/(signup|verify|resend)$/.test(path)?'signup':
+  const scope=method==='POST'&&path==='/auth/login'?'login':
+    method==='POST'&&/^\/auth\/(signup|verify|resend)$/.test(path)?'signup':
     method==='POST'&&/^\/campaigns\/[^/]+\/applications$/.test(path)?'application':
     ['POST','PATCH'].includes(method)&&/^\/(business|manage)\/campaigns(\/|$)/.test(path)?'recruitment':
     status>=500?'web':null;

@@ -8,8 +8,10 @@ import {profile} from './helpers/journey.mjs';
 import {readFile} from 'node:fs/promises';
 import {info} from './helpers/compliance.mjs';
 
-for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free recruitment without commerce':'KR 2 · six Chromium sessions, verified tenants, one campaign and persistent awards',async t=>{
-  const lab=await journey({qa:true,owner:true,free});
+import {socialMember,checkSuspension} from './helpers/kr10.mjs';
+
+for(const [free,social] of [[true,true],[true,false],[false,false]])test(social?'KR 10 · social registration through free recruitment, moderation and recovery':free?'KR 8.5 · six Chromium sessions, free recruitment without commerce':'KR 2 · six Chromium sessions, verified tenants, one campaign and persistent awards',async t=>{
+  const lab=await journey({qa:true,owner:true,free,socialLab:social});
   assert.equal(lab.env.PAYMENT_MODE,free?'OFF':'MOCK');
   let db;
   t.after(async()=>{await db?.close();await lab.dispose()});
@@ -23,6 +25,13 @@ for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free 
     ['owner','studio','workshop','paper','ink','brush'].map((name,i)=>profile(t,lab,name,[1440,390,1024,375,1440,430][i])));
   await admin.enroll();
   console.log('14.5 · owner and TOTP');
+  if(social){
+    socialMember(brand,'kakao',1,'studio');
+    socialMember(other,'naver',1,'workshop');
+    socialMember(first,'naver',2,'paper');
+    socialMember(second,'kakao',2,'ink');
+    socialMember(third,'naver',3,'brush');
+  }
   await brand.signup(true,'가상담당',true);
   await brand.open('/account');
   await brand.submit('brand-profile',{description:'가상 작업실 설명'});
@@ -30,6 +39,7 @@ for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free 
     'document.querySelector("[data-action=brand-profile] input[name=description]")?.value==="가상 작업실 설명"','brand profile');
   await checkBrandProfile();
   await expect('SELECT COUNT(*)::int FROM brand_profiles',1);
+  if(social)await checkSuspension(admin,brand);
   await other.signup(true,'다른담당');
   await first.signup(false,'종이수집');
   await second.signup(false,'잉크수집');
@@ -54,7 +64,8 @@ for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free 
   const dates={recruit_start:at(1),recruit_end:at(2),announce_at:at(3),experience_start:at(4),experience_end:at(5),review_due:at(6)};
   const state=s=>expect("SELECT state FROM campaigns WHERE title='종이 산책단'",s);
   const next=()=>brand.choose('다음 단계');
-  async function draft(name,back=false){
+  async function draft(name,back=false,editor=brand){
+    const brand=editor,next=()=>editor.choose('다음 단계');
     await brand.open('/business/campaigns/new');
     if(back){
       await brand.has('.biz-cover input[type=file]');
@@ -94,6 +105,13 @@ for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free 
   const campaign=await one('SELECT id,recruit_start,review_due FROM campaigns');
   assert.equal(campaign.recruit_start.toISOString(),new Date(at(1)+'+09:00').toISOString());
   await draft('다음 날 이어쓰기');
+  if(social){
+    await other.open('/business/brands');
+    await other.fields({name:'네이버 실습',category:'cafe',offering:'원고'},'section.biz-panel');
+    await other.choose('등록');await other.text('네이버 실습');
+    await draft('네이버 브랜드 기록',false,other);
+    await other.logout();await other.login();await other.open('/business/campaigns');await other.text('네이버 브랜드 기록');
+  }
   await brand.logout();await brand.login();await brand.has('.biz-environment');
   console.log('15 · unverified drafts, history, UTC storage');
   const work='/business/campaigns/'+campaign.id;
@@ -237,7 +255,11 @@ for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free 
   await first.sweep('published details');
   assert.equal(await first.js("performance.getEntriesByType('resource').some(e=>e.name.endsWith('/api/v1/me'))"),false);
   await first.choose('로그인 후 신청','a');
-  await first.login(true);await first.has('#application-form');
+  await first.login(true);
+  if(social){
+    await first.open('/experiences');await first.choose(title,'a');
+  }
+  await first.has('#application-form');
   assert.equal(await first.js('location.pathname'),'/experiences/'+campaign.id);
   await state('open');
   if(!free)await expect('SELECT state FROM sale_rights','consumed');
@@ -322,6 +344,7 @@ for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free 
   await admin.denied(manage+'/selection',409,'QUOTA_FULL',{ids:[rejected.split('/').at(-1)],status:'selected',reason:'초과 검수'});
   await expect("SELECT count(*)::int FROM applications WHERE status='selected'",1);
   await select('잉크수집','reserve');
+  if(social){await second.logout();await second.login()}
   await second.open(rejected);await second.text('예비 선정');
   await select('잉크수집','excluded');
   await second.open(rejected);await second.text('선정 제외');
@@ -458,7 +481,7 @@ for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free 
   await brand.login();await brand.has('.biz-environment');await brand.text('다음 날 이어쓰기');
   await brand.open('/account');
   await checkBrandProfile(); // A description meta tag can appear before the account form.
-  await state('completed');await expect("SELECT count(*)::int FROM campaigns WHERE state='draft'",1);
+  await state('completed');await expect("SELECT count(*)::int FROM campaigns WHERE state='draft'",social?2:1);
   await first.login();await first.has('.rv-profile');
   await reconcile();
   await Promise.all(people.map(p=>p.park()));

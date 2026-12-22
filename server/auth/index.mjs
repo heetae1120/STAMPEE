@@ -15,6 +15,7 @@ import {signupPolicies,signupReview,reaccept} from '../compliance/policies.mjs';
 import {access} from '../compliance/common.mjs';
 import {security,forbidden,needed,recent,oneRow,sessionProvider} from './security.mjs';
 import {identityProvider,deny} from './provider.mjs';
+import {recordFailure} from '../operation-health.mjs';
 import {social} from './social.mjs';
 import {trialBoard,pairTrial} from '../trial-campaigns.mjs';
 import {address,password,register,links,findMember,onboard,withdraw,preferences,details,impacts} from './accounts.mjs';
@@ -76,10 +77,10 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
   // A real provider in staging is restricted to invited testers. A social ticket
   // proves the provider identity only, never ownership of an email address.
   const socialSignup=oauth.enabled.length>0 && (c.hosted
-    ? c.mode==='staging' && authorized(c,'social') && /^[a-f0-9]{64}$/.test(env.STAGING_SOCIAL_INVITE||'')
+    ? c.publicSocial || c.mode==='staging' && authorized(c,'social') && /^[a-f0-9]{64}$/.test(env.STAGING_SOCIAL_INVITE||'')
     : c.mode==='test' && !!mock);
   function checkInvite(code){
-    if(!c.hosted)return;
+    if(!c.hosted||c.publicSocial)return;
     forbidden(typeof code==='string' && /^[a-f0-9]{64}$/.test(code) &&
       timingSafeEqual(Buffer.from(code),Buffer.from(env.STAGING_SOCIAL_INVITE)));
   }
@@ -96,9 +97,9 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
     await tx.exec('INSERT INTO identity_runtime DEFAULT VALUES ON CONFLICT DO NOTHING');
     // Do not resurrect social-only sessions when a disabled provider returns.
     await tx.query(`DELETE FROM login_sessions l USING members m WHERE m.account_id=l.account_id
-      AND m.social_verified_at IS NOT NULL AND NOT EXISTS (
+      AND ((l.login_provider IS NOT NULL AND l.login_provider<>ALL($1::text[])) OR (m.social_verified_at IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM social_identities i WHERE i.account_id=l.account_id AND ${sessionProvider}=ANY($1::text[])
-      )`,[sessions]);
+      )))`,[sessions]);
     for(const {id} of STICKERS)await tx.query('INSERT INTO sticker_defs VALUES($1) ON CONFLICT DO NOTHING',[id]);
   });
 
@@ -159,7 +160,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
         if(identity.session){
           full(s,!!s?.social_verified_at);
           forbidden(identity.session===s.sid&&s.role!=='admin');
-          if(s.social_verified_at){
+          if(s.social_verified_at&&!identity.link){
             reauth=true;
             forbidden(await oneRow(tx,`SELECT 1 FROM social_identities WHERE account_id=$1 AND provider=$2
               AND subject=$3 FOR UPDATE`,[s.account_id,identity.provider,identity.subject]));
@@ -167,6 +168,8 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
             await sec.rotate(tx,req,res,s,s.organization_id,false,true);
             return '/account?reauth=1';
           }
+          forbidden(identity.link&&!s.pending.length&&!privateTrial.isMember(s));
+          if(s.social_verified_at)await reauthenticate(s);
           await oauth.link(tx,s.account_id,identity);
           await audit(tx,s.account_id,null,'social.link',providerName,'연결 확인');
           await sec.rotate(tx,req,res,s,s.organization_id);
@@ -180,12 +183,15 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
           return '/signup';
         }
         forbidden(row.role!=='admin');
+        row.login_provider=providerName;
         await signIn(tx,req,res,row);
         return row.onboarded_at?(row.role==='business'?'/business':'/my'):'/onboarding';
       });
     }catch(error){
       res.removeHeader('Set-Cookie');
       sec.set(res,'flow');
+      if(error.code!=='SOCIAL_CANCELLED'&&['kakao','naver'].includes(providerName))
+        await recordFailure(db,c.mode,{scope:providerName,category:error.name==='TimeoutError'?'unavailable':'rejected'});
       const path=reauth?'/account':'/login';
       location=path+'?social='+(error.code==='SOCIAL_CANCELLED'?'cancelled':'error');
     }
@@ -253,9 +259,9 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
       if(action==='status'){
         const signupEnabled=!privateTrial.enabled&&await signupReady(tx,c,env)&&!await paused(tx,'signup');
         const {docs,version}=signupEnabled?await signupPolicies(tx):{};
-        return {user:status(s),freeRecruitment:c.freeRecruitment||undefined,resumeSignup:!s&&signupEnabled&&sec.read(req,'joining')==='verify'||undefined,privateBeta:c.privateBeta||undefined,localBeta:localBeta(c)||undefined,signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
+        return {user:status(s),freeRecruitment:c.freeRecruitment||undefined,resumeSignup:!s&&signupEnabled&&sec.read(req,'joining')==='verify'||undefined,privateBeta:c.privateBeta||undefined,localBeta:localBeta(c)||undefined,signupEnabled,socialSignupEnabled:socialSignup&&signupEnabled,inviteRequired:c.hosted&&!c.publicSocial&&socialSignup,sandbox:!c.hosted,providers:oauth.enabled,pending:(await oauth.pending(tx,req))?.provider,
           // Display hint only. The storage adapter and organization checks still guard every operation.
-          betaEvidence:c.privateBeta&&s?.role==='business'&&s.owner&&vault.objects.configured||undefined,
+          betaEvidence:(c.privateBeta||c.publicSocial)&&s?.role==='business'&&s.owner&&vault.objects.configured||undefined,
           trialEntry:privateTrial.enabled&&!s&&!await paused(tx,'signup')||undefined,
           trialCampaigns:boardMember(s)||undefined,
           trialMember:privateTrial.isMember(s)||undefined,kakaoTrial:await privateTrial.status(tx,req,s),
@@ -283,6 +289,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
           const {id,member}=await register(tx,b,{...identity,socialOnly:true},provider);
           await bindTracking(tx,req,id);
           await conversion(tx,id,member.role==='business'?'business_signup_complete':'sign_up_complete',{key:'verified'});
+          member.login_provider=identity.provider;
           return signIn(tx,req,res,member);
         }
         if(c.hosted)requireThat(permittedRecipient(c,env,address(b.email)),'가입 대상 주소를 확인해 주세요.',403,'MAIL_SCOPE');
@@ -344,7 +351,11 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
         if(s){
           full(s,!!s.social_verified_at);
           forbidden(s.role!=='admin');
-          if(s.social_verified_at){
+          if(s.social_verified_at&&b.link===true){
+            forbidden(!privateTrial.isMember(s)&&!s.pending.length&&!b.reauth);
+            await reauthenticate(s);
+            forbidden(!await oneRow(tx,'SELECT 1 FROM social_identities WHERE account_id=$1 AND provider=$2',[s.account_id,b.provider]));
+          }else if(s.social_verified_at){
             forbidden(b.reauth===true&&!b.link&&await oneRow(tx,
               'SELECT 1 FROM social_identities WHERE account_id=$1 AND provider=$2',[s.account_id,b.provider]));
             await tx.query('UPDATE login_sessions SET social_reauth_at=NULL WHERE id=$1',[s.sid]);
@@ -357,11 +368,11 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
             await provider.check(s,b.password);
           }
         }else forbidden(!b.link&&!b.reauth);
-        return oauth.begin(tx,res,b.provider,s);
+        return oauth.begin(tx,res,b.provider,s,b.link===true);
       }
       needed(s);
       const id=s.account_id;
-      if(s.social_verified_at&&['password','email','change','unlink','team','join'].includes(action))forbidden(false);
+      if(s.social_verified_at&&['password','email','change','team','join'].includes(action))forbidden(false);
       if(action==='reconsent')return reaccept(tx,s,b);
       const rights=['account','impact','withdraw','logout-all','revoke','preferences'].includes(action);
       if(s.pending.length&&!rights)forbidden(false);
@@ -441,8 +452,13 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
         }
         if(action==='unlink'){
           const name=choice(b.provider,'provider',['kakao','naver']);
-          await tx.query('DELETE FROM social_identities WHERE account_id=$1 AND provider=$2',[id,name]);
-          await audit(tx,id,null,'social.unlink',name,'비밀번호 확인');
+          forbidden(s.role!=='admin'&&!privateTrial.isMember(s));
+          // load() holds a member lock. Concurrent removals cannot both pass.
+          if(s.social_verified_at)requireThat(await oneRow(tx,
+            'SELECT 1 FROM social_identities WHERE account_id=$1 AND provider<>$2 AND provider=ANY($3::text[])',
+            [id,name,oauth.enabled]),'사용할 수 있는 로그인 수단을 하나 이상 남겨 주세요.',409,'LAST_LOGIN');
+          forbidden(await oneRow(tx,'DELETE FROM social_identities WHERE account_id=$1 AND provider=$2 RETURNING provider',[id,name]));
+          await audit(tx,id,null,'social.unlink',name,s.social_verified_at?'소셜 본인 확인':'비밀번호 확인');
         }
         if(action==='withdraw')forbidden(b.confirm===true);
         if(action==='withdraw')await stopTracking(tx,id);

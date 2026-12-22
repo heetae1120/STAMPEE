@@ -14,7 +14,7 @@ const privateFile={flag:'wx',mode:0o600};
 const kst=iso=>new Date(Date.parse(iso)+9*3600000).toISOString().slice(0,16);
 
 export function checkHost(env){
-  if(Object.keys(env).some(k=>/^(DATABASE_|PGHOST|PGSERVICE|PGPORT|SUPABASE_|STAMPY_JOURNEY|FREE_RECRUITMENT_ENABLED|TOSS_|RESEND_|APP_BASE_URL|PAYMENT_|AUTH_PROVIDER|EMAIL_PROVIDER|SESSION_SECRET|ENCRYPTION_KEY|COMPOSE_FILE|DOCKER_HOST|KAKAO_|NAVER_)/i.test(k)&&env[k])||
+  if(Object.keys(env).some(k=>/^(DATABASE_|PGHOST|PGSERVICE|PGPORT|SUPABASE_|STAMPY_JOURNEY|PUBLIC_SOCIAL_SIGNUP_ENABLED|FREE_RECRUITMENT_ENABLED|TOSS_|RESEND_|APP_BASE_URL|PAYMENT_|AUTH_PROVIDER|EMAIL_PROVIDER|SESSION_SECRET|ENCRYPTION_KEY|COMPOSE_FILE|DOCKER_HOST|KAKAO_|NAVER_)/i.test(k)&&env[k])||
      [env.NODE_ENV,env.APP_ENV,env.STAMPY_ENV].some(v=>v&&!['test','development'].includes(v)))
     throw Error('외부 설정이 없는 새 터미널에서 실행하세요.');
 }
@@ -76,7 +76,7 @@ export async function setClock(j,value){
   await rename(temp,file);
 }
 
-async function settings(j,name,free=name==='free'){
+async function settings(j,name,free=j.free){
   await mkdir(j.dir,{recursive:true,mode:0o700});
   const path=j.dir+'/keys.json';
   if(!existsSync(path)){
@@ -102,7 +102,8 @@ async function settings(j,name,free=name==='free'){
   return {env,compose};
 }
 
-export async function journey({qa=false,free=false,owner=false,social=false,mockCard=false,members=false,beta=false,privateBeta=false}={}){
+export async function journey({qa=false,free=false,socialLab=false,owner=false,social=false,mockCard=false,members=false,beta=false,privateBeta=false}={}){
+  if(socialLab)free=true;
   if(free&&(members||beta||mockCard||social||privateBeta))throw Error('별도 무료 모집 환경을 사용하세요.');
   if(privateBeta&&(members||social||mockCard||beta))throw Error('초대 전용 환경 옵션을 확인하세요.');
   if(beta&&(members||social||mockCard))throw Error('제한 가입 실습은 이메일과 0원 주문으로만 운영합니다.');
@@ -110,7 +111,7 @@ export async function journey({qa=false,free=false,owner=false,social=false,mock
   if(qa&&(social||mockCard))throw Error('소셜·모의 카드 실습은 수동 환경 전용입니다.');
   checkHost(process.env);
   localDocker();
-  const name=qa?(members?'members-qa-':free?'free-qa-':'qa-')+key().slice(0,16):free?'free':privateBeta?'beta':members?'members':'journey';
+  const name=qa?(socialLab?'social-qa-':members?'members-qa-':free?'free-qa-':'qa-')+key().slice(0,16):socialLab?'social':free?'free':privateBeta?'beta':members?'members':'journey';
   const j=journeyTarget(name);
   if(qa){
     await mkdir('.stampy-local',{mode:0o700,recursive:true});
@@ -124,7 +125,7 @@ export async function journey({qa=false,free=false,owner=false,social=false,mock
     if(script==='scripts/journey-server.mjs'){
       if(beta)args.push('--beta');
       if(privateBeta)args.push('--private-beta');
-      if(social)args.push('--social');
+      if(social||socialLab)args.push('--social');
       if(mockCard)args.push('--mock-card');
     }
     const p=fork(script,args,{env:{...process.env,...env},execArgv:[],stdio:['ignore','ignore','ignore','ipc']});
@@ -198,13 +199,15 @@ async function main([action,...args]){
     if(args.length)throw Error('회원 서버에는 추가 옵션을 사용할 수 없습니다.');
     action=action.slice('members-'.length);
   }
+  const socialLab=action.startsWith('social-');
+  if(socialLab)action=action.slice(7);
   const free=action.startsWith('free-');
   if(free)action=action.slice(5);
   const privateBeta=action.startsWith('beta-');
   if(privateBeta)action=action.slice(5);
-  const name=free?'free':privateBeta?'beta':members?'members':'journey';
+  const name=socialLab?'social':free?'free':privateBeta?'beta':members?'members':'journey';
   const local=journeyTarget(name);
-  const stopCommand=free?'npm run free:stop':privateBeta?'npm run beta:stop':members?'npm run members:stop':'npm run journey:stop';
+  const stopCommand=socialLab?'npm run social:stop':free?'npm run free:stop':privateBeta?'npm run beta:stop':members?'npm run members:stop':'npm run journey:stop';
   const [arg]=args;
   checkHost(process.env);
   const file=local.dir+'/running',signal=local.dir+'/stop';
@@ -237,12 +240,12 @@ async function main([action,...args]){
   for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{exit=true});
   try{
     await rm(signal,{force:true});
-    lab=await journey({members,free,privateBeta,beta:args.includes('--beta'),owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
+    lab=await journey({members,free,socialLab,privateBeta,beta:args.includes('--beta'),owner:args.includes('--owner'),social:args.includes('--social'),mockCard:args.includes('--mock-card')});
     lab.build();
     await lab.start();
     if(free)console.log('무료 모집 · 사업자 인증과 검수 후 주문 없이 공개합니다. 결제 기능은 꺼져 있습니다.');
     if(args.includes('--beta'))console.log('제한 가입 실습 · 최고 관리자가 시스템·연동 상태에서 허용한 주소와 회원 유형만 새로 가입할 수 있습니다.');
-    if(args.includes('--social'))console.log('소셜 로그인 실습 · 이 PC의 가상 계정만 사용합니다. 외부 로그인과 연동되지 않습니다.');
+    if(socialLab||args.includes('--social'))console.log('소셜 로그인 실습 · 이 PC의 가상 계정만 사용합니다. 외부 로그인과 연동되지 않습니다.');
     if(args.includes('--mock-card'))console.log('모의 카드 결제 실습 · 카드 정보 입력과 실제 청구 없이 모집 1건의 주문·승인 절차를 확인합니다.');
     console.log((members?'STAMPY 회원 서버 · 이메일 인증은 비공개 파일로 전달합니다.':'STAMPY 로컬 실습 · 외부 발송과 실결제 없음')+
       '\n'+lab.origin+'/signup\n'+lab.origin+'/login\n비공개 수신함 파일 '+lab.dir+'/start.html\n종료는 '+stopCommand);
