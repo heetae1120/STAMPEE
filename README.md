@@ -1,5 +1,7 @@
 # STAMPY 스탬피
 
+[국내 8.5~11단계 통합 검증](docs/KR_MAIN_INTEGRATION.md) · 무료 모집, 서버 전환 준비, 카카오·네이버 가입, 사업자 인증 및 정책 관리를 `main`에 통합했습니다. 외부 서비스와 운영 배포는 보류 중입니다.
+
 ## 국내 상용화 11단계 · 사업자 인증과 운영 정책
 
 [개발 결과와 실습 순서](docs/KR_STAGE_11_REPORT.md) · [테스트 결과](docs/KR_STAGE_11_TEST_REPORT.md) · [사업자 검수](docs/BUSINESS_VERIFICATION.md) · [정책 게시](docs/SERVICE_POLICY_MANAGEMENT.md)
