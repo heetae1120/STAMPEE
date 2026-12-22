@@ -1,5 +1,13 @@
 # STAMPY 스탬피
 
+## 국내 상용화 10단계 · 카카오·네이버 일반 회원가입
+
+**격리 로컬 검증용입니다. 일반 가입은 기본 비활성입니다.** [작업 결과](docs/KR_STAGE_10_REPORT.md) · [가입과 연결 정책](docs/KR_STAGE_10_SOCIAL_AUTH.md) · [검증 결과와 화면](docs/KR_STAGE_10_TEST_REPORT.md) · [외부 승인과 복구](docs/KR_STAGE_10_ACTIVATION.md)
+
+Node.js 24와 Docker Compose v2를 준비하고 `npm ci` 후 `npm run social:preview`를 실행하세요. [로그인](http://127.0.0.1:3900/login)에서 가상 카카오·네이버 계정을 선택하고 가입하세요. 브랜드와 체험단은 **서로 다른 가상 계정**과 브라우저 프로필을 사용하세요. 관리자 최초 초대는 실행한 컴퓨터의 `.stampy-local/social/start.html`에서 확인합니다. 실제 정보는 입력하지 마세요. `npm run social:stop`으로 종료하며 재시작해도 이 환경의 데이터는 유지됩니다.
+
+`npm run auth:up` → `npm run build:production` → `npm run test:stage10` → `npm run test:social-free` 순서로 Chromium에서 재현할 수 있습니다. PostgreSQL 17과 로컬 GoTrue를 사용합니다. 소셜 공급자는 로컬에서 모의하며 결제는 OFF입니다. 기존 Pages 데모·소유자 카카오 시험·초대 전용 베타는 각각 독립입니다. 이 브랜치는 038 마이그레이션이 필요합니다. 외부 공급자 검증과 네이버 검수, 약관 및 배포 승인은 보류 중입니다.
+
 ## 국내 상용화 9단계 · 무료 모집용 서버 전환 준비
 
 **로컬 검증 가능 · 외부 초대와 운영 배포 보류.** [9단계 결과](docs/KR_STAGE_9_REPORT.md) · [전용 웹·작업자 배포와 복구](docs/KR_STAGE_9_DEPLOYMENT.md) · [대표자 준비 항목](docs/EXTERNAL_SETUP_REQUIRED.md)
