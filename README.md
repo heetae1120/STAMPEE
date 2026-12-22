@@ -1,5 +1,24 @@
 # STAMPY 스탬피
 
+## 국내 상용화 9단계 · 무료 모집용 서버 전환 준비
+
+**로컬 검증 가능 · 외부 초대와 운영 배포 보류.** [9단계 결과](docs/KR_STAGE_9_REPORT.md) · [전용 웹·작업자 배포와 복구](docs/KR_STAGE_9_DEPLOYMENT.md) · [대표자 준비 항목](docs/EXTERNAL_SETUP_REQUIRED.md)
+
+소유자 카카오 시험과 별개인 외부 초대 베타를 준비했다. 무료 공고에 PG 상점이나 토스 키가 필요하지 않다. 전용 [Render 템플릿](deploy/render-private-beta.yaml)은 적용하면 비용이 발생할 수 있다. 현재 승인 기록과 실제 연결이 없어 기동을 차단한다. 기존 GitHub Pages와 소유자 시험 서버는 그대로 유지한다.
+
+Node.js 24, 로컬 Docker Compose v2와 PostgreSQL 17 이미지, Chromium을 준비한 뒤 저장소 루트에서 다음을 실행한다. 9단계 테스트는 외부 계정이나 기존 DB를 사용하지 않는다.
+
+```sh
+npm ci
+npm run auth:up
+npm run build:production
+npm run test:stage9
+npm run test:free
+npm run test:beta
+```
+
+`npm run check:deployment`는 오프라인 설정 검사다. [예시](.env.private-beta.example)만으로는 `BLOCKED`가 정상이다. DB 최신 이력은 037이다. 이관·복원 후 소유자 세션에서 `scripts/identity-grants.sql`을 다시 적용하고 앱 역할로 권한·RLS 검사를 통과해야 한다. 최고 관리자는 `/admin/operations`에서 실제 작업자 신호, 접수 실패 집계와 대기 건수를 확인한다.
+
 ## 국내 상용화 8.5단계 · 결제 없는 무료 모집
 
 서로 다른 브랜드와 체험단이 로컬 인증 서버에 가입해 같은 공고에서 모집하고 신청할 수 있다. 무료 모집은 상품·쿠폰·견적·주문·구매 권리를 만들지 않는다. 사업자 인증과 운영자 검수는 유지한다. GitHub Pages는 기존 정적 데모이며 외부 참가자 접속과 운영 배포는 보류 중이다.
@@ -42,7 +61,7 @@ npm run beta:preview
 
 모바일에서는 체험단의 **나의 활동**과 관리자 콘솔에서 현재 항목 옆 **전체 메뉴**를 누른다. 브랜드 센터는 **업무 메뉴**에서 이동한다. 로그인 상태나 계정 조회에 실패하면 **다시 시도**로 해당 정보만 불러올 수 있다.
 
-로컬 인증 시험 환경을 준비한 후 `npm run test:cutover`, `npm run test:beta-safety`, `npm run test:beta`, `npm run test:ux`, `npm run check:launch`를 차례로 실행한다. 033·034에서 035로의 이관과 별도 DB 복원, 초대 승인·철회·재사용 차단을 검사한다. `npm run check:cutover`와 `npm run check:beta`는 각각 소유자 시험과 초대 전용 환경을 진단한다. 외부 설정과 승인 없이 실행하면 `BLOCKED`로 종료한다. 실제 발송·공개 회원가입·실결제는 보류한다.
+로컬 인증 시험 환경을 준비한 후 `npm run test:cutover`, `npm run test:beta-safety`, `npm run test:beta`, `npm run test:ux`, `npm run check:launch`를 차례로 실행한다. 033·034에서 037로의 이관과 별도 DB 복원, 초대 승인·철회·재사용 차단을 검사한다. `npm run check:cutover`와 `npm run check:beta`는 각각 소유자 시험과 초대 전용 환경을 진단한다. 외부 설정과 승인 없이 실행하면 `BLOCKED`로 종료한다. 실제 발송·공개 회원가입·실결제는 보류한다.
 
 [6단계 인프라·이관·복구](docs/KR_STAGE_6_REPORT.md) · [7단계 화면·전체 검사 결과](docs/KR_STAGE_7_REPORT.md) · [대표자 외부 설정과 승인 항목](docs/EXTERNAL_SETUP_REQUIRED.md)
 
