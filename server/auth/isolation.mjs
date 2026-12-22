@@ -11,6 +11,8 @@ export async function checkIsolation(tx){
       AND NOT EXISTS(
         SELECT FROM pg_class t WHERE t.relnamespace='stampy'::regnamespace AND t.relkind IN ('r','p')
           AND (t.relowner=r.oid OR NOT t.relrowsecurity OR NOT has_table_privilege(t.oid,'SELECT')
+           OR (t.relname='operation_failures' AND
+             (NOT has_table_privilege(t.oid,'INSERT') OR NOT has_table_privilege(t.oid,'UPDATE')))
            OR NOT EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=t.oid AND p.polroles=ARRAY[r.oid]
              AND p.polcmd='*' AND p.polpermissive AND pg_get_expr(p.polqual,p.polrelid)='true'
              AND pg_get_expr(p.polwithcheck,p.polrelid)='true')

@@ -110,7 +110,7 @@ export async function preflight(e,{database=false,https=false}={}){
   else need(recipients(c,e),'APPROVED_RECIPIENTS');
   if(!reviewed||!authorized(c,'evidence')||e.EVIDENCE_STORAGE_APPROVED!=='true')orders.push('EVIDENCE_STORAGE');
   // Constructing the gateway sends no request. Use the same capability as buyer().
-  if(!c?.freeRecruitment&&(!reviewed||!trading('staging',paymentGateway({native:true},c,e))))orders.push('TEST_GATEWAY');
+  if(c&&!c.freeRecruitment&&(!reviewed||!trading('staging',paymentGateway({native:true},c,e))))orders.push('TEST_GATEWAY');
   let signals=null;
   if(database&&reviewed&&target&&!issues.length){
     let db;

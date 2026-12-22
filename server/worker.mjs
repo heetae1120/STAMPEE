@@ -14,13 +14,19 @@ import {commerceTick} from './commerce/tick.mjs';
 import {paymentGateway} from './commerce/gateway.mjs';
 import {setTimeout as wait} from 'node:timers/promises';
 import {config} from './config.mjs';
-import {connect} from './postgres.mjs';
+import {connect,transientDatabaseError} from './postgres.mjs';
+import {recordFailure} from './operation-health.mjs';
 import {handlers,schedule} from './jobs.mjs';
 import {runOne} from './queue.mjs';
 import {log} from './security.mjs';
 import {adapters} from './providers.mjs';
 
-async function main(){
+let stop=false;
+const shutdown=()=>{stop=true};
+for(const sig of ['SIGINT','SIGTERM'])process.once(sig,shutdown);
+if(process.send)process.once('disconnect',shutdown);
+
+async function main(recovering){
   const c=config();
   if(!c.url)throw Error('Shared PostgreSQL required');
   assertBetaRuntime(c);
@@ -35,11 +41,13 @@ async function main(){
   const campaignClock=()=>campaignTime(c.journey,new Date().toISOString());
   const tasks=handlers(adapters(c),campaignClock);
   let recoveryDue=0;
-  let stop=false;
-  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{stop=true});
-  if(c.journey&&process.send)process.once('disconnect',()=>{stop=true});
+  const failed=(category='internal')=>recordFailure(db,c.mode,{scope:'worker',category});
+  if(recovering){
+    await failed('unavailable');
+    log('worker_database_reconnected',c.mode);
+  }
   try{
-    do{
+    while(!stop){
       if(c.freeRecruitment){
         await db.transaction(tx=>refreshStates(Object.assign(tx,{mode:c.mode,runtime:c,gateway}),campaignClock()));
       }else await commerceTick(db,gateway,c.mode,undefined,campaignClock());
@@ -54,20 +62,38 @@ async function main(){
             const summary=await recoverIdentities(db,identityProvider(c,process.env));
             if(summary.review)log('identity_review',c.mode);
           }
-        }catch{log('recovery_pending',c.mode)}
+        }catch(error){if(transientDatabaseError(error))throw error;await failed();log('recovery_pending',c.mode)}
       }
       try{
         for(let i=0;i<10&&!stop;i++)if(!await drainMail(db,c))break;
-      }catch{log('mail_worker_error',c.mode)}
-      try{await conversionDelivery(db,c,process.env)}catch{log('conversion_worker_error',c.mode)}
+      }catch(error){if(transientDatabaseError(error))throw error;await failed();log('mail_worker_error',c.mode)}
+      try{await conversionDelivery(db,c,process.env)}catch(error){if(transientDatabaseError(error))throw error;await failed();log('conversion_worker_error',c.mode)}
       let job;
-      while(!stop && (job=await runOne(db,tasks))){
-        if(job.status!=='done')log(job.kind+'_error',c.mode,job.id);
+      // Refresh the pulse and schedules even when the queue never empties.
+      for(let i=0;i<20&&!stop&&(job=await runOne(db,tasks));i++){
+        if(job.status!=='done'){await failed();log(job.kind+'_error',c.mode,job.id)}
       }
       if(c.journey&&process.connected)process.send('pulse');
       if(process.argv.includes('--once'))break;
       if(!stop)await wait(5000);
-    }while(!stop);
+    }
+  }catch(error){
+    if(!transientDatabaseError(error))await failed();
+    throw error;
   }finally{await db.close()}
 }
-main().catch(()=>{log('worker_failure','worker');process.exitCode=1});
+// Reopen the pool and recheck schema history, environment binding, permissions
+// and invitation isolation before doing any work on a recovered connection.
+async function supervise(){
+  let delay=1000;
+  while(!stop){
+    try{return await main(delay>1000)}
+    catch(error){
+      if(process.argv.includes('--once')||!transientDatabaseError(error))throw error;
+      log('worker_database_unavailable','worker');
+      if(!stop)await wait(delay);
+      delay=Math.min(15000,delay*2);
+    }
+  }
+}
+supervise().catch(()=>{log('worker_failure','worker');process.exitCode=1});

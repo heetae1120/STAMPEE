@@ -55,9 +55,9 @@ test('KST · scoped campaign clock, wall-time fallback and invalid ranges',async
   await setClock(j,day+'T09:00');
   assert.equal(campaignTime(j,now),day+'T00:00:00.000Z');
   assert.equal(campaignTime(null,now),now);
-  for(const key of ['/auth/login','/auth/mfa','/account','/business/commerce/quote','/business/commerce/orders','/admin/console/privacy'])
+  for(const key of ['/auth/login','/auth/mfa','/account','/business/commerce/quote','/business/commerce/orders','/admin/console/privacy','/admin/console/operations/beta','/admin/console/operations/stop'])
     assert(!campaignRoute.test(key));
-  for(const key of ['/campaigns','/reviewer/dashboard','/reviewer/applications/id/draft','/me/applications/id/review','/business/commerce/orders/id/publish'])assert(campaignRoute.test(key));
+  for(const key of ['/campaigns','/reviewer/dashboard','/admin/console/operations','/reviewer/applications/id/draft','/me/applications/id/review','/business/commerce/orders/id/publish'])assert(campaignRoute.test(key));
   for(const value of ['bad',day+'T28:00','2000-01-01T09:00','2099-03-01T10:00'])await assert.rejects(setClock(j,value));
   await setClock(j,'live');assert.equal(campaignTime(j,now),now);
 });

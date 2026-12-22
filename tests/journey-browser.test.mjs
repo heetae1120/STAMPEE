@@ -209,8 +209,28 @@ for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free 
   if(!free)await other.denied('/business/commerce/orders/'+sale.id,404,'NOT_FOUND');
   await first.denied(publicPath+'/applications',free?409:403,free?'INVALID_STATE':'NO_ENTITLEMENT',request);
   await first.logout();
+  if(free){
+    // Lose only the disposable worker's connection on the first attempted
+    // opening, after its audit insert. A sequence survives transaction rollback.
+    await db.exec(`CREATE SEQUENCE qa_open_attempt;
+      CREATE FUNCTION qa_interrupt_open() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF nextval('qa_open_attempt')=1 THEN
+          PERFORM pg_terminate_backend(pg_backend_pid());
+        END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER qa_open_crash BEFORE UPDATE ON campaigns
+        FOR EACH ROW WHEN (OLD.state='scheduled' AND NEW.state='open')
+        EXECUTE FUNCTION qa_interrupt_open()`);
+  }
   await setClock(lab,at(1));
-  if(free)await state('open'); // Verify the worker before any client refreshes the campaign.
+  if(free){
+    await state('open'); // No client refresh. The worker must reconnect and open it once.
+    assert.equal(Number((await one('SELECT last_value FROM qa_open_attempt')).last_value),2);
+    assert.equal((await one("SELECT count(*)::int AS n FROM audit_events WHERE action='campaign.state' AND changes->>'to'='open'")).n,1);
+    await db.exec('DROP TRIGGER qa_open_crash ON campaigns; DROP FUNCTION qa_interrupt_open(); DROP SEQUENCE qa_open_attempt');
+  }
   await first.open('/experiences/'+campaign.id);
   await first.has('a[href^="/login?next="]');
   await first.check('document.querySelector(".p2-detail-photo img")?.naturalWidth>0','published photo');
@@ -377,7 +397,7 @@ for(const free of [true,false])test(free?'KR 8.5 · six Chromium sessions, free 
   await admin.text('모집 1 · 신청 3(취소 1) · 선정 1 · 체험 완료 1');
   await admin.text('제출 1 · 승인 1 · 완료율 100% · 지급 스탬프 1');
   const reconcile=async()=>{
-    if(free)for(const table of ['commerce_quotes','sale_orders','sale_rights','sale_events','coupon_claims']){
+    if(free)for(const table of ['commerce_quotes','sale_orders','sale_rights','sale_events','coupon_claims','commerce_versions']){
       assert.equal((await one('SELECT count(*)::int AS n FROM '+table)).n,0,table);
     }
     await other.open('/business/campaigns');await other.has('.biz-environment');

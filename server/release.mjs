@@ -1,3 +1,4 @@
+import {operationHealth} from './operation-health.mjs';
 import {launchStatus,emergencyStop,betaGrant,mailAttentionWhere} from './launch.mjs';
 import {authorized} from './activation.mjs';
 import {readDecisions,recordDecision} from './decisions.mjs';
@@ -68,7 +69,8 @@ async function operations({tx,actor,now}){
  const recent=await rows(tx,"SELECT kind,attempts FROM background_jobs WHERE last_error IS NOT NULL ORDER BY run_at DESC LIMIT 8");
  const indexing=canIndex(runtime);
  const launch=await launchStatus(tx,actor);
- return {db:{...db,worker:launch.seenAt},launch,mail,mailAttention,jobs,recent,origin:runtime.origin,mode:runtime.mode,indexing,publicPages:pages.length,
+ const health=launch.canStop?await operationHealth(tx,launch,now):undefined;
+ return {db:{...db,worker:launch.seenAt},launch,health,mail,mailAttention,jobs,recent,origin:runtime.origin,mode:runtime.mode,indexing,publicPages:pages.length,
    sitemap:indexing?pages.filter(p=>p.index&&p.path===p.canonical).length:0,
    auth:runtime.selected.AUTH,payment:tx.gateway?.mode??'OFF',tracking:runtime.mode==='test'&&!await paused(tx,'tracking'),
    configured:configured(),external:false};

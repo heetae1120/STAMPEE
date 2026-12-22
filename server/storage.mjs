@@ -74,18 +74,38 @@ export function evidenceStorage(c,e,root=(c.journey?.dir??'.stampy-local')+'/pri
     get:id=>readFile(idPath(id)),
     remove:id=>unlink(idPath(id)).catch(error=>{if(error.code!=='ENOENT')throw error})
   };
-  if(c.hosted&&(authorized(c,'evidence')||c.mode==='staging'&&transport!==fetch)&&c.selected.STORAGE==='supabase'&&e.EVIDENCE_STORAGE_APPROVED==='true'
-      &&e.SUPABASE_SERVER_SECRET_KEY&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(e.SUPABASE_URL)){
+  const project=c.target?.project,key=e.SUPABASE_SERVER_SECRET_KEY;
+  const injected=c.mode==='staging'&&process.env.NODE_TEST_CONTEXT&&transport!==fetch;
+  if(c.hosted&&(transport===fetch?authorized(c,'evidence'):injected)&&c.selected.STORAGE==='supabase'&&e.EVIDENCE_STORAGE_APPROVED==='true'
+      &&key&&key!==e.SUPABASE_PUBLISHABLE_KEY&&project===e.SUPABASE_URL&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(project)){
+    // Opaque Supabase keys belong in apikey only. Legacy role JWTs also use Bearer.
+    const headers=key.startsWith('sb_')?{apikey:key}:{apikey:key,Authorization:'Bearer '+key};
+    const bucket='stampy-private';
+    const checkBucket=async()=>{
+      try{
+        const response=await transport(project+'/storage/v1/bucket/'+bucket,{
+          method:'GET',headers:{...headers},redirect:'error',signal:AbortSignal.timeout(5000)});
+        if(response.ok){
+          const data=await response.json();
+          if(data?.id===bucket&&data.name===bucket&&data.public===false)return true;
+        }
+      }catch{
+        // Discard provider details, including any reflected credentials.
+      }
+      deny();
+    };
     const request=async(method,id,body)=>{
       idPath(id);
-      const key=e.SUPABASE_SERVER_SECRET_KEY;
-      const res=await transport(e.SUPABASE_URL+'/storage/v1/object/stampy-private/evidence/'+id,{
-        method,body,headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/octet-stream'},
+      // A private beta bucket may have changed since the last request. Preserve
+      // deletion for already tombstoned files even if visibility has changed.
+      if(c.privateBeta&&method!=='DELETE')await checkBucket();
+      const res=await transport(project+'/storage/v1/object/'+bucket+'/evidence/'+id,{
+        method,body,headers:{...headers,'Content-Type':'application/octet-stream'},
         redirect:'error',signal:AbortSignal.timeout(8000)});
       if(!res.ok&&!(method==='DELETE'&&res.status===404))deny();
       if(method==='GET')return Buffer.from(await res.arrayBuffer());
     };
-    return {configured:true,async put(bytes,id=randomUUID()){await request('POST',id,bytes);return id},
+    return {configured:true,checkBucket,async put(bytes,id=randomUUID()){await request('POST',id,bytes);return id},
       get:id=>request('GET',id),remove:id=>request('DELETE',id)};
   }
   return {configured:false,put:deny,get:deny,remove:deny};

@@ -33,6 +33,10 @@ test('초대 발급부터 두 유형 가입, 재기동과 계정 간 권한까�
  await ops.open('/admin/operations');
  await ops.text('로컬 실습 전용');
  await ops.text('로컬 수신함 1건');
+ await ops.text('가입·인증 1건');
+ await ops.choose('오류와 거절 사유 확인','summary');
+ await ops.text('요청 거절 1건');
+ await ops.sweep('운영 상태','section[aria-label="운영 상태"] summary');
  await ops.choose('베타 정책 초안 검토','a');
  await ops.text('비공개 베타 검토용 초안');
  assert.equal(await ops.js("document.querySelectorAll('[data-template]').length"),3);

@@ -31,7 +31,36 @@ export function Marketing(){
 }
 const mailStates:Record<string,string>={held:'발송 보류',queued:'발송 대기',sending:'처리 중',accepted:'접수',
  delivered:'수신 서버 도착',failed:'실패',unknown:'접수 불명',bounced:'반송',suppressed:'발송 제한',cancelled:'취소'};
-type Ops={launch:LaunchState;origin:string;mode:string;indexing:boolean;publicPages:number;sitemap:number;tracking:boolean;auth:string;payment:string;configured:Record<string,boolean>;
+const areas={signup:'가입·인증',recruitment:'모집 처리',application:'신청',web:'웹 서버',worker:'작업자'};
+const reasons={rejected:'요청 거절',limited:'횟수 제한',paused:'접수 중지',unavailable:'연결·서비스 지연',internal:'처리 오류'};
+const services={identity:'회원 인증',storage:'비공개 증빙',mail:'인증메일'};
+const connection={blocked:'차단',local:'로컬 전용',startup:'서버 시작 시 확인',configured:'설정됨 · 연결 검증 필요'};
+type Health={
+  observed:string;pending:number;verification:number;waiting:number;free:boolean;
+  failures:{scope:keyof typeof areas;category:keyof typeof reasons;count:number;latest:string}[];
+  services:Record<keyof typeof services,keyof typeof connection>;
+  mail:{issues:number;delivered:number;accepted:number;local:number};
+};
+function HealthSummary({data:d,invite}:{data:Health;invite:boolean}){
+ const total=(area:keyof typeof areas)=>d.failures.reduce((n,item)=>n+(item.scope===area?item.count:0),0);
+ return <section aria-label="운영 상태" className="ac-beta-check">
+  <h3>운영 상태 · {date(d.observed)}</h3>
+  <p>사업자 검토 대기 {d.verification}건 · 미처리 작업 {d.pending}건
+   {d.free&&` · 시작 시각이 지난 무료 예약 ${d.waiting}건`}</p>
+  <p>현재 시간과 직전 23시간의 실패 응답</p>
+  <p>가입·인증 {total('signup')}건 · 모집 처리 {total('recruitment')}건 · 신청 {total('application')}건</p>
+  <details><summary>오류와 거절 사유 확인</summary>
+    <p className="ac-note">입력 오류·중복 요청과 일시 중지도 포함합니다. 연결 장애 중 저장하지 못한 기록은 서버 로그에서 확인하세요.</p>
+    {d.failures.length?<ul className="ac-rows">{d.failures.map(f=><li key={f.scope+f.category}>
+      {areas[f.scope]} · {reasons[f.category]} {f.count}건 · 최근 {date(f.latest)}
+    </li>)}</ul>:<p>저장된 오류가 없어요.</p>}
+  </details>
+  <p>{(Object.keys(services) as (keyof typeof services)[]).map(k=>services[k]+' · '+connection[d.services[k]]).join(' / ')}</p>
+  {!invite&&<p>최근 24시간 인증메일 · 발송사 접수 {d.mail.accepted}건 · 수신 서버 전달 {d.mail.delivered}건 · 점검 필요 {d.mail.issues}건 · 로컬 {d.mail.local}건</p>}
+  <p className="ac-note">상태 확인은 외부 요청을 보내지 않습니다. 설정과 실제 수신 여부를 따로 확인하세요.</p>
+ </section>;
+}
+type Ops={health?:Health;launch:LaunchState;origin:string;mode:string;indexing:boolean;publicPages:number;sitemap:number;tracking:boolean;auth:string;payment:string;configured:Record<string,boolean>;
  mailAttention:{kind:string;state:string;attempts:number;changed_at:string}[];
  mail:{state:string;count:number}[];db:Record<string,string>;jobs:{kind:string;status:string;count:number}[];recent:{kind:string;attempts:number}[]};
 export function Operations(){
@@ -40,6 +69,7 @@ export function Operations(){
    <h1 className="h1">시스템 및 외부 연동</h1>
    <p>{d.origin} · {d.mode} · 웹, API, DB 응답 확인 · {d.db.migration}</p>
    <Launch data={d.launch} refresh={refresh} message={message} onResult={onResult}/>
+   {d.health&&<HealthSummary data={d.health} invite={!!d.launch.invitation}/>}
    <p>마지막 작업자 실행 {d.db.worker?date(d.db.worker):'수신 기록 없음'}</p>
    <p>업무 경고 {d.db.alerts} · 대사 확인 {d.db.reconciliation} · 음수 잔액 {d.db.negative} · 재고 차이 {d.db.stock}</p>
    <h2>작업 처리</h2>

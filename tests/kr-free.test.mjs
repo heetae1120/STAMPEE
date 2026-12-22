@@ -57,11 +57,13 @@ test('초대 회원 · 주문과 결제를 중지해도 검수된 무료 공고�
  await db.exec("UPDATE platform_settings SET value='true' WHERE key='pause.recruitment'");
  await r('reader',path,apply,503);
  await db.exec("UPDATE platform_settings SET value='false' WHERE key='pause.recruitment'");
- const application=await r('reader',path,apply);
+ const attempts=await Promise.all([1,2].map(()=>raw('reader',path,apply)));
+ assert.deepEqual(attempts.map(res=>res.status).sort(),[200,409]);
+ const {data:application}=await attempts.find(res=>res.ok).json();
  assert(application.id);
  await r('reader',path,apply,409);
  assert.equal((await db.query('SELECT id FROM applications')).rows[0].id,application.id);
- for(const table of ['commerce_quotes','sale_orders','sale_rights','sale_payments','sale_events','simulated_pg']){
+ for(const table of ['commerce_versions','commerce_quotes','sale_orders','sale_rights','sale_payments','sale_events','simulated_pg']){
    assert.equal((await db.query('SELECT count(*)::int n FROM '+table)).rows[0].n,0,table);
  }
 });
