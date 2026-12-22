@@ -50,7 +50,8 @@ export async function chromium(t,prepare,existing){
  const origin=existing?existing.origin:'http://127.0.0.1:'+server.address().port;
  // A reused profile can still advertise the previous, now closed debugging port.
  if(existing?.profile)await rm(join(profile,'DevToolsActivePort'),{force:true});
- browser=spawn(chrome,['--headless=new','--disable-gpu','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
+ // Browser extensions can inject scripts and console errors even into a fresh QA profile.
+ browser=spawn(chrome,['--headless=new','--disable-extensions','--disable-gpu','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
  const port=await until(async()=>(await readFile(join(profile,'DevToolsActivePort'),'utf8').catch(()=>'' )).split('\n')[0],'Chromium connection');
  // The browser can publish its debugging port before the initial page exists.
  const target=await until(async()=>{
