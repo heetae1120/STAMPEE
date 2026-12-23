@@ -90,6 +90,7 @@ jobs:
         run: |
           node scripts/serve.mjs &
           node --test --test-reporter=spec tests/naver-geocoding.test.mjs > "$RUNNER_TEMP/address.txt" 2>&1 || {
+            grep -F "::notice::NAVER" "$RUNNER_TEMP/address.txt" || true
             grep -E 'Error:|AssertionError' "$RUNNER_TEMP/address.txt" | head -4 | while read -r line; do
               echo "::error::${line:0:160}"
             done

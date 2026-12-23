@@ -27,7 +27,7 @@ export async function findStore(address: string): Promise<StorePoint> {
     Service.geocode({ query }, (status: number, response: {v2?:{addresses: Parameters<typeof matchingPoints>[1]}}) => {
       clearTimeout(timer);
       if (status !== Service.Status.OK || !response?.v2?.addresses) {
-        reject(Error('네이버 지도에서 주소를 조회할 수 없어요.'));
+        reject(Error('네이버 지도에서 주소를 조회할 수 없어요. (' + status + ')'));
         return;
       }
       const matches = matchingPoints(query, response.v2.addresses);
