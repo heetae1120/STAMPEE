@@ -37,16 +37,27 @@ export function Reveal({ children, className = '', as: Tag = 'div', delay = 0 }:
 }
 
 export const fmtDate = (iso: string) => {
+  if (iso.endsWith('+09:00')) return Number(iso.slice(5, 7)) + '.' + iso.slice(8, 10);
   const d = new Date(iso);
   return `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}`;
 };
 export const fmtFull = (iso: string) => {
+  if (iso.endsWith('+09:00')) return iso.slice(0, 10).replace(/-/g, '.');
   const d = new Date(iso);
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
 };
 export function dday(iso: string) {
-  const end = new Date(iso); end.setHours(0, 0, 0, 0);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const end = new Date(iso);
+  const today = new Date();
+  if (iso.endsWith('+09:00')) {
+    for (const d of [end, today]) {
+      d.setUTCHours(d.getUTCHours() + 9);
+      d.setUTCHours(0, 0, 0, 0);
+    }
+  } else {
+    end.setHours(0, 0, 0, 0);
+    today.setHours(0, 0, 0, 0);
+  }
   const n = Math.round((end.getTime() - today.getTime()) / 86400000);
   return n === 0 ? '오늘 마감' : n > 0 ? `D-${n}` : '마감';
 }
@@ -115,7 +126,7 @@ export function ProductPhoto({ campaign, className = '' }: { campaign: Pick<Camp
   if (campaign.kind === 'visit' && campaign.location && typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__) {
     return <div className="photo visit-cover" style={{ background: cat.color }} aria-hidden="true">
       <span>{campaign.location}</span>
-      <b>{brandById(campaign.brandId).name}</b>
+      <b className="visit-wordmark">{brandById(campaign.brandId).name}</b>
     </div>;
   }
   return (

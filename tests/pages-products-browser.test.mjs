@@ -25,11 +25,14 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
   const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
   const page = await chromium(t, null, { origin });
   await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
+  const pizzaOpen = Date.now() >= Date.parse('2026-12-23T00:00:00+09:00') && Date.now() <= Date.parse('2026-12-29T23:59:00+09:00');
   for (const path of ['/', '/experiences/']) {
     await page.open(path);
     await page.waitFor('.xcard .xcard-title a');
     const links = await page.evaluate(`Array.from(document.querySelectorAll('.xcard .xcard-title a'), a => a.pathname.split('/').filter(Boolean).pop())`);
-    assert.deepEqual(links.sort(), [...Object.keys(products), 'might-pizza'].sort());
+    const expected = Object.keys(products);
+    if (path !== '/' || pizzaOpen) expected.push('might-pizza');
+    assert.deepEqual(links.sort(), expected.sort());
     for (const slug of Object.keys(products)) {
       await checkPhoto(page, `.xcard:has(.xcard-title a[href$="/${slug}"]) .xcard-photo`, slug);
     }
@@ -43,7 +46,7 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
     await checkPhoto(page, '.detail-photo', slug);
     assert.ok(await page.widthFits(), slug);
   }
-  await page.open('/experiences/?view=map');
+  await page.open('/experiences/?view=map' + (pizzaOpen ? '' : '&status=all'));
   await page.waitFor('.xmap-list .xprev-name');
   assert.deepEqual(await page.evaluate("Array.from(document.querySelectorAll('.xmap-list .xprev-name'), el => el.textContent)"), ['마이트피자']);
   assert.ok(await page.widthFits());
@@ -51,12 +54,32 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
     document.querySelector('.xmap-canvas')?.childElementCount && !document.querySelector('.xmap-loading') ? 'initialized' : ''`), 'map or fallback');
   if (surface === 'fallback') assert.ok(await page.has('.xmap-fallback a[href^="https://map.naver.com/"]'));
   console.log('::notice::NAVER Maps ' + width + 'px ' + surface);
-  await page.click('.xmap-area');
+  const copy = await page.evaluate("document.querySelector('.xmap-list').innerText");
+  assert.ok(copy.includes('20명') && copy.includes('12.23 – 12.29'), copy);
+  if (surface === 'initialized') {
+    await page.waitFor('.xmap-canvas .xmap-district-pin');
+    const pin = await page.evaluate(`(() => {
+      const b = document.querySelector('.xmap-district-pin');
+      b.scrollIntoView({block:'center',behavior:'instant'});
+      const r = b.getBoundingClientRect();
+      return {x:r.x+r.width/2,y:r.y+r.height/2,text:b.innerText};
+    })()`);
+    assert.ok(pin.text.includes('마이트피자') && pin.text.includes('은평구'));
+    if (pizzaOpen) assert.ok(pin.text.includes('20명'));
+    for (const type of ['mousePressed','mouseReleased']) {
+      await page.cdp('Input.dispatchMouseEvent',{type, x:pin.x,y:pin.y,button:'left',clickCount:1});
+    }
+  } else {
+    await page.click('.xmap-area');
+  }
   await page.waitFor('.xmap-sheet .xmap-search-link');
   const href = await page.evaluate("document.querySelector('.xmap-sheet .xmap-search-link').href");
   assert.equal(decodeURI(href), 'https://map.naver.com/p/search/서울 은평구 마이트피자');
   await page.click('.xmap-sheet .xprev-row a');
   await page.waitFor('.visit-venue');
+  const detail = await page.evaluate('document.body.innerText');
+  assert.ok(detail.includes('20명') && detail.includes('2026.12.23 – 2026.12.29'));
+  assert.ok(await page.has('.detail-photo .visit-wordmark'));
   assert.equal(await page.evaluate('location.pathname'), '/STAMPY/experiences/might-pizza');
   assert.equal(await page.evaluate("document.querySelector('.visit-venue a[target=_blank]').href"), href);
   assert.ok(await page.widthFits());

@@ -81,7 +81,13 @@ export const STICKERS: StickerDef[] = [
 ];
 export const stickerById = (id: string) => STICKERS.find(s => s.id === id)!;
 
-function day(offset: number) {
+function day(offset: number, baseDate?: string) {
+  // Dated notices use fixed Korean calendar days. Other demo examples roll forward.
+  if (baseDate) {
+    const d = new Date(baseDate + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + offset);
+    return d.toISOString().slice(0, 10) + 'T23:59:00+09:00';
+  }
   const d = new Date();
   d.setHours(23, 59, 0, 0);
   d.setDate(d.getDate() + offset);
@@ -116,7 +122,7 @@ export const VENUES: Venue[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ?
 ];
 
 export type Seed = Omit<Campaign, 'id' | 'notices' | 'demo' | 'announceAt' | 'reviewDeadline' | 'recruitStart' | 'recruitEnd'> & {
-  start: number; end: number; notices?: string[]; visit?: [number, number];
+  baseDate?: string; start: number; end: number; notices?: string[]; visit?: [number, number];
 };
 
 const seeds: Seed[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? [] :
@@ -150,14 +156,14 @@ const seeds: Seed[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? [] :
     venueId: 'v-pado-haeundae', menu: '오늘의 빵 4종 + 커피', visit: [15, 28], visitHours: '매일 08:00–11:00', reservationMethod: '예약 없이 방문', reservationNotice: '빵이 소진되면 일찍 마감될 수 있어요.', companions: '1명까지 동반 가능', visitConditions: ['오전 11시 이전 방문'] },
 ];
 
-export const CAMPAIGNS: Campaign[] = seeds.map(({ start, end, notices, visit, ...s }, i) => ({
+export const CAMPAIGNS: Campaign[] = seeds.map(({ start, end, baseDate, notices, visit, ...s }, i) => ({
   ...s,
-  ...(visit ? { visitStart: day(visit[0]), visitEnd: day(visit[1]) } : {}),
+  ...(visit ? { visitStart: day(visit[0], baseDate), visitEnd: day(visit[1], baseDate) } : {}),
   id: pages ? 'product-' + s.slug : 'cmp-' + String(i + 1).padStart(2, '0'),
-  recruitStart: day(start),
-  recruitEnd: day(end),
-  announceAt: day(end + 2),
-  reviewDeadline: day(end + 16),
+  recruitStart: day(start, baseDate),
+  recruitEnd: day(end, baseDate),
+  announceAt: day(end + 2, baseDate),
+  reviewDeadline: day(end + 16, baseDate),
   notices: notices ?? COMMON_NOTICES,
   demo: true,
 }));

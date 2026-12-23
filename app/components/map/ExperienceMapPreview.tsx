@@ -10,7 +10,7 @@ export function ExperienceMapPreview({ item, onClose, compact }: { item: MapItem
   const { venue: v, campaigns } = item;
   const first = campaigns[0];
   const address = v.demo ? `${v.region.sido} ${v.region.sigungu} 근처 (실제 위치 아님)` : v.roadAddress;
-  const caption = v.areaOnly ? v.address + ' · 매장 위치는 네이버 지도에서 확인' : `${brandById(v.brandId)?.name} · ${address}`;
+  const caption = v.areaOnly ? v.address + ' · 지역 핀은 실제 매장 위치와 다릅니다.' : `${brandById(v.brandId)?.name} · ${address}`;
   return (
     <article className={'xprev' + (compact ? ' is-compact' : '')} aria-label={v.name}>
       {onClose && <button className="xprev-close" onClick={onClose} aria-label="매장 카드 닫기">×</button>}
@@ -31,7 +31,8 @@ export function ExperienceMapPreview({ item, onClose, compact }: { item: MapItem
             return (
               <li key={c.id}>
                 <div><StatusBadge status={st} /> <b>{c.title}</b></div>
-                <span className="small">{c.benefit} · 마감 {fmtDate(c.recruitEnd)}{st === 'open' ? ` (${dday(c.recruitEnd)})` : ''}</span>
+                <span className="small">{c.benefit}</span>
+                <span className="small"><b>{c.quota}명</b> · {fmtDate(c.recruitStart)} – {fmtDate(c.recruitEnd)}{st === 'open' ? ` (${dday(c.recruitEnd)})` : ''}</span>
                 <div className="xprev-row"><StampCount n={c.stamps} /><Link className="btn btn-sm" to={'/experiences/' + c.slug}>상세 보기</Link></div>
               </li>
             );

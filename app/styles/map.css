@@ -97,7 +97,26 @@
 .nearby-sec { padding-top: 24px; padding-bottom: 24px; } .nearby-art .mock-pin { position: absolute; transform: translate(-50%, -100%); }
 
 .visit-cover { display: grid; place-items: center; align-content: center; gap: var(--s-2); color: var(--ink); }
-.visit-cover b { font: var(--fs-21) var(--f-poster); }
+.visit-wordmark {
+  display: inline-block; font: var(--fs-21)/1.15 var(--f-poster);
+  color: var(--ink); letter-spacing: -.04em; transform: rotate(-4deg);
+  border-block: 2px solid currentColor; padding: var(--s-1) 0;
+}
+.xmap-district-pin {
+  position: relative; display: grid; place-items: center; width: 166px; height: 72px;
+  font: 750 var(--fs-13)/1.25 var(--f-body, Pretendard), sans-serif;
+  background: var(--butter); color: var(--ink); border: 2px solid var(--ink);
+  border-radius: var(--r); box-shadow: var(--shadow-up); cursor: pointer;
+}
+.xmap-district-pin::after {
+  content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 12px solid transparent; border-top: 16px solid var(--ink); border-bottom: 0;
+}
+.xmap-district-pin[aria-pressed=true] { color: var(--ivory); background: var(--grape); }
+.xmap-district-pin[aria-pressed=true] .visit-wordmark { color: inherit; }
+.visit-cover .visit-wordmark { background: var(--butter); padding: var(--s-2); }
+.xprev-photo .visit-cover .visit-wordmark, .act-photo .visit-cover .visit-wordmark,
+.ep-photo .visit-cover .visit-wordmark { padding: var(--s-1) 0; }
 .visit-cover span { font-size: var(--fs-14); font-weight: 750; }
 .xcard-photo:has(.visit-cover) { aspect-ratio: 1; }
 .xcard-photo .visit-cover b, .detail-photo .visit-cover b { font-size: clamp(1.5rem, 3vw, 3rem); }

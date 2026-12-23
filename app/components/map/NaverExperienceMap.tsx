@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { campaignStatus } from '../../data/catalog';
 import type { MapItem } from '../../api/demo';
 import { KOREA_BOUNDS, naverMapLink, MapLoadError, loadNaverMaps, onAuthFailure, toPixel, type MapProblem, type NaverMaps } from '../../map/naverSdk';
 import { MapFallback } from './MapFallback';
@@ -89,7 +90,25 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     const zoom = m.getZoom();
     const groups: { x: number; y: number; items: MapItem[] }[] = [];
     for (const it of latest.current.items) {
-      if (it.venue.areaOnly) continue;
+      if (it.venue.areaOnly) {
+        // A district callout disappears at street zoom so it cannot act as a store address.
+        if (zoom > 13) continue;
+        const { venue, campaigns } = it;
+        const campaign = campaigns[0];
+        const status = campaignStatus(campaign);
+        const count = status === 'closed' ? '모집 마감' : campaign.quota + '명 ' + (status === 'open' ? '모집' : '예정');
+        const html = `<button type="button" class="xmap-district-pin" aria-pressed="${venue.id === latest.current.selectedId}">
+          <strong class="visit-wordmark">${esc(venue.name)}</strong>
+          <span>${esc(venue.region.sigungu)} 지역 핀 · ${esc(count)}</span>
+        </button>`;
+        const marker = new maps.Marker({
+          map: m, position: new maps.LatLng(venue.latitude, venue.longitude), zIndex: 10,
+          icon: { content: html, size: new maps.Size(166, 86), anchor: new maps.Point(83, 86) },
+        });
+        st.listeners.push(maps.Event.addListener(marker, 'click', () => latest.current.onSelect(venue.id)));
+        st.markers.push(marker);
+        continue;
+      }
       const p = toPixel(it.venue.latitude, it.venue.longitude, zoom);
       const g = groups.find(g => Math.hypot(g.x - p.x, g.y - p.y) < 40 && it.venue.id !== latest.current.selectedId && !g.items.some(x => x.venue.id === latest.current.selectedId));
       if (g) g.items.push(it); else groups.push({ ...p, items: [it] });
@@ -138,7 +157,8 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     const st = map.current;
     if (!ready || !st || !selectedId) return;
     const it = items.find(i => i.venue.id === selectedId);
-    try { if (it) st.map.panTo(new st.maps.LatLng(it.venue.latitude, it.venue.longitude)); } catch { /* see render() */ }
+    try { if (it?.venue.areaOnly) st.map.setZoom(12);
+      if (it) st.map.panTo(new st.maps.LatLng(it.venue.latitude, it.venue.longitude)); } catch { /* see render() */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, selectedId]);
 
@@ -181,7 +201,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
       ) : <MapFallback problem={problem} />)}
       {district && (
         <button className="btn btn-sm xmap-area" onClick={() => onSelect(district.id)}>
-          {district.name} · {district.region.sigungu} 지역 안내
+          {district.region.sigungu} 지역 핀 · 실제 매장 위치 아님
         </button>
       )}
     </div>

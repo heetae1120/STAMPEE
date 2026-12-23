@@ -20,7 +20,10 @@ test('Pages lists seven products and a visit and keeps retired demo activity iso
   const campaigns = all.filter(c => c.kind === 'delivery');
   const visit = all.find(c => c.kind === 'visit');
   assert.equal(visit.slug, 'might-pizza');
-  const query = { demo: true, status: 'open', category: 'restaurant', region: '서울' };
+  assert.equal(visit.quota, 20);
+  assert.equal(visit.recruitStart, '2026-12-23T23:59:00+09:00');
+  assert.equal(visit.recruitEnd, '2026-12-29T23:59:00+09:00');
+  const query = { demo: true, status: 'all', category: 'restaurant', region: '서울' };
   const result = api.mapExperiences(state, { ...query, q: '은평구' }).items;
   assert.equal(result.length, 1);
   assert.equal(result[0].venue.name, '마이트피자');
