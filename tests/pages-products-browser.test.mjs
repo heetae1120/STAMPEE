@@ -90,3 +90,39 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
   assert.ok(await page.widthFits());
   assert.deepEqual(page.exceptions, []);
 });
+
+for (const width of [390, 1440]) test('Pages Seoul test map at ' + width, async t => {
+  const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
+  const page = await chromium(t, null, { origin });
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
+  await page.open('/experiences/?view=map&samples=1');
+  const count = () => page.evaluate('document.querySelectorAll("button.sample-place").length');
+  const filter = (label, value) => page.evaluate(`(() => {
+    const el = document.querySelector('select[aria-label="${label}"]');
+    el.value = '${value}';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await page.waitFor('button.sample-place');
+  assert.equal(await count(), 135);
+  if (process.env.REQUIRE_NAVER_MAP === 'true') await page.waitFor('.xmap-cluster');
+  await filter('자치구', '은평구');
+  await filter('업종', 'restaurant');
+  await page.waitFor('.xmap-main > .xmap-fallback');
+  assert.equal(await count(), 0);
+  await filter('업종', 'cafe');
+  await page.waitFor('button.sample-place');
+  assert.equal(await count(), 5);
+  if (process.env.REQUIRE_NAVER_MAP === 'true') await page.waitFor('.xmap-pin');
+  await page.click('button.sample-place');
+  await page.waitFor('.xmap-sheet a[href^="https://map.naver.com/p/search/"]');
+  assert.ok(await page.widthFits());
+  await filter('자치구', '강남구');
+  await filter('업종', 'restaurant');
+  assert.equal(await count(), 5);
+  assert.equal(await page.has('.xmap-sheet'), false);
+  await page.click('button.sample-place');
+  await page.waitFor('.xmap-sheet a[href^="https://map.naver.com/p/entry/place/"]');
+  assert.ok(await page.widthFits());
+  assert.deepEqual(page.exceptions, []);
+  console.log('::notice::Seoul sample map ' + width + 'px filters and locations verified');
+});

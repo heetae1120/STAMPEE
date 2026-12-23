@@ -116,7 +116,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
       const lng = g.items.reduce((a, it) => a + it.venue.longitude, 0) / g.items.length;
       const one = g.items[0];
       const selected = g.items.length === 1 && one.venue.id === latest.current.selectedId;
-      const html = markerHtml({ category: one.venue.category, demo: one.venue.demo, selected, count: g.items.length, label: `${one.venue.name}, 체험단 ${one.campaigns.length}개` });
+      const html = markerHtml({ category: one.venue.category, demo: one.venue.demo, selected, count: g.items.length, label: one.campaigns.length ? `${one.venue.name}, 체험단 ${one.campaigns.length}개` : one.venue.name });
       const mk = new maps.Marker({
         map: m, position: new maps.LatLng(lat, lng), zIndex: selected ? 100 : 10,
         icon: { content: html, size: new maps.Size(40, 40), anchor: new maps.Point(20, g.items.length > 1 ? 20 : 40) },

@@ -54,3 +54,22 @@ test('Pages lists seven products and a visit and keeps retired demo activity iso
   assert.equal(api.snapshot().applications.length, 6);
   assert.deepEqual(JSON.parse(storage.get('stampy.demo.v1')).archived, state.archived);
 });
+
+test('Seoul sample pins use unique locations and dated visitor totals grouped by district', async () => {
+  const { default: places } = await import('../app/data/seoul-samples.json', { with: { type: 'json' } });
+  assert.equal(new Set(places.map(p => p.placeId ?? p.name)).size, places.length);
+  assert.equal(new Set(places.map(p => [p.lat,p.lng].join(','))).size, places.length);
+  assert.equal(new Set(places.map(p => p.district)).size, 25);
+  const groups = new Map();
+  for (const p of places) {
+    assert.ok(Number.isInteger(p.reviews) && p.reviews >= 5000);
+    assert.match(p.month, /^20\d\d-(0[1-9]|1[012])$/);
+    assert.ok(p.lat > 37.42 && p.lat < 37.71 && p.lng > 126.75 && p.lng < 127.19);
+    assert.ok(p.address.startsWith('서울 ' + p.district + ' '), p.address);
+    if (p.placeId) assert.match(p.placeId, /^\d+$/);
+    assert.ok(['cafe','restaurant'].includes(p.category));
+    const key = p.district + p.category;
+    groups.set(key, (groups.get(key) ?? 0) + 1);
+    assert.ok(groups.get(key) <= 5);
+  }
+});

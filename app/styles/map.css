@@ -125,3 +125,9 @@
 .xcard-photo .visit-cover b, .detail-photo .visit-cover b { font-size: clamp(1.5rem, 3vw, 3rem); }
 .xprev-photo .visit-cover b, .ep-photo .visit-cover b, .act-photo .visit-cover b { font-size: var(--fs-12); }
 .xprev-photo .visit-cover span, .ep-photo .visit-cover span, .act-photo .visit-cover span { display: none; }
+
+/* Seoul map samples on GitHub Pages */
+.sample-place { display: grid; gap: 5px; padding: 14px; background: var(--ivory); border: 1px solid var(--line-strong); border-radius: var(--r); text-align: left; }
+button.sample-place { width: 100%; cursor: pointer; }
+button.sample-place:is(:hover, [aria-pressed=true]) { border-color: var(--grape); background: var(--lav); }
+.xmap-sheet.sample-place { max-height: 49%; overflow: auto; box-shadow: var(--shadow-up); }

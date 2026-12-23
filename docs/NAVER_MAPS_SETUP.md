@@ -49,3 +49,17 @@
 ## 위치 정보와 개인정보
 
 '내 주변' 검색은 브라우저 위치 권한을 요청해요. 받은 좌표는 소수 셋째 자리(약 100m)로 줄여 화면에서만 쓰고 저장하지 않아요. 권한이 없어도 지역 필터와 지도 이동으로 탐색할 수 있어요.
+
+### 서울 테스트 매장 지도
+
+[테스트 지도](https://heetae1120.github.io/STAMPY/experiences/?view=map&samples=1)는 Pages의 지도 보기에서 별도로 연다. 실제 제휴·모집 정보와 분리하고 신청 기능을 제공하지 않는다. 서버용 빌드, 체험단 목록, 브랜드 관리, 신청 및 보상 데이터에는 넣지 않는다.
+
+`app/data/seoul-samples.json`은 당시 네이버 방문자 리뷰가 5,000건 이상이었던 매장의 공개 집계와 좌표만 담는다. 리뷰 본문, 작성자, 사진, 전화번호는 수록하지 않는다. 블로그 리뷰, 키워드 투표, 다른 지도 서비스의 평점 및 리뷰 수를 합치지 않는다. 월 표기는 공개 자료의 기준월이며 실시간 조회나 현재 영업 확인을 의미하지 않는다. Geocoding 응답으로는 리뷰 수를 확인할 수 없다.
+
+| 자료 | 확인 방법 | 반영 |
+|---|---|---:|
+| [2024.02 서울 상권별 자료](https://github.com/uing0ing0/datepop.final/tree/091f16bb36dbd54a14db35c162e43c49c234c27a/eagle_eye/data/crawl_result) | 맛집 CSV 6개에서 visitor_review_count, store_id, gps와 주소 확인 | 31 |
+| [2025.02 방문자 집계](https://github.com/ALLAVO/SNU_FINTECH_starbucks_project/blob/b8f4f931f1940d73536b370256e07fad71260466/data/starbucks_review_num_with_district.csv) | Visitor_Reviews와 [매장 좌표](https://github.com/ALLAVO/SNU_FINTECH_starbucks_project/blob/d966fd7701b52855142f8f1dfecf6ab411b9dee7/data/starbucks_seoul_all_store_info.csv)를 지점명과 주소의 자치구로 대조 | 102 |
+| [2026.05 방문자 집계](https://github.com/dongzoolee/hidden-bites/blob/b5554b23c377a069ee8f01eb1e85987186ae214d/datasets/naver-map-reviews-2026-05-13.json) | 방문자 리뷰 source_total, place ID, 도로명과 [서울 음식점 건물 자료](https://github.com/Jinonearth/seoul-restaurant-age)로 확인한 건물 중심 좌표 | 2 |
+
+[행정경계 자료](https://github.com/vuski/admdongkor/tree/master/ver20261001)에서 매장 좌표와 주소의 구가 일치하는 곳을 고르고, 구별 식당과 카페·디저트 각 5곳으로 제한했다. 전체 25개 구에서 카페 116곳, 식당 19곳이다. 카페 중 102곳이 스타벅스여서 상권별 인기도 비교에는 적합하지 않다. 두 업종 모두 5곳인 구는 강남구와 마포구다. 등록된 식당은 이 외에 서초구 3곳, 성동구 4곳, 종로구 2곳이다. 카페가 5곳 미만인 구는 금천·도봉·성북구 각 3곳, 동대문·서대문·용산구 각 4곳이다. 추가 매장은 최신 방문자 리뷰와 위치를 대조하고 위 표와 브라우저 테스트의 수량을 함께 갱신한다.
