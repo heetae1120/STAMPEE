@@ -1,3 +1,4 @@
+import { pizzaVenue } from '../app/data/pages-visit.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
@@ -28,6 +29,7 @@ test('NAVER Maps resolves the public visit address at building level', { skip: !
   const {outputFiles} = await build({entryPoints:['app/map/address.ts'], bundle:true, write:false, format:'iife',globalName:'storeLookup'});
   const point = await page.evaluate(outputFiles[0].text + "\nstoreLookup.findStore('서울 은평구 증산로21길 8-5 1층')");
   assert.match(point.roadAddress, /은평구 증산로21길 8-5(?:\s|$)/);
+  assert.ok(Math.hypot((point.latitude-pizzaVenue.latitude)*111000,(point.longitude-pizzaVenue.longitude)*88000) < 1, 'Review the published address point before deploying');
   if (candidate) assert.ok(await page.has('.xmap-canvas .xmap-store-pin'));
   console.log('::notice::NAVER Maps address verified at '+point.latitude+', '+point.longitude);
 });

@@ -57,7 +57,7 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
   console.log('::notice::NAVER Maps ' + width + 'px ' + surface);
   const copy = await page.evaluate("document.querySelector('.xmap-list').innerText");
   assert.ok(copy.includes('20명') && copy.includes('12.23 – 12.29'), copy);
-  assert.ok(copy.includes('서울 은평구 증산로21길 8-5 1층') && !copy.includes('지역 핀'));
+  assert.ok(copy.includes('서울 은평구 증산로21길 8-5 1층') && !copy.includes('지역 핀') && !copy.includes('위치 추정'));
   if (surface === 'initialized') {
     await page.waitFor('.xmap-canvas .xmap-store-pin');
     const pin = await page.evaluate(`(() => {
@@ -82,7 +82,7 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
   await page.waitFor('.visit-venue');
   const detail = await page.evaluate('document.body.innerText');
   assert.ok(detail.includes('20명') && detail.includes('2026.12.23 – 2026.12.29'));
-  assert.ok(detail.includes('서울 은평구 증산로21길 8-5 1층'));
+  assert.ok(detail.includes('서울 은평구 증산로21길 8-5 1층') && !detail.includes('위치 추정'));
   assert.ok(await page.evaluate("document.querySelector('.detail-photo img.visit-logo').decode().then(()=>true)"));
   if (surface === 'initialized') await page.waitFor('.visit-map .xmap-store-pin');
   assert.equal(await page.evaluate('location.pathname'), '/STAMPY/experiences/might-pizza');

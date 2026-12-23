@@ -10,7 +10,7 @@ export function ExperienceMapPreview({ item, onClose, compact }: { item: MapItem
   const { venue: v, campaigns } = item;
   const first = campaigns[0];
   const address = v.demo ? `${v.region.sido} ${v.region.sigungu} 근처 (실제 위치 아님)` : v.roadAddress;
-  const caption = v.buildingPreview ? v.address + ' · 건물 위치 추정' : `${brandById(v.brandId)?.name} · ${address}`;
+  const caption = v.buildingPreview ? v.address : `${brandById(v.brandId)?.name} · ${address}`;
   return (
     <article className={'xprev' + (compact ? ' is-compact' : '')} aria-label={v.name}>
       {onClose && <button className="xprev-close" onClick={onClose} aria-label="매장 카드 닫기">×</button>}

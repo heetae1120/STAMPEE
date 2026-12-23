@@ -146,7 +146,7 @@ function VisitInfo({ c, venue }: { c: Campaign; venue?: Venue }) {
           <div>
             <p className="xprev-meta"><span className="badge">{venueCategoryLabel(venue.category)}</span>{venue.demo ? <DemoBadge text={venue.buildingPreview ? '체험용' : '가상 매장'} /> : venue.isVerified ? <span className="badge badge-open">검증된 매장</span> : <span className="badge badge-warn">위치 확인 중</span>}</p>
             <b className="visit-name">{venue.name}</b>
-            <p className="small muted" style={{ margin: 0 }}>{venue.buildingPreview ? venue.address + ' · 건물 위치 추정' : venue.demo ? `${venue.region.sido} ${venue.region.sigungu} 근처 · 예시용 가상 매장이라 실제 주소와 위치가 없어요` : venue.roadAddress}</p>
+            <p className="small muted" style={{ margin: 0 }}>{venue.buildingPreview ? venue.address : venue.demo ? `${venue.region.sido} ${venue.region.sigungu} 근처 · 예시용 가상 매장이라 실제 주소와 위치가 없어요` : venue.roadAddress}</p>
           </div>
           {showMap ? (
             <div className="visit-map">

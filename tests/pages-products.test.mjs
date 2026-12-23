@@ -33,7 +33,7 @@ test('Pages lists seven products and a visit and keeps retired demo activity iso
   assert.equal(result[0].venue.address, '서울 은평구 증산로21길 8-5 1층');
   assert.equal(result[0].venue.roadAddress, '서울 은평구 증산로21길 8-5');
   assert.equal(result[0].venue.representativeImage, visit.image);
-  const near = api.mapExperiences(state, { ...query, region: 'near', near: {lat:37.5960871,lng:126.9138447} });
+  const near = api.mapExperiences(state, { ...query, region: 'near', near: {lat:37.5960897,lng:126.9138359} });
   assert.equal(near.items[0].distanceKm, 0);
   assert.equal(api.mapExperiences(state, { ...query, bounds: [37.616,126.926,37.618,126.928] }).items.length, 0);
   assert.equal(api.mapExperiences(state, { ...query, bounds: [37,126,38,127] }).items.length, 1);

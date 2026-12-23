@@ -16,8 +16,8 @@ export const pizzaBrand: Brand = {
 export const pizzaVenue: Venue = {
   id: venueId, brandId, name, category: 'restaurant',
   address: '서울 은평구 증산로21길 8-5 1층', roadAddress, representativeImage: logo, region: { sido: '서울', sigungu: '은평구' },
-  // Estimated footprint centre, 신사동 25-38. See docs/NAVER_MAPS_SETUP.md.
-  latitude: 37.5960871, longitude: 126.9138447, buildingPreview: true,
+  // NAVER Geocoding, 2026-12-23, road address without the floor. See docs/NAVER_MAPS_SETUP.md.
+  latitude: 37.5960897, longitude: 126.9138359, buildingPreview: true,
   demo: true, verificationStatus: 'demo', mapApproved: false, isVerified: false,
 };
 
