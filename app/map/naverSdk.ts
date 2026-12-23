@@ -71,7 +71,7 @@ export function loadNaverMaps(): Promise<NaverMaps> {
         // The callback can run before the SDK script finishes; wait a tick before checking.
         setTimeout(() => { clearTimeout(timer); window.naver?.maps?.Map ? resolve() : reject(new MapLoadError('load-failed', '지도 SDK가 준비되지 않았어요.')); }, 0);
       };
-      loadScript('https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=' + encodeURIComponent(keyId) + '&callback=__stampyNaverReady', 20000)
+      loadScript('https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=' + encodeURIComponent(keyId) + '&submodules=geocoder&callback=__stampyNaverReady', 20000)
         .catch(() => { clearTimeout(timer); reject(new MapLoadError('load-failed', '지도 SDK를 불러오지 못했어요.')); });
     });
     if (authFailed) throw new MapLoadError('auth-failed', '네이버 지도 인증에 실패했어요.');
