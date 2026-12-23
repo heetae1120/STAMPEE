@@ -101,18 +101,6 @@
   color: var(--ink); letter-spacing: -.04em; transform: rotate(-4deg);
   border-block: 2px solid currentColor; padding: var(--s-1) 0;
 }
-.xmap-store-pin {
-  position: relative; display: grid; place-items: center; width: 166px; height: 94px; padding: 0 0 var(--s-1);
-  font: 750 var(--fs-13)/1.25 var(--f-body, Pretendard), sans-serif;
-  background: var(--butter); color: var(--ink); border: 2px solid var(--ink);
-  border-radius: var(--r); box-shadow: var(--shadow-up); cursor: pointer;
-}
-.xmap-store-pin::after {
-  content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
-  border: 12px solid transparent; border-top: 16px solid var(--ink); border-bottom: 0;
-}
-.xmap-store-pin[aria-pressed=true] { color: var(--ivory); background: var(--grape); }
-.xmap-store-pin img { width: 100%; height: 68px; object-fit: contain; background: var(--ink); }
 .brand-row .brand-badge.visit-logo, .xprev-photo img.visit-logo, img.photo.visit-logo { object-fit: contain; background: var(--ink); }
 .xcard-photo:has(.visit-logo) { aspect-ratio: 1; }
 .store-location label { display: grid; gap: var(--s-1); min-width: 0; }
@@ -126,10 +114,58 @@
 .xprev-photo .visit-cover b, .ep-photo .visit-cover b, .act-photo .visit-cover b { font-size: var(--fs-12); }
 .xprev-photo .visit-cover span, .ep-photo .visit-cover span, .act-photo .visit-cover span { display: none; }
 
-/* Location examples share the visit map and list. */
-.xmap-page .xprev.xprev-example { grid-template-columns: 1fr; background: var(--ivory); }
+/* Shared logo treatments for the visit map, list and read-only detail. */
+.visit-mark {
+  display: inline-grid; place-items: center; flex: none; width: 56px; height: 56px;
+  font: 900 21px/1 Pretendard, sans-serif; letter-spacing: -.065em;
+  border-radius: 5px; background: var(--tone); color: var(--paper, #fffef6);
+}
+.visit-mark img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+.visit-mark.mark-image { background: white; padding: 3px; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.mark-tone-0 { --tone: #1e41d6; }
+.mark-tone-1 { --tone: #ae2a1a; }
+.mark-tone-2 { --tone: #154c3a; }
+.mark-tone-3 { --tone: #613121; }
+.mark-tone-4 { --tone: #ffd977; --paper: #5b260e; }
+.mark-tone-5 { --tone: #b6e7d6; --paper: #123b36; }
+.mark-tone-6 { --tone: #e9dcff; --paper: #412361; }
+.mark-tone-7 { --tone: #212127; --paper: #ffe7ae; }
+.mark-type-1 { font-family: 'Noto Serif KR', 'Batang', serif; border-radius: 50%; }
+.mark-type-2 { box-shadow: inset 0 0 0 2px var(--tone), inset 0 0 0 3px currentColor; }
+.xmap-page .xprev.xprev-example { grid-template-columns: 56px minmax(0,1fr); background: var(--ivory); }
 .xmap-list li[data-example] .xmap-pick { height: 100%; }
-.xprev-example .xprev-body { padding-right: var(--s-3); }
-.xmap-sheet .xprev-example .xprev-body { padding-right: 32px; }
-.xmap-pin-name { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); pointer-events: none; width: max-content; max-width: 146px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 6px; color: var(--ink); background: var(--ivory); border: 1px solid var(--ink); border-radius: 4px; font-size: 12px; font-weight: 700; }
-.xmap-pin.is-selected .xmap-pin-name { color: var(--ivory); background: var(--grape); }
+.xprev-example .visit-details-link { position: relative; z-index: 2; justify-self: start; margin-top: 4px; }
+.xmap-sheet .xprev-example .xprev-body { padding-right: 30px; }
+.visit-preview .apply-panel .visit-mark { width: 86px; height: 86px; font-size: 32px; }
+.visit-preview .detail-main, .visit-preview .visit-map { min-width: 0; }
+.visit-preview .visit-map { grid-template-columns: minmax(0,1fr); }
+.visit-preview .visit-map .xmap { height: clamp(250px, 42vh, 450px); }
+.visit-preview .h2 { overflow-wrap: anywhere; }
+.visit-pin {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; margin: 0; padding: 3px; border: 2px solid var(--ink); border-radius: 6px;
+  background: var(--butter); color: var(--ink); font: 800 13px/1.2 Pretendard, sans-serif;
+  box-shadow: 2px 3px 0 #11151040; transform-origin: 50% calc(100% + 8px);
+}
+.visit-pin > * { pointer-events: none; }
+.visit-pin::after { content: ''; position: absolute; top: 100%; border: 8px solid transparent; border-top: 10px solid var(--ink); }
+.visit-pin.is-selected, button.visit-pin:is(:hover, :focus-visible) { background: var(--grape); color: var(--ivory); }
+button.visit-pin:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.pin-name { max-width: 100%; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.pin-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pin-full { width: 156px; height: 94px; }
+.pin-full .visit-mark { width: 100%; height: 46px; }
+.pin-medium { width: 120px; height: 76px; font-size: 12px; }
+.pin-medium .visit-mark { width: 100%; height: 34px; font-size: 17px; }
+.visit-pin .mark-type-1 { border-radius: 4px; }
+.xmap-store-pin .visit-mark { background: black; }
+.pin-small { width: 56px; height: 56px; padding: 1px; font-size: 12px; }
+.pin-small .visit-mark { width: 48px; height: 32px; font-size: 16px; }
+.pin-mini { width: 36px; height: 42px; font-size: 12px; gap: 0; padding: 1px; border-radius: 5px; }
+.pin-mini .visit-mark { width: 30px; height: 22px; padding: 1px; font-size: 12px; }
+.pin-mini .mark-type-2 { box-shadow: none; }
+.pin-small .pin-name, .pin-small .pin-count span, .pin-mini .pin-name, .pin-mini .pin-count span { display: none; }
+button.visit-pin:is(.pin-mini,.pin-small):is(:hover,:focus-visible) .pin-name {
+  display: block; position: absolute; bottom: 100%; width: max-content; max-width: 190px;
+  background: var(--ink); color: white; padding: 4px;
+}

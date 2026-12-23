@@ -101,3 +101,38 @@ test('The default Pages map combines Might Pizza and location examples without m
   assert.equal(query({ demo: false }).length, 0);
   assert.equal(query({ region: 'near', near: {lat:37.5960897,lng:126.9138359}, bounds: [37.59608,126.91383,37.59610,126.91385] }).length, 1);
 });
+
+test('Every Pages sample has one 20-person preview, a distinct reload URL and an adaptive pin', async () => {
+  const out = await build({ stdin: { contents: `
+    export { visitPin } from './app/components/map/NaverExperienceMap';
+    export { examples, visitUrl } from './app/data/seoul-map';
+  `, resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm',
+    define: { __STAMPY_PAGES__: 'true', __HOSTED__: 'false' } });
+  const { examples, visitUrl, visitPin } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+  const urls = new Set();
+  const files = await readdir('assets/venues/marks');
+  let branded = 0;
+  for (const item of examples) {
+    const { venue } = item;
+    const query = new URLSearchParams({ district: venue.region.sigungu, view: 'map' });
+    const url = visitUrl(query, venue.name);
+    urls.add(url);
+    const parsed = new URL(url, 'https://example.test').searchParams;
+    assert.equal(parsed.get('visit'), venue.name);
+    assert.equal(visitUrl(parsed), '/experiences/?' + query.toString());
+    assert.equal(item.example.quota, 20);
+    assert.equal(item.campaigns.length, 0);
+    const pins = [10, 12, 14, 16].map(z => visitPin(item, z, false, true));
+    assert.deepEqual(pins.map(p => p.width), [36, 56, 120, 156]);
+    assert.ok(pins.every(p => p.html.includes('20명') && !p.html.includes('xmap-cluster')));
+    if (venue.representativeImage) {
+      branded++;
+      assert.ok(files.includes(venue.representativeImage.split('/').pop()));
+      assert.ok(pins.every(p => p.html.includes(venue.representativeImage)));
+    }
+  }
+  assert.equal(branded, 30);
+  assert.equal(urls.size, 249);
+  const unsafe = { ...examples[0], venue: { ...examples[0].venue, name: 'a"><script>alert(1)</script>' } };
+  assert.ok(!visitPin(unsafe, 16, true, true).html.includes('<script>'));
+});

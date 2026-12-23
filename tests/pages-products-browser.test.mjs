@@ -64,7 +64,7 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
       const b = document.querySelector('.xmap-store-pin');
       b.scrollIntoView({block:'center',behavior:'instant'});
       const r = b.getBoundingClientRect();
-      return {x:r.x+r.width/2,y:r.y+r.height/2,text:b.innerText};
+      return {x:r.x+r.width/2,y:r.y+r.height/2,text:b.getAttribute("aria-label")};
     })()`);
     assert.ok(pin.text.includes('마이트피자'));
     assert.ok(await page.evaluate("document.querySelector('.xmap-store-pin img').decode().then(()=>true)"));
@@ -74,11 +74,9 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
     }
   } else {
     await page.click('.xmap-pick');
+    await page.waitFor('.xmap-sheet .xmap-search-link');
+    await page.click('.xmap-sheet .xprev-row a');
   }
-  await page.waitFor('.xmap-sheet .xmap-search-link');
-  const href = await page.evaluate("document.querySelector('.xmap-sheet .xmap-search-link').href");
-  assert.equal(decodeURI(href), 'https://map.naver.com/p/search/서울 은평구 증산로21길 8-5');
-  await page.click('.xmap-sheet .xprev-row a');
   await page.waitFor('.visit-venue');
   const detail = await page.evaluate('document.body.innerText');
   assert.ok(detail.includes('20명') && detail.includes('2026.12.23 – 2026.12.29'));
@@ -86,7 +84,8 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
   assert.ok(await page.evaluate("document.querySelector('.detail-photo img.visit-logo').decode().then(()=>true)"));
   if (surface === 'initialized') await page.waitFor('.visit-map .xmap-store-pin');
   assert.equal(await page.evaluate('location.pathname'), '/STAMPY/experiences/might-pizza');
-  assert.equal(await page.evaluate("document.querySelector('.visit-venue a[target=_blank]').href"), href);
+  const href = await page.evaluate("document.querySelector('.visit-venue a[target=_blank]').href");
+  assert.equal(decodeURI(href), 'https://map.naver.com/p/search/서울 은평구 증산로21길 8-5');
   assert.ok(await page.widthFits());
   assert.deepEqual(page.exceptions, []);
 });
@@ -103,8 +102,10 @@ for (const width of [390, 1440]) test('Unified Seoul visit map at ' + width, asy
   assert.equal(await page.has('.sample-link'), false);
   assert.ok(await page.widthFits());
   if (process.env.REQUIRE_NAVER_MAP === 'true') {
-    await page.waitFor('.xmap-cluster');
     await page.waitFor('.xmap-store-pin');
+    await page.waitFor('.xmap-example-pin');
+    assert.equal(await page.has('.xmap-cluster'), false);
+    assert.ok(await page.evaluate("document.querySelector('.xmap-example-pin').innerText.includes('20명')"));
   }
   await page.click('.xmap-demo input');
   await expectCount(56);
@@ -125,11 +126,55 @@ for (const width of [390, 1440]) test('Unified Seoul visit map at ' + width, asy
   await category('카페');
   await until(async () => !(await names()).includes('마이트피자'), 'cafes only');
   await expectCount(5);
-  if (process.env.REQUIRE_NAVER_MAP === 'true') await page.waitFor('.xmap-pin');
+  if (process.env.REQUIRE_NAVER_MAP === 'true') await page.waitFor('.xmap-example-pin');
   await page.click('.xmap-list [data-example] .xmap-pick');
   await page.waitFor('.xmap-sheet .xprev-example a[href^="https://map.naver.com/p/search/"]');
   assert.equal(await page.has('.xmap-sheet .xprev-camps'), false);
+  const cafe = (await names())[0];
+  await page.click('.xmap-sheet .visit-details-link');
+  await page.waitFor('.visit-preview h1');
+  assert.ok(await page.evaluate("document.querySelector('.visit-preview h1').innerText.includes(" + JSON.stringify(cafe) + ")"));
+  await page.click('.visit-preview .crumbs a');
+  await expectCount(5);
+  assert.deepEqual((await names())[0], cafe);
   assert.ok(await page.widthFits());
   assert.deepEqual(page.exceptions, []);
   console.log('::notice::Unified Seoul map ' + width + 'px - 250 locations, district, type and review filters verified');
+});
+
+for (const width of [390, 1440]) test('Direct preview from a store pin at ' + width, async t => {
+  const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
+  const page = await chromium(t, null, { origin });
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
+  const name = width === 390 ? '고수닭갈비' : '스타벅스 연신내역사거리점';
+  await page.open('/experiences/?view=map&q=' + encodeURIComponent(name));
+  await page.waitFor('.xprev-example .visit-details-link');
+  assert.equal(await page.evaluate('document.querySelectorAll(".xprev-example").length'), 1);
+  if (process.env.REQUIRE_NAVER_MAP === 'true') {
+    await page.waitFor('button.xmap-example-pin.pin-full');
+    const pin = await page.evaluate(`(() => {
+      const el = document.querySelector('.xmap-example-pin');
+      el.scrollIntoView({block:'center',behavior:'instant'});
+      const b = el.getBoundingClientRect();
+      return { x:b.x+b.width/2, y:b.y+b.height/2, text:el.innerText };
+    })()`);
+    assert.ok(pin.text.includes(name) && pin.text.includes('20명'));
+    for (const type of ['mousePressed','mouseReleased']) {
+      await page.cdp('Input.dispatchMouseEvent', { type, x:pin.x, y:pin.y, button:'left', clickCount:1 });
+    }
+  } else {
+    await page.click('.visit-details-link');
+  }
+  await page.waitFor('.visit-preview .facts');
+  assert.equal(await page.evaluate("new URL(location.href).searchParams.get('visit')"), name);
+  await page.open('/experiences/?visit=' + encodeURIComponent(name));
+  await page.waitFor('.visit-preview .facts');
+  const body = await page.evaluate('document.body.innerText');
+  for (const str of [name, '20명', '테스트용 공고', '리뷰 미션 예시', '네이버 지도에서 보기']) assert.ok(body.includes(str), str);
+  assert.equal(await page.has('.visit-preview form, .visit-preview .apply-action'), false);
+  if (width === 1440) await page.evaluate('document.querySelector(".apply-panel .visit-mark img").decode()');
+  else assert.ok(body.includes('임시 로고'));
+  assert.ok(await page.widthFits());
+  assert.deepEqual(page.exceptions, []);
+  console.log('::notice::Visit preview at ' + width + 'px verified including cold reload');
 });

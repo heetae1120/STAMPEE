@@ -2,7 +2,7 @@
 // query params with the list view; adds region, venue type and the demo preview toggle.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { VenueCategory } from '../api/types';
-import { examples, districts } from '../data/seoul-map';
+import { examples, districts, visitUrl } from '../data/seoul-map';
 import { VENUE_CATEGORIES } from '../data/catalog';
 import { listMapExperiences, type MapQuery } from '../api/demo';
 import { useAsync } from '../api/hooks';
@@ -75,6 +75,13 @@ export default function ExperienceMap() {
     setViewBounds(b);
   };
 
+  const openPin = (id: string) => {
+    const item = items.find(it => it.venue.id === id);
+    if (item?.example) navigate(visitUrl(query, item.venue.name));
+    else if (item?.venue.buildingPreview && item.campaigns[0]) navigate('/experiences/' + item.campaigns[0].slug);
+    else select(id);
+  };
+
   const select = (id: string) => {
     setSelected(id);
     // On desktop the list scrolls on its own; on phones keep the map in view and use the sheet.
@@ -142,7 +149,7 @@ export default function ExperienceMap() {
         </div>
 
         <div className="xmap-result" aria-live="polite">
-          {res.loading && !res.data ? '찾는 중…' : <><b className="num">{items.length}</b>곳의 매장{exampleCount > 0 && <span className="muted"> · 위치 예시 {exampleCount}곳 포함</span>}{bounds && <button className="chip chip-sm" onClick={() => setBounds(null)}>지도 영역으로 좁혀 보는 중 ×</button>}</>}
+          {res.loading && !res.data ? '찾는 중…' : <><b className="num">{items.length}</b>곳의 매장{exampleCount > 0 && <span className="muted"> · 테스트 체험단 {exampleCount}곳 포함</span>}{bounds && <button className="chip chip-sm" onClick={() => setBounds(null)}>지도 영역으로 좁혀 보는 중 ×</button>}</>}
         </div>
         {res.error ? <ErrorBox message={res.error.message} onRetry={res.reload} /> : items.length === 0 && res.data ? (
           !demo && res.data.hiddenDemo > 0 && !q && region === 'all' && vcat === 'all' ? (
@@ -170,7 +177,7 @@ export default function ExperienceMap() {
       </aside>
 
       <section ref={mapRef} className="xmap-main" aria-label="네이버 지도">
-        <NaverExperienceMap items={items} selectedId={selected} onSelect={select} onIdle={onIdle} near={near} fitKey={fitKey} label="방문형 체험단 매장 지도" />
+        <NaverExperienceMap items={items} selectedId={selected} onSelect={openPin} onIdle={onIdle} near={near} fitKey={fitKey} label="방문형 체험단 매장 지도" />
         {moved && <button className="btn btn-sm xmap-research" onClick={() => setBounds(viewBounds)}>이 지역에서 다시 찾기</button>}
         {sel && <div className="xmap-sheet"><ExperienceMapPreview item={sel} onClose={() => setSelected(null)} /></div>}
       </section>

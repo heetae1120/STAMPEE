@@ -10,6 +10,8 @@ import { Empty, ErrorBox, useTitle } from '../components/ui';
 import { Mascot } from '../art/Mascot';
 import { Sticker } from '../art/Sticker';
 
+const VisitPreview = typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__
+  ? loadView(() => import('./VisitPreview')) : null;
 const ExperienceMap = loadView(() => import('./ExperienceMap'));
 
 function ViewToggle({ view, onChange }: { view: 'list' | 'map'; onChange: (v: 'list' | 'map') => void }) {
@@ -28,7 +30,9 @@ const CAT_ART: Record<string, string> = { beauty: 'lipstick', food: 'cake', livi
 export default function Experiences() {
   const { query, path } = useLocation();
   const view = query.get('view') === 'map' ? 'map' : 'list';
-  useTitle(view === 'map' ? '내 주변 체험단 지도' : '체험단 모집');
+  const preview = VisitPreview && query.has('visit');
+  useTitle(preview ? '방문 체험단 상세 · 테스트' : view === 'map' ? '내 주변 체험단 지도' : '체험단 모집');
+  if (VisitPreview && preview) return <VisitPreview />;
   const switchView = (v: 'list' | 'map') => {
     const next = new URLSearchParams();
     const keep = query.get('q');
@@ -44,7 +48,7 @@ export default function Experiences() {
             <div>
               <h1 className="h1">내 주변 체험단 지도</h1>
               <p className="lead">{typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__
-                ? '서울의 식당과 카페를 둘러보세요. 위치 예시로 표시된 매장은 제휴나 체험단 모집을 진행하지 않아요.'
+                ? '핀을 눌러 방문 체험단 상세를 확인하세요. 매장 로고 일부와 모집 인원은 테스트용이며 실제 제휴·신청은 진행하지 않아요.'
                 : '카페, 식당, 미용실, 공방처럼 직접 방문하는 체험단을 실제 지도에서 찾아보세요. 일러스트로 둘러보는 보물지도와는 다른 화면이에요.'}</p>
             </div>
             <ViewToggle view="map" onChange={switchView} />

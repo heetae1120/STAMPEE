@@ -540,7 +540,7 @@ export interface MapItem {
   venue: Venue;
   campaigns: Campaign[];
   distanceKm?: number;
-  example?: { month?: string; reviews?: number };
+  example?: { quota: number; month?: string; reviews?: number };
 }
 
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {

@@ -1,29 +1,32 @@
 import type { MapItem } from '../../api/demo';
 import { brandById, campaignStatus, venueCategoryLabel } from '../../data/catalog';
 import { naverMapLink } from '../../map/naverSdk';
-import { Link } from '../../router';
+import { Link, useLocation } from '../../router';
+import { visitUrl } from '../../data/seoul-map';
+import { VisitMark } from './VisitMark';
 import { StampCount } from '../Cards';
 import { DemoBadge, ProductPhoto, StatusBadge, dday, fmtDate } from '../ui';
 
 /** Card for one venue: shown for the selected marker and in the venue list. */
 export function ExperienceMapPreview({ item, onClose, compact }: { item: MapItem; onClose?: () => void; compact?: boolean }) {
+  const { query } = useLocation();
   const { venue: v, campaigns } = item;
   if (item.example) {
-    const { reviews, month } = item.example;
+    const { reviews, month, quota } = item.example;
     return (
       <article className="xprev xprev-example" aria-label={v.name}>
         {onClose && <button className="xprev-close" onClick={onClose} aria-label="매장 카드 닫기">×</button>}
+        <VisitMark venue={v} />
         <div className="xprev-body">
           <p className="xprev-meta">
             <span className="badge">{venueCategoryLabel(v.category)}</span>
-            <span className="small">위치 예시 · 모집 없음</span>
+            <span className="small">모집 {quota}명 · 테스트</span>
             {item.distanceKm !== undefined && <span className="small">{item.distanceKm.toFixed(1)}km</span>}
           </p>
           <h3 className="xprev-name">{v.name}</h3>
           <p className="small muted xprev-addr">{v.address}</p>
-          <span className="small muted">{reviews && month
-            ? '방문자 리뷰 ' + reviews.toLocaleString('ko-KR') + '건 · ' + month.replace('-', '.') + ' 자료'
-            : '방문자 리뷰 수 미확인'}</span>
+          {reviews && month && <span className="small muted">방문자 리뷰 {reviews.toLocaleString('ko-KR')}건 · {month.replace('-', '.')} 자료</span>}
+          <Link className="btn btn-sm visit-details-link" to={visitUrl(query, v.name)}>체험단 상세 보기</Link>
           {!compact && <a className="link small link-solo xmap-search-link" href={naverMapLink(v)} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a>}
         </div>
       </article>

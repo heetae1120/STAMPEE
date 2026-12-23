@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { campaignStatus } from '../../data/catalog';
 import type { MapItem } from '../../api/demo';
 import { KOREA_BOUNDS, naverMapLink, MapLoadError, loadNaverMaps, onAuthFailure, toPixel, type MapProblem, type NaverMaps } from '../../map/naverSdk';
+import { markOf } from './VisitMark';
 import { MapFallback } from './MapFallback';
 
 export type Bounds = [number, number, number, number]; // south, west, north, east
@@ -11,13 +12,35 @@ const CAT_COLOR: Record<string, string> = { cafe: '#FFE39A', restaurant: '#FFAE9
 const esc = (t: string) => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 /** Small red stamp silhouette with a category dot. The drawing is 32px wide inside a 40×40 hit area. */
-export function markerHtml(item: { category: string; demo: boolean; selected: boolean; label: string; count?: number; decorative?: boolean; placeName?: string }) {
+export function markerHtml(item: { category: string; demo: boolean; selected: boolean; label: string; count?: number; decorative?: boolean }) {
   const role = item.decorative ? '' : ' role="button" tabindex="0"';
   if (item.count && item.count > 1) {
     return `<div class="xmap-cluster"${role} aria-label="${item.count}개 매장, 눌러서 확대"><span>${item.count}</span></div>`;
   }
   return `<div class="xmap-pin${item.selected ? ' is-selected' : ''}${item.demo ? ' is-demo' : ''}"${role} aria-label="${esc(item.label)}">
-<svg viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path d="M16 39c-1-4-9-9-9-15" fill="none"/><ellipse cx="16" cy="7" rx="6" ry="5" fill="#F6D5D2" stroke="#4A3A42" stroke-width="1.6"/><rect x="13" y="11" width="6" height="4" fill="#B73E3A" stroke="#4A3A42" stroke-width="1.4"/><path d="M8 15h16q2.5 0 2.7 2.5l.8 10q.2 2.5-2.3 2.5H6.8q-2.5 0-2.3-2.5l.8-10Q5.5 15 8 15z" fill="#D94F4B" stroke="#4A3A42" stroke-width="1.6"/><rect x="4" y="29.5" width="24" height="5" rx="1.6" fill="#B73E3A" stroke="#4A3A42" stroke-width="1.4"/><circle cx="16" cy="22" r="3.6" fill="${CAT_COLOR[item.category] ?? '#fff'}" stroke="#4A3A42" stroke-width="1.2"/></svg>${item.placeName ? `<span class="xmap-pin-name">${esc(item.placeName)}</span>` : ''}</div>`;
+<svg viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path d="M16 39c-1-4-9-9-9-15" fill="none"/><ellipse cx="16" cy="7" rx="6" ry="5" fill="#F6D5D2" stroke="#4A3A42" stroke-width="1.6"/><rect x="13" y="11" width="6" height="4" fill="#B73E3A" stroke="#4A3A42" stroke-width="1.4"/><path d="M8 15h16q2.5 0 2.7 2.5l.8 10q.2 2.5-2.3 2.5H6.8q-2.5 0-2.3-2.5l.8-10Q5.5 15 8 15z" fill="#D94F4B" stroke="#4A3A42" stroke-width="1.6"/><rect x="4" y="29.5" width="24" height="5" rx="1.6" fill="#B73E3A" stroke="#4A3A42" stroke-width="1.4"/><circle cx="16" cy="22" r="3.6" fill="${CAT_COLOR[item.category] ?? '#fff'}" stroke="#4A3A42" stroke-width="1.2"/></svg></div>`;
+}
+
+// Each Pages store keeps its own geographic anchor, including at city zoom.
+export function visitPin(item: MapItem, zoom: number, selected: boolean, interactive: boolean) {
+  const { venue, example } = item;
+  const mark = markOf(venue);
+  const campaign = item.campaigns[0];
+  const quota = example?.quota ?? campaign.quota;
+  const closed = campaign && campaignStatus(campaign) === 'closed';
+  const count = closed ? '마감 · ' + quota + '명' : '모집 ' + quota + '명';
+  const size = selected || !interactive || zoom >= 16 ? 'full' : zoom >= 14 ? 'medium' : zoom >= 12 ? 'small' : 'mini';
+  const [width, height] = { full: [156, 102], medium: [120, 84], small: [56, 64], mini: [36, 50] }[size];
+  const label = venue.name + ' · ' + count + ' · 테스트 체험단';
+  const tag = interactive ? 'button' : 'div';
+  const attrs = interactive ? 'type="button" aria-label="' + esc(label + ' 상세 보기') + '"' : 'aria-hidden="true"';
+  const html = `<${tag} ${attrs} title="${esc(label)}" data-pin="${esc(venue.id)}"
+      class="visit-pin pin-${size} ${example ? 'xmap-example-pin' : 'xmap-store-pin'}${selected ? ' is-selected' : ''}">
+      <span class="visit-mark ${mark.style}" aria-hidden="true">${mark.image ? `<img alt="" src="${esc(mark.image)}"/>` : esc(mark.letters)}</span>
+      <span class="pin-name">${esc(venue.name)}</span>
+      <span class="pin-count"><span>${closed ? '마감' : '모집'} </span>${quota}명</span>
+    </${tag}>`;
+  return { html, width, height };
 }
 
 interface Props {
@@ -63,6 +86,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
         zoomControl: interactive, zoomControlOptions: { position: maps.Position?.TOP_RIGHT },
         mapDataControl: false, scaleControl: true, logoControl: true,
       });
+      drawn.current = null;
       map.current = { maps, map: m, markers: [], listeners: [] };
       maps.Event.addListener(m, 'idle', () => {
         render();
@@ -80,30 +104,30 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
   function render() {
     try { draw(); } catch { /* the SDK can disappear after an auth failure */ }
   }
+  const drawn = useRef<{ zoom: number; items: MapItem[]; selectedId: string | null } | null>(null);
   function draw() {
     const st = map.current;
     if (!st) return;
     const { maps, map: m } = st;
+    const zoom = m.getZoom();
+    const { items: current, selectedId: active } = latest.current;
+    // Panning alone leaves every marker in place. Don't rebuild hundreds of nodes on idle.
+    if (drawn.current && drawn.current.zoom === zoom && drawn.current.items === current && drawn.current.selectedId === active) return;
     st.listeners.forEach(l => maps.Event.removeListener(l));
     st.markers.forEach(mk => mk.setMap(null));
     st.listeners = []; st.markers = [];
-    const zoom = m.getZoom();
     const groups: { x: number; y: number; items: MapItem[] }[] = [];
     for (const it of latest.current.items) {
-      if (it.venue.buildingPreview && it.campaigns.length) {
-        const { venue, campaigns } = it;
-        const campaign = campaigns[0];
-        const status = campaignStatus(campaign);
-        const count = status === 'closed' ? '모집 마감' : campaign.quota + '명 ' + (status === 'open' ? '모집' : '예정');
-        const html = `<button type="button" class="xmap-store-pin" aria-pressed="${venue.id === latest.current.selectedId}">
-          ${venue.representativeImage ? `<img alt="" src="${esc(venue.representativeImage)}"/>` : ''}
-          <span>${esc(venue.name)} · ${esc(count)}</span>
-        </button>`;
+      if (it.example || (it.venue.buildingPreview && it.campaigns.length)) {
+        const { venue } = it;
+        const selected = venue.id === active;
+        const { html, width, height } = visitPin(it, zoom, selected, interactive);
         const marker = new maps.Marker({
-          map: m, position: new maps.LatLng(venue.latitude, venue.longitude), zIndex: 50,
-          icon: { content: html, size: new maps.Size(166, 108), anchor: new maps.Point(83, 108) },
+          map: m, position: new maps.LatLng(venue.latitude, venue.longitude),
+          zIndex: selected ? 500 : it.example ? 10 : 300,
+          icon: { content: html, size: new maps.Size(width, height), anchor: new maps.Point(width / 2, height) },
         });
-        st.listeners.push(maps.Event.addListener(marker, 'click', () => latest.current.onSelect(venue.id)));
+        if (interactive) st.listeners.push(maps.Event.addListener(marker, 'click', () => latest.current.onSelect(venue.id)));
         st.markers.push(marker);
         continue;
       }
@@ -118,8 +142,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
       const selected = g.items.length === 1 && one.venue.id === latest.current.selectedId;
       const html = markerHtml({
         category: one.venue.category, demo: one.venue.demo, selected, count: g.items.length,
-        label: one.example ? one.venue.name + ', 위치 예시' : `${one.venue.name}, 체험단 ${one.campaigns.length}개`,
-        placeName: one.example && (selected || zoom >= 16) ? one.venue.name : undefined,
+        label: `${one.venue.name}, 체험단 ${one.campaigns.length}개`,
       });
       const mk = new maps.Marker({
         map: m, position: new maps.LatLng(lat, lng), zIndex: selected ? 100 : 10,
@@ -132,6 +155,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
       st.listeners.push(maps.Event.addListener(mk, 'click', activate));
       st.markers.push(mk);
     }
+    drawn.current = { zoom, items: current, selectedId: active };
   }
 
   // Fit to results once per filter change, as soon as results arrive (never when the user pans).
@@ -142,7 +166,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     fitted.current = fitKey ?? '';
     const { maps, map: m } = st;
     try {
-    if (items.length === 1) { m.setCenter(new maps.LatLng(items[0].venue.latitude, items[0].venue.longitude)); m.setZoom(items[0].venue.buildingPreview || !items[0].venue.demo ? 18 : 14); }
+    if (items.length === 1) { m.setCenter(new maps.LatLng(items[0].venue.latitude, items[0].venue.longitude)); m.setZoom(items[0].example || items[0].venue.buildingPreview || !items[0].venue.demo ? 18 : 14); }
     else if (items.length > 1) {
       const lats = items.map(i => i.venue.latitude), lngs = items.map(i => i.venue.longitude);
       m.fitBounds(new maps.LatLngBounds(new maps.LatLng(Math.min(...lats), Math.min(...lngs)), new maps.LatLng(Math.max(...lats), Math.max(...lngs))), { top: 116, right: 60, bottom: 60, left: 60 });
@@ -187,6 +211,11 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     if (!el) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      if ((e.key === 'Enter' || e.key === ' ') && t.dataset.pin) {
+        e.preventDefault();
+        latest.current.onSelect(t.dataset.pin);
+        return;
+      }
       if ((e.key === 'Enter' || e.key === ' ') && (t.classList.contains('xmap-pin') || t.classList.contains('xmap-cluster'))) { e.preventDefault(); t.click(); }
     };
     el.addEventListener('keydown', onKey);
