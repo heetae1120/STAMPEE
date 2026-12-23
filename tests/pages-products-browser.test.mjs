@@ -52,6 +52,7 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
   assert.ok(await page.widthFits());
   const surface = await until(() => page.evaluate(`document.querySelector('.xmap-fallback') ? 'fallback' :
     document.querySelector('.xmap-canvas')?.childElementCount && !document.querySelector('.xmap-loading') ? 'initialized' : ''`), 'map or fallback');
+  if (process.env.REQUIRE_NAVER_MAP === 'true') assert.equal(surface, 'initialized');
   if (surface === 'fallback') assert.ok(await page.has('.xmap-fallback a[href^="https://map.naver.com/"]'));
   console.log('::notice::NAVER Maps ' + width + 'px ' + surface);
   const copy = await page.evaluate("document.querySelector('.xmap-list').innerText");

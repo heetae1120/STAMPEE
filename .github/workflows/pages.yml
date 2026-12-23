@@ -7,6 +7,11 @@ on:
         type: boolean
         default: false
 
+      check_map:
+        description: Test the proposed NAVER_MAP_CLIENT_ID without changing the site (leave publish unchecked)
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 concurrency:
@@ -15,12 +20,18 @@ concurrency:
 
 jobs:
   package:
-    if: inputs.publish && github.ref == 'refs/heads/main'
+    if: (inputs.publish || inputs.check_map) && github.ref == 'refs/heads/main'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check browser configuration generator
+        run: node --test tests/pages-map-config.test.mjs
       - name: Select only tracked public site files
         run: |
           mkdir _site
@@ -28,10 +39,36 @@ jobs:
             about admin assets brands experiences explore faq how-it-works login my policies rewards vendor | tar -x -C _site
           test "$(find _site/experiences -name index.html | wc -l)" -eq 9
           test -z "$(find _site -type l)"
+      - name: Prepare public map config only in the temporary Pages archive
+        id: map
+        env:
+          NAVER_MAP_CLIENT_ID: ${{ vars.NAVER_MAP_CLIENT_ID }}
+          CHECK_MAP: ${{ inputs.check_map }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, writeFileSync } from 'node:fs';
+          import { publicMapId, pagesMapConfig } from './scripts/pages-map-config.mjs';
+          const id = publicMapId(process.env.NAVER_MAP_CLIENT_ID);
+          if (id || process.env.CHECK_MAP === 'true') {
+            writeFileSync('_site/assets/map-config.js', pagesMapConfig(id));
+            appendFileSync(process.env.GITHUB_OUTPUT, 'candidate=true\n');
+          }
+          NODE
+      - if: steps.map.outputs.candidate == 'true'
+        run: npm ci --no-audit --no-fund
+      - name: Validate candidate map and address lookup before upload
+        if: steps.map.outputs.candidate == 'true'
+        env:
+          STAMPY_CHROME: /usr/bin/google-chrome
+          NAVER_MAP_CLIENT_ID: ${{ vars.NAVER_MAP_CLIENT_ID }}
+          NAVER_BROWSER_TEST: '1'
+        run: node --test --test-reporter=spec tests/naver-geocoding.test.mjs
       - uses: actions/upload-pages-artifact@v3
+        if: inputs.publish
         with:
           path: _site
   publish:
+    if: inputs.publish
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -45,7 +82,7 @@ jobs:
         id: publish
   verify:
     needs: publish
-    if: always() && !cancelled() && github.ref == 'refs/heads/main' && (!inputs.publish || needs.publish.result == 'success')
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && ((!inputs.publish && !inputs.check_map) || needs.publish.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -56,12 +93,15 @@ jobs:
         with:
           node-version: '24'
       - name: Check published HTML, assets and retired routes
+        env:
+          NAVER_MAP_CLIENT_ID: ${{ inputs.publish && vars.NAVER_MAP_CLIENT_ID || '' }}
         run: node scripts/verify-pages.mjs
       - run: npm ci --no-audit --no-fund
       - name: Check published listings and details in Chrome
         env:
           STAMPY_CHROME: /usr/bin/google-chrome
           PAGES_ORIGIN: https://heetae1120.github.io
+          REQUIRE_NAVER_MAP: ${{ inputs.publish && vars.NAVER_MAP_CLIENT_ID != '' }}
         run: |
           node --test --test-reporter=spec tests/pages-products-browser.test.mjs > "$RUNNER_TEMP/verify.txt" 2>&1 || {
             cat "$RUNNER_TEMP/verify.txt"

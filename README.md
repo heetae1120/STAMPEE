@@ -416,7 +416,7 @@ Node.js 24에서 `npm ci` 후 `npm run dev:phase02`를 실행하세요. [개발 
 
 설계, 데이터 모델, 비즈니스 규칙, 백엔드 연결 지점은 [docs/SERVICE_DESIGN.md](docs/SERVICE_DESIGN.md)에 정리했습니다.
 
-방문형 체험단의 **내 주변 지도**(`/experiences?view=map`)에는 NAVER Cloud Maps Key ID와 등록된 서비스 주소가 필요합니다. 2026-11-24 기준으로 문서에 인증 설정 수정과 SDK 확인 결과가 기록돼 있습니다. 로드 실패 시 안내와 매장 목록을 표시합니다. [네이버 지도 설정](docs/NAVER_MAPS_SETUP.md)
+방문형 체험단의 **내 주변 지도**(`/experiences?view=map`)에는 NAVER Cloud Maps Key ID와 등록된 서비스 주소가 필요합니다. GitHub Pages에서 지도 계정을 변경할 때는 Actions 저장소 변수 `NAVER_MAP_CLIENT_ID`에 브라우저용 공개 ID를 넣고 게시 전 지도·주소 검색 검사를 실행합니다. 로드 실패 시 안내와 매장 목록을 표시합니다. [네이버 지도 설정](docs/NAVER_MAPS_SETUP.md)
 
 ## 개발과 빌드
 

@@ -69,7 +69,7 @@
 | LAB_PASSWORD, LAB_JWT_SECRET | 폐기 가능한 실습 PG와 로컬 JWT 서명 전용 | 생성된 compose.env |
 | ADMIN_INVITE_EMAIL | 최초 초대 대상. 단발성 환경 변수로만 전달 | 보호된 CLI |
 | PAYMENT_PROVIDER, TOSS_CLIENT_KEY, TOSS_SECRET_KEY | 로컬 mock 또는 staging toss. 개별 API 키 쌍의 test 또는 live와 ck 또는 sk 접두 구분. 위젯 키 미지원 | 서버 비밀 설정, 시험 client만 준비 응답에 공개 |
-| MAP_PROVIDER, NAVER_MAP_CLIENT_ID | naver 선택 시 브라우저용 Key ID. 비어 있으면 대체 목록 | 서버가 /assets/map-config.js로 공개. 데모는 별도 정적 설정 |
+| MAP_PROVIDER, NAVER_MAP_CLIENT_ID | naver 선택 시 브라우저용 Key ID. 비어 있으면 대체 목록 | 서버가 /assets/map-config.js로 공개. GitHub Pages는 [Actions 저장소 변수와 게시 전 검사](NAVER_MAPS_SETUP.md)를 별도로 사용 |
 | MONITORING_PROVIDER, SENTRY_DSN, BUILD_VERSION | local 또는 sentry 후보. DSN은 예약, 버전은 7~40자 소문자 hex | 서버·작업자 |
 | STAMPY_CHROME | 실행 가능한 Chromium 절대 경로, PDF 서버는 공통 경로 자동 탐색, Linux 화면 테스트는 명시 | 작업자 및 테스트 |
 | STAMPY_TEST_PG, STAMPY_PERF_CAMPAIGNS, STAMPY_PERF_REVIEWERS, STAMPY_PERF_LIMIT_MS | 테스트 도우미의 PG 선택 1, 성능 규모 150·20과 한도 5000 ms 기본 | 테스트만 |

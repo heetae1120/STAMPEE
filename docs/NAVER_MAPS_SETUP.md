@@ -2,32 +2,26 @@
 
 `/experiences?view=map`의 실제 지도는 NAVER Cloud **Maps** 상품의 Web Dynamic Map JavaScript SDK를 씁니다. 일러스트 보물지도(`/explore`)와는 다른 화면이에요.
 
-## 현재 상태 (2026-11-24 확인)
+## 새 애플리케이션 등록과 GitHub Pages 키 교체
 
-- `assets/map-config.js`의 Key ID `cbnhtsqnqq`는 NAVER Cloud 콘솔 Maps > Application "stampy"의 Client ID이고, Dynamic Map이 켜져 있어요. **키는 처음부터 유효했어요.**
-- 인증 실패의 원인은 **Web 서비스 URL이 `https://heetae1120.github.io/STAMPY/campaigns.html` 한 페이지로만 제한돼 있던 것**이었어요.
-  - URL 등록은 앞부분 일치로 판단돼요. 그래서 `campaigns.html`로 시작하는 주소만 통과하고, `/STAMPY/experiences` 같은 새 화면은 모두 `401 Authentication Failed / Invalid authentication information`으로 거절됐어요.
-  - 같은 키로 `campaigns.html` 주소를 넣어 인증을 요청하면 정상 응답(`apiKeyInfo: map/webApiGroup`)이 와서 원인을 구분할 수 있었어요.
-  - 이 문서의 예전 판에서 "키 자체가 유효하지 않은 것으로 보인다"고 적었던 것은 잘못된 진단이었어요.
-- 콘솔에서 Web 서비스 URL을 `https://heetae1120.github.io`와 `http://127.0.0.1:8080`으로 바꿔 저장한 뒤에 다시 확인했어요.
-  - 인증 요청(`oapi.map.naver.com/v3/auth`)이 운영 주소 `https://heetae1120.github.io/STAMPY/…`와 개발 주소 `http://127.0.0.1:8080/STAMPY/…`에서 모두 200으로 성공했어요.
-  - `window.navermap_authFailure`는 호출되지 않았고, "네이버 지도 인증에 실패했어요" 안내도 뜨지 않았어요.
-  - `/experiences?view=map`에서 실제 네이버 지도 타일(`nrbe.pstatic.net`), 네이버 로고, 축척이 표시됐어요. 데모 매장 마커 3개가 보였고, 마커를 클릭하면 매장 카드가 열렸어요.
-  - 이 확인은 샌드박스에서 운영 주소(`https://heetae1120.github.io/STAMPY/`)로 로컬 빌드를 띄워 실제 SDK·실제 인증으로 했어요. 배포된 GitHub Pages 자체를 연 것은 아니에요.
-- 같은 확인 중에 지도 영역이 0px 높이로 접히는 레이아웃 버그를 찾아 고쳤어요(`app/styles/map.css`의 `.xmap-canvas`). SDK가 지도 요소에 `position: relative`를 덮어써서 생긴 문제예요.
+기존 계정에 접근할 수 있으면 같은 계정에 STAMPY 전용 애플리케이션을 추가해도 돼요. HTTP 403만으로 계정을 바꿔야 한다고 판단할 수 없어요. 새 계정을 쓰는 경우에도 아래 절차는 같아요.
 
-## 설정 방법 (키를 새로 만들거나 주소가 바뀔 때)
+1. [네이버 클라우드](https://www.ncloud.com/)에서 쓸 계정으로 가입·로그인하고 본인 인증을 마쳐요. 결제수단이나 이용 계약이 필요하면 신청 전에 무료 한도와 초과 요금을 확인해요.
+2. [Maps → Application](https://console.ncloud.com/maps/application)에서 **Application 등록**을 열어요. 서비스가 처음이라면 Maps 이용 신청 화면이 먼저 나타날 수 있어요.
+3. 이름은 `stampy-web`처럼 알아보기 쉽게 적고 **Dynamic Map**(웹 지도)과 **Geocoding**(주소를 좌표로 변환)을 선택해요. 현재 주소 찾기 기능에는 Reverse Geocoding이나 경로 탐색이 필요하지 않아요.
+4. Web 서비스 URL에 `https://heetae1120.github.io`를 등록해요. 경로와 검색 조건은 빼요. 로컬 실연동 시험이 필요할 때만 `http://127.0.0.1:8080`도 추가해요. Render 또는 자체 도메인은 주소를 정한 후 추가해요.
+5. 저장한 애플리케이션의 인증 정보에서 브라우저용 **Client ID / Key ID**만 복사해요. Client Secret, 계정 비밀번호와 액세스 키는 GitHub 변수, 소스, 채팅에 넣지 않아요.
+6. [STAMPY 저장소 → Settings → Secrets and variables → Actions → Variables](https://github.com/heetae1120/STAMPY/settings/variables/actions)에서 **New repository variable**을 눌러요. 이름은 `NAVER_MAP_CLIENT_ID`, 값은 복사한 공개 ID만 넣어요. 같은 이름이 있으면 그 값을 수정해요. 이 설정은 공개 사이트의 브라우저에 전달돼요. 네이버 로그인을 위한 `NAVER_CLIENT_ID`와 구분해요.
+7. [Publish STAMPY static demo](https://github.com/heetae1120/STAMPY/actions/workflows/pages.yml)에서 **Run workflow**를 누르고 `main`을 골라요. 두 번째 **Test the proposed NAVER_MAP_CLIENT_ID…** 항목만 체크해요. 첫 번째 **Publish…**는 비워 둬요. 실제 공개 주소를 연 격리된 Chrome에서 새 ID로 핀 표시와 증산로21길 8-5 주소 변환을 확인해요. API 사용량에 포함될 수 있어요. 검사 결과만 남고 공개 사이트는 유지돼요.
+8. 검사 성공 후 교체할 때만 첫 번째 **Publish…** 항목을 체크해 실행해요. 새 ID가 설정돼 있으면 게시 직전에 다시 검사해요. 실패하면 업로드 전에 멈춰요. 게시 후에는 공개 설정 파일 일치와 모바일·PC에서 핀을 눌러 상세 화면까지 확인해요. 기존 앱은 검증을 마친 뒤에만 중지해요.
 
-1. NAVER Cloud 콘솔 → **Maps** → Application에서 **Dynamic Map**이 선택돼 있는지 확인해요.
-2. **Web 서비스 URL**에는 특정 페이지가 아니라 사이트 주소를 등록해요. 특정 페이지 주소를 넣으면 그 페이지에서만 지도가 떠요.
-   - `https://heetae1120.github.io`
-   - 개발용 `http://127.0.0.1:8080`
-   - URL을 추가한 다음 **저장**까지 눌러야 반영돼요.
-3. Client ID(Key ID)는 `assets/map-config.js`의 `naverKeyId`에 넣어요. 다시 빌드할 필요 없이 이 파일만 배포하면 바로 적용돼요.
-   - **Client Secret은 절대 넣지 않아요.** 브라우저용 지도 표시에는 필요하지 않아요.
-4. 이용 조건, 무료 사용량, 요금은 콘솔에서 확인해요. 이 문서에서는 금액을 단정하지 않아요.
+저장소 변수 변경이나 Git 푸시만으로는 게시되지 않아요. 두 항목을 모두 비워 실행하면 현재 공개 사이트만 검사해요. 변수가 없는 상태에서 게시하면 저장소의 `assets/map-config.js`를 사용해요. 되돌릴 때는 이전에 정상 동작했던 공개 ID를 복구하고 다시 검사·게시해요. 기존 파일의 ID로 돌아가려면 기존 앱과 URL 등록이 유효한지 확인한 뒤 변수 삭제 후 다시 게시해요. 서버 호스팅 설정은 별도로 관리해요.
 
-SDK 주소는 `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=<Key ID>`이고, 인증 실패는 `window.navermap_authFailure`로 감지해요 (공식 Getting Started 문서 기준). 지도 화면에는 SDK가 그리는 네이버 로고와 저작권 표시가 그대로 나타나요. 가리지 마세요.
+공식 자료 · [Client ID 발급](https://navermaps.github.io/maps.js.ncp/docs/tutorial-1-Getting-Client-ID.html) · [주소와 좌표 검색](https://navermaps.github.io/maps.js.ncp/docs/tutorial-3-geocoder-geocoding.example.html)
+
+## 기존 연동 기록
+
+2026-11-24에 Web 서비스 URL을 특정 페이지에서 사이트 주소로 바꾼 후 Dynamic Map 인증을 확인했어요. SDK를 불러올 때 `ncpKeyId`와 `submodules=geocoder`를 사용해요. 지도 화면의 네이버 로고와 저작권 표시를 가리지 마세요.
 
 ## 매장 위치 데이터 원칙
 
