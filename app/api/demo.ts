@@ -525,6 +525,9 @@ export function venueOf(s: DemoState, id?: string) {
 export const isPublicVenue = (v: Venue) => !v.demo && v.isVerified && v.verificationStatus === 'verified' && v.mapApproved;
 
 export interface MapQuery {
+  district?: string;
+  examples?: MapItem[];
+  reviewedOnly?: boolean;
   q?: string;
   region?: string; // 'all' | 'near' | sido
   category?: VenueCategory | 'all';
@@ -533,7 +536,12 @@ export interface MapQuery {
   bounds?: [number, number, number, number]; // south, west, north, east
   near?: { lat: number; lng: number };
 }
-export interface MapItem { venue: Venue; campaigns: Campaign[]; distanceKm?: number }
+export interface MapItem {
+  venue: Venue;
+  campaigns: Campaign[];
+  distanceKm?: number;
+  example?: { month?: string; reviews?: number };
+}
 
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6371, rad = Math.PI / 180;
@@ -545,7 +553,7 @@ export const NEAR_KM = 10;
 
 export function mapExperiences(s: DemoState, p: MapQuery) {
   const brandName = (id: string) => BRANDS.find(b => b.id === id)?.name ?? '';
-  const visible = venuesOf(s).filter(v => isPublicVenue(v) || (p.demo && v.demo));
+  const visible = p.reviewedOnly ? [] : venuesOf(s).filter(v => isPublicVenue(v) || (p.demo && v.demo));
   const camps = campaignsOf(s).filter(c => c.kind === 'visit' && c.venueId);
   const q = (p.q ?? '').trim().toLowerCase();
   const base: MapItem[] = [];
@@ -560,13 +568,23 @@ export function mapExperiences(s: DemoState, p: MapQuery) {
     }
     base.push({ venue, campaigns: list, distanceKm: p.near ? distanceKm(p.near, { lat: venue.latitude, lng: venue.longitude }) : undefined });
   }
+  if (p.demo && p.status === 'all') {
+    for (const item of p.examples ?? []) {
+      const v = item.venue;
+      if (!item.example || !v.demo || item.campaigns.length) continue;
+      if (p.reviewedOnly && (item.example.reviews ?? 0) < 5000) continue;
+      if (q && ![v.name, v.address].join(' ').toLowerCase().includes(q)) continue;
+      base.push({ ...item, distanceKm: p.near ? distanceKm(p.near, { lat: v.latitude, lng: v.longitude }) : undefined });
+    }
+  }
   // Region choices come from the data, counted before the region filter is applied.
   const regionCount = new Map<string, number>();
   for (const it of base) if (!p.category || p.category === 'all' || it.venue.category === p.category) regionCount.set(it.venue.region.sido, (regionCount.get(it.venue.region.sido) ?? 0) + 1);
   let items = base.filter(it => {
     if (p.category && p.category !== 'all' && it.venue.category !== p.category) return false;
-    if (p.region === 'near') return it.distanceKm !== undefined && it.distanceKm <= NEAR_KM;
-    if (p.region && p.region !== 'all' && it.venue.region.sido !== p.region) return false;
+    if (p.district && it.venue.region.sigungu !== p.district) return false;
+    if (p.region === 'near' && (it.distanceKm === undefined || it.distanceKm > NEAR_KM)) return false;
+    if (p.region && p.region !== 'all' && p.region !== 'near' && it.venue.region.sido !== p.region) return false;
     if (p.bounds) {
       const [south, west, north, east] = p.bounds;
       if (it.venue.latitude < south || it.venue.latitude > north || it.venue.longitude < west || it.venue.longitude > east) return false;

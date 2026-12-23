@@ -50,16 +50,22 @@
 
 '내 주변' 검색은 브라우저 위치 권한을 요청해요. 받은 좌표는 소수 셋째 자리(약 100m)로 줄여 화면에서만 쓰고 저장하지 않아요. 권한이 없어도 지역 필터와 지도 이동으로 탐색할 수 있어요.
 
-### 서울 테스트 매장 지도
+### 서울 식당과 카페를 포함한 체험단 지도
 
-[테스트 지도](https://heetae1120.github.io/STAMPY/experiences/?view=map&samples=1)는 Pages의 지도 보기에서 별도로 연다. 실제 제휴·모집 정보와 분리하고 신청 기능을 제공하지 않는다. 서버용 빌드, 체험단 목록, 브랜드 관리, 신청 및 보상 데이터에는 넣지 않는다.
+[기존 지도](https://heetae1120.github.io/STAMPY/experiences/?view=map)에서 서울 25개 자치구의 식당과 카페를 각 5곳씩 볼 수 있다. 식당 125곳에는 마이트피자가 포함된다. 카페 125곳 중 스타벅스는 구별 한 곳이다. 예전 samples=1 링크도 같은 지도를 연다.
 
-`app/data/seoul-samples.json`은 당시 네이버 방문자 리뷰가 5,000건 이상이었던 매장의 공개 집계와 좌표만 담는다. 리뷰 본문, 작성자, 사진, 전화번호는 수록하지 않는다. 블로그 리뷰, 키워드 투표, 다른 지도 서비스의 평점 및 리뷰 수를 합치지 않는다. 월 표기는 공개 자료의 기준월이며 실시간 조회나 현재 영업 확인을 의미하지 않는다. Geocoding 응답으로는 리뷰 수를 확인할 수 없다.
+- Pages의 기본 모집 상태는 전체다. 지도 위치 예시 249곳에는 제휴·모집·신청·보상 기능이 없다. 모집 상태를 좁히면 체험단 공고만 남는다. 매장명과 주소 검색, 자치구, 업종, 내 주변, 지도 영역 필터는 같은 결과 목록을 사용한다.
+- [방문자 리뷰 5,000건 이상만 보기](https://heetae1120.github.io/STAMPY/experiences/?view=map&reviews=5000)를 선택하면 자료 기준을 충족한 56곳만 남는다. 식당 19곳, 카페 37곳이다. 월 표기는 공개 자료의 기준월이다. 방문자 합계가 없는 193곳은 미확인으로 표시한다. 마이트피자는 별도 체험단 공고이며 리뷰 수 필터에서는 제외한다.
+- 현재 영업 여부와 실시간 리뷰 수를 보증하지 않는다. 블로그 리뷰, 키워드 투표, 다른 서비스 평점은 합산하지 않는다. 매장별 리뷰 본문이나 작성자 정보는 수록하지 않는다. 지도 위치 예시는 GitHub Pages에서만 사용하는 데이터로 실제 회원·브랜드 정보에 등록하지 않는다.
 
 | 자료 | 확인 방법 | 반영 |
 |---|---|---:|
-| [2024.02 서울 상권별 자료](https://github.com/uing0ing0/datepop.final/tree/091f16bb36dbd54a14db35c162e43c49c234c27a/eagle_eye/data/crawl_result) | 맛집 CSV 6개에서 visitor_review_count, store_id, gps와 주소 확인 | 31 |
-| [2025.02 방문자 집계](https://github.com/ALLAVO/SNU_FINTECH_starbucks_project/blob/b8f4f931f1940d73536b370256e07fad71260466/data/starbucks_review_num_with_district.csv) | Visitor_Reviews와 [매장 좌표](https://github.com/ALLAVO/SNU_FINTECH_starbucks_project/blob/d966fd7701b52855142f8f1dfecf6ab411b9dee7/data/starbucks_seoul_all_store_info.csv)를 지점명과 주소의 자치구로 대조 | 102 |
+| [2024.02 서울 상권별 자료](https://github.com/uing0ing0/datepop.final/tree/091f16bb36dbd54a14db35c162e43c49c234c27a/eagle_eye/data/crawl_result) | 맛집 CSV 6개에서 visitor_review_count, store_id, gps와 주소 확인 | 29 |
+| [2025.02 방문자 집계](https://github.com/ALLAVO/SNU_FINTECH_starbucks_project/blob/b8f4f931f1940d73536b370256e07fad71260466/data/starbucks_review_num_with_district.csv) | Visitor_Reviews와 [매장 좌표](https://github.com/ALLAVO/SNU_FINTECH_starbucks_project/blob/d966fd7701b52855142f8f1dfecf6ab411b9dee7/data/starbucks_seoul_all_store_info.csv)를 지점명과 주소의 자치구로 대조 | 25 |
 | [2026.05 방문자 집계](https://github.com/dongzoolee/hidden-bites/blob/b5554b23c377a069ee8f01eb1e85987186ae214d/datasets/naver-map-reviews-2026-05-13.json) | 방문자 리뷰 source_total, place ID, 도로명과 [서울 음식점 건물 자료](https://github.com/Jinonearth/seoul-restaurant-age)로 확인한 건물 중심 좌표 | 2 |
+| [행정안전부 일반음식점 인허가](https://www.data.go.kr/data/15045016/fileData.do) | [서울 음식점 나이 지도](https://github.com/Jinonearth/seoul-restaurant-age)에서 음식점명과 건물 도로명주소 확인. Overture Maps 건물의 중심점 사용 | 105 |
+| [소상공인시장진흥공단 상가정보](https://www.data.go.kr/data/15083033/fileData.do) | [2026.09 가공 자료](https://github.com/kodaeung12/nearby-plan-b/tree/ce9f268b7e43dc78fc6cb44a0be106fff24a35c7/public/korea) 중 서울 카페·베이커리의 상호, 도로명주소 및 좌표 | 88 |
 
-[행정경계 자료](https://github.com/vuski/admdongkor/tree/master/ver20261001)에서 매장 좌표와 주소의 구가 일치하는 곳을 고르고, 구별 식당과 카페·디저트 각 5곳으로 제한했다. 전체 25개 구에서 카페 116곳, 식당 19곳이다. 카페 중 102곳이 스타벅스여서 상권별 인기도 비교에는 적합하지 않다. 두 업종 모두 5곳인 구는 강남구와 마포구다. 등록된 식당은 이 외에 서초구 3곳, 성동구 4곳, 종로구 2곳이다. 카페가 5곳 미만인 구는 금천·도봉·성북구 각 3곳, 동대문·서대문·용산구 각 4곳이다. 추가 매장은 최신 방문자 리뷰와 위치를 대조하고 위 표와 브라우저 테스트의 수량을 함께 갱신한다.
+[행정경계 자료](https://github.com/vuski/admdongkor/tree/master/ver20261001)로 주소와 좌표의 자치구를 교차 확인했다. 음식점 건물 위치는 출입구와 다를 수 있다. 건물 자료 출처는 [Overture Maps](https://overturemaps.org/)와 [© OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)이며 해당 파생 좌표는 [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)에 따라 [공개 JSON](../app/data/seoul-samples.json)에서 확인할 수 있다.
+
+유지보수 시 `npm run build:app` 후 `node --test tests/pages-products.test.mjs`에서 매장 중복, 구별 수량, 검색과 필터를 검사한다. 공개 브라우저 시험은 `tests/pages-products-browser.test.mjs`에서 실행한다.

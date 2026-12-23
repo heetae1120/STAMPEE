@@ -11,13 +11,13 @@ const CAT_COLOR: Record<string, string> = { cafe: '#FFE39A', restaurant: '#FFAE9
 const esc = (t: string) => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 /** Small red stamp silhouette with a category dot. The drawing is 32px wide inside a 40×40 hit area. */
-export function markerHtml(item: { category: string; demo: boolean; selected: boolean; label: string; count?: number; decorative?: boolean }) {
+export function markerHtml(item: { category: string; demo: boolean; selected: boolean; label: string; count?: number; decorative?: boolean; placeName?: string }) {
   const role = item.decorative ? '' : ' role="button" tabindex="0"';
   if (item.count && item.count > 1) {
     return `<div class="xmap-cluster"${role} aria-label="${item.count}개 매장, 눌러서 확대"><span>${item.count}</span></div>`;
   }
   return `<div class="xmap-pin${item.selected ? ' is-selected' : ''}${item.demo ? ' is-demo' : ''}"${role} aria-label="${esc(item.label)}">
-<svg viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path d="M16 39c-1-4-9-9-9-15" fill="none"/><ellipse cx="16" cy="7" rx="6" ry="5" fill="#F6D5D2" stroke="#4A3A42" stroke-width="1.6"/><rect x="13" y="11" width="6" height="4" fill="#B73E3A" stroke="#4A3A42" stroke-width="1.4"/><path d="M8 15h16q2.5 0 2.7 2.5l.8 10q.2 2.5-2.3 2.5H6.8q-2.5 0-2.3-2.5l.8-10Q5.5 15 8 15z" fill="#D94F4B" stroke="#4A3A42" stroke-width="1.6"/><rect x="4" y="29.5" width="24" height="5" rx="1.6" fill="#B73E3A" stroke="#4A3A42" stroke-width="1.4"/><circle cx="16" cy="22" r="3.6" fill="${CAT_COLOR[item.category] ?? '#fff'}" stroke="#4A3A42" stroke-width="1.2"/></svg></div>`;
+<svg viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path d="M16 39c-1-4-9-9-9-15" fill="none"/><ellipse cx="16" cy="7" rx="6" ry="5" fill="#F6D5D2" stroke="#4A3A42" stroke-width="1.6"/><rect x="13" y="11" width="6" height="4" fill="#B73E3A" stroke="#4A3A42" stroke-width="1.4"/><path d="M8 15h16q2.5 0 2.7 2.5l.8 10q.2 2.5-2.3 2.5H6.8q-2.5 0-2.3-2.5l.8-10Q5.5 15 8 15z" fill="#D94F4B" stroke="#4A3A42" stroke-width="1.6"/><rect x="4" y="29.5" width="24" height="5" rx="1.6" fill="#B73E3A" stroke="#4A3A42" stroke-width="1.4"/><circle cx="16" cy="22" r="3.6" fill="${CAT_COLOR[item.category] ?? '#fff'}" stroke="#4A3A42" stroke-width="1.2"/></svg>${item.placeName ? `<span class="xmap-pin-name">${esc(item.placeName)}</span>` : ''}</div>`;
 }
 
 interface Props {
@@ -100,7 +100,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
           <span>${esc(venue.name)} · ${esc(count)}</span>
         </button>`;
         const marker = new maps.Marker({
-          map: m, position: new maps.LatLng(venue.latitude, venue.longitude), zIndex: 10,
+          map: m, position: new maps.LatLng(venue.latitude, venue.longitude), zIndex: 50,
           icon: { content: html, size: new maps.Size(166, 108), anchor: new maps.Point(83, 108) },
         });
         st.listeners.push(maps.Event.addListener(marker, 'click', () => latest.current.onSelect(venue.id)));
@@ -116,7 +116,11 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
       const lng = g.items.reduce((a, it) => a + it.venue.longitude, 0) / g.items.length;
       const one = g.items[0];
       const selected = g.items.length === 1 && one.venue.id === latest.current.selectedId;
-      const html = markerHtml({ category: one.venue.category, demo: one.venue.demo, selected, count: g.items.length, label: one.campaigns.length ? `${one.venue.name}, 체험단 ${one.campaigns.length}개` : one.venue.name });
+      const html = markerHtml({
+        category: one.venue.category, demo: one.venue.demo, selected, count: g.items.length,
+        label: one.example ? one.venue.name + ', 위치 예시' : `${one.venue.name}, 체험단 ${one.campaigns.length}개`,
+        placeName: one.example && (selected || zoom >= 16) ? one.venue.name : undefined,
+      });
       const mk = new maps.Marker({
         map: m, position: new maps.LatLng(lat, lng), zIndex: selected ? 100 : 10,
         icon: { content: html, size: new maps.Size(40, 40), anchor: new maps.Point(20, g.items.length > 1 ? 20 : 40) },
@@ -141,7 +145,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     if (items.length === 1) { m.setCenter(new maps.LatLng(items[0].venue.latitude, items[0].venue.longitude)); m.setZoom(items[0].venue.buildingPreview || !items[0].venue.demo ? 18 : 14); }
     else if (items.length > 1) {
       const lats = items.map(i => i.venue.latitude), lngs = items.map(i => i.venue.longitude);
-      m.fitBounds(new maps.LatLngBounds(new maps.LatLng(Math.min(...lats), Math.min(...lngs)), new maps.LatLng(Math.max(...lats), Math.max(...lngs))), { top: 60, right: 60, bottom: 60, left: 60 });
+      m.fitBounds(new maps.LatLngBounds(new maps.LatLng(Math.min(...lats), Math.min(...lngs)), new maps.LatLng(Math.max(...lats), Math.max(...lngs))), { top: 116, right: 60, bottom: 60, left: 60 });
     }
     } catch { /* see render() */ }
     render();
@@ -155,7 +159,12 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     const st = map.current;
     if (!ready || !st || !selectedId) return;
     const it = items.find(i => i.venue.id === selectedId);
-    try { if (it) st.map.panTo(new st.maps.LatLng(it.venue.latitude, it.venue.longitude)); } catch { /* see render() */ }
+    if (!it) return;
+    try {
+      const center = new st.maps.LatLng(it.venue.latitude, it.venue.longitude);
+      if ((it.example || it.venue.buildingPreview) && st.map.getZoom() < 16 && st.map.morph) st.map.morph(center, 16);
+      else st.map.panTo(center);
+    } catch { /* see render() */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, selectedId]);
 
@@ -184,7 +193,9 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     return () => el.removeEventListener('keydown', onKey);
   }, []);
 
-  const store = items.length === 1 && items[0].venue.buildingPreview ? items[0].venue : null;
+  // Keep an external address link available even when a multi-pin map fails to load.
+  const store = problem ? (items.find(it => it.venue.id === selectedId && (it.example || it.venue.buildingPreview))
+    ?? items.find(it => it.venue.buildingPreview) ?? items.find(it => it.example))?.venue : undefined;
   return (
     <div className="xmap" aria-label={label} role="region">
       <div ref={box} className="xmap-canvas" hidden={!!problem} />
@@ -192,7 +203,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
       {problem && (store ? (
         <div className="xmap-fallback" role="status">
           <b>{store.address} · {store.name}</b>
-          <p>지도를 불러올 수 없어요. 네이버 지도에서 매장 위치를 확인해 주세요.</p>
+          <p>지도를 불러올 수 없어요. {items.length > 1 ? '목록에서 매장을 선택하면 네이버 지도 링크를 볼 수 있어요.' : '네이버 지도에서 매장 위치를 확인해 주세요.'}</p>
           <a className="btn btn-primary btn-sm" href={naverMapLink(store)} target="_blank" rel="noopener noreferrer">네이버 지도에서 찾기 ↗</a>
         </div>
       ) : <MapFallback problem={problem} />)}

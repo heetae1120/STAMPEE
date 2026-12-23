@@ -4,16 +4,13 @@ import { CATEGORIES, campaignStatus } from '../data/catalog';
 import { listCampaigns } from '../api/demo';
 import { useAsync, useDemo } from '../api/hooks';
 import { campaignsOf } from '../api/demo';
-import { Link, navigate, useLocation } from '../router';
+import { navigate, useLocation } from '../router';
 import { ExperienceCard } from '../components/Cards';
 import { Empty, ErrorBox, useTitle } from '../components/ui';
 import { Mascot } from '../art/Mascot';
 import { Sticker } from '../art/Sticker';
 
 const ExperienceMap = loadView(() => import('./ExperienceMap'));
-
-const Samples = typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__
-  ? loadView(() => import('./SeoulSampleMap')) : null;
 
 function ViewToggle({ view, onChange }: { view: 'list' | 'map'; onChange: (v: 'list' | 'map') => void }) {
   return (
@@ -31,8 +28,7 @@ const CAT_ART: Record<string, string> = { beauty: 'lipstick', food: 'cake', livi
 export default function Experiences() {
   const { query, path } = useLocation();
   const view = query.get('view') === 'map' ? 'map' : 'list';
-  const samples = view === 'map' && Samples && query.get('samples') === '1';
-  useTitle(samples ? '서울 식당·카페 테스트 지도' : view === 'map' ? '내 주변 체험단 지도' : '체험단 모집');
+  useTitle(view === 'map' ? '내 주변 체험단 지도' : '체험단 모집');
   const switchView = (v: 'list' | 'map') => {
     const next = new URLSearchParams();
     const keep = query.get('q');
@@ -46,21 +42,16 @@ export default function Experiences() {
         <header className="page-head list-head xmap-head">
           <div className="wrap">
             <div>
-              {samples ? <>
-                <h1 className="h1">서울 식당·카페 테스트 지도</h1>
-                <p className="lead">위치 확인용 예시입니다. 제휴나 체험단 모집은 진행하지 않아요.</p>
-                <Link className="btn btn-sm" to="/experiences?view=map&status=all">체험단 지도로 돌아가기</Link>
-              </> : <>
               <h1 className="h1">내 주변 체험단 지도</h1>
-              <p className="lead">카페, 식당, 미용실, 공방처럼 직접 방문하는 체험단을 실제 지도에서 찾아보세요. 일러스트로 둘러보는 보물지도와는 다른 화면이에요.</p>
-              {Samples && <Link className="btn btn-sm sample-link" to="/experiences?view=map&samples=1">서울 식당·카페 테스트 지도 보기</Link>}
-              </>}
+              <p className="lead">{typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__
+                ? '서울의 식당과 카페를 둘러보세요. 위치 예시로 표시된 매장은 제휴나 체험단 모집을 진행하지 않아요.'
+                : '카페, 식당, 미용실, 공방처럼 직접 방문하는 체험단을 실제 지도에서 찾아보세요. 일러스트로 둘러보는 보물지도와는 다른 화면이에요.'}</p>
             </div>
             <ViewToggle view="map" onChange={switchView} />
           </div>
         </header>
         <Suspense fallback={<div className="wrap"><p className="muted">지도를 준비하는 중…</p></div>}>
-          {samples && Samples ? <Samples /> : <ExperienceMap />}
+          <ExperienceMap />
         </Suspense>
       </>
     );

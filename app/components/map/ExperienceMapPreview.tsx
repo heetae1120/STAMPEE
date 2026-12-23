@@ -8,6 +8,27 @@ import { DemoBadge, ProductPhoto, StatusBadge, dday, fmtDate } from '../ui';
 /** Card for one venue: shown for the selected marker and in the venue list. */
 export function ExperienceMapPreview({ item, onClose, compact }: { item: MapItem; onClose?: () => void; compact?: boolean }) {
   const { venue: v, campaigns } = item;
+  if (item.example) {
+    const { reviews, month } = item.example;
+    return (
+      <article className="xprev xprev-example" aria-label={v.name}>
+        {onClose && <button className="xprev-close" onClick={onClose} aria-label="매장 카드 닫기">×</button>}
+        <div className="xprev-body">
+          <p className="xprev-meta">
+            <span className="badge">{venueCategoryLabel(v.category)}</span>
+            <span className="small">위치 예시 · 모집 없음</span>
+            {item.distanceKm !== undefined && <span className="small">{item.distanceKm.toFixed(1)}km</span>}
+          </p>
+          <h3 className="xprev-name">{v.name}</h3>
+          <p className="small muted xprev-addr">{v.address}</p>
+          <span className="small muted">{reviews && month
+            ? '방문자 리뷰 ' + reviews.toLocaleString('ko-KR') + '건 · ' + month.replace('-', '.') + ' 자료'
+            : '방문자 리뷰 수 미확인'}</span>
+          {!compact && <a className="link small link-solo xmap-search-link" href={naverMapLink(v)} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a>}
+        </div>
+      </article>
+    );
+  }
   const first = campaigns[0];
   const address = v.demo ? `${v.region.sido} ${v.region.sigungu} 근처 (실제 위치 아님)` : v.roadAddress;
   const caption = v.buildingPreview ? v.address : `${brandById(v.brandId)?.name} · ${address}`;

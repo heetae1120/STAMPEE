@@ -55,15 +55,17 @@ test('Pages lists seven products and a visit and keeps retired demo activity iso
   assert.deepEqual(JSON.parse(storage.get('stampy.demo.v1')).archived, state.archived);
 });
 
-test('Seoul sample pins use unique locations and dated visitor totals grouped by district', async () => {
+test('Seoul sample pins use unique locations and optional dated visitor totals grouped by district', async () => {
   const { default: places } = await import('../app/data/seoul-samples.json', { with: { type: 'json' } });
   assert.equal(new Set(places.map(p => p.placeId ?? p.name)).size, places.length);
   assert.equal(new Set(places.map(p => [p.lat,p.lng].join(','))).size, places.length);
   assert.equal(new Set(places.map(p => p.district)).size, 25);
   const groups = new Map();
   for (const p of places) {
-    assert.ok(Number.isInteger(p.reviews) && p.reviews >= 5000);
-    assert.match(p.month, /^20\d\d-(0[1-9]|1[012])$/);
+    if (p.reviews !== undefined || p.month !== undefined) {
+      assert.ok(Number.isInteger(p.reviews) && p.reviews >= 5000);
+      assert.match(p.month, /^20\d\d-(0[1-9]|1[012])$/);
+    }
     assert.ok(p.lat > 37.42 && p.lat < 37.71 && p.lng > 126.75 && p.lng < 127.19);
     assert.ok(p.address.startsWith('서울 ' + p.district + ' '), p.address);
     if (p.placeId) assert.match(p.placeId, /^\d+$/);
@@ -72,4 +74,30 @@ test('Seoul sample pins use unique locations and dated visitor totals grouped by
     groups.set(key, (groups.get(key) ?? 0) + 1);
     assert.ok(groups.get(key) <= 5);
   }
+});
+
+test('The default Pages map combines Might Pizza and location examples without making them campaigns', async () => {
+  const out = await build({ stdin: { contents: `
+    export { snapshot, mapExperiences } from './app/api/demo';
+    export { examples, districts } from './app/data/seoul-map';
+  `, resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm',
+    define: { __STAMPY_PAGES__: 'true', __HOSTED__: 'false' } });
+  const { snapshot, mapExperiences, examples, districts } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+  const state = snapshot();
+  const query = opts => mapExperiences(state, { demo: true, status: 'all', examples, ...opts }).items;
+  assert.equal(districts.length, 25);
+  assert.equal(query().length, 250);
+  assert.ok(examples.every(it => it.venue.demo && !it.venue.mapApproved && !it.venue.isVerified && !it.campaigns.length));
+  for (const district of districts) {
+    assert.equal(query({ district, category: 'restaurant' }).length, 5, district);
+    assert.equal(query({ district, category: 'cafe' }).length, 5, district);
+    assert.equal(query({ district, q: '스타벅스' }).length, 1, district);
+  }
+  assert.equal(query({ reviewedOnly: true }).length, 56);
+  assert.ok(query({ reviewedOnly: true }).every(it => it.example.reviews >= 5000));
+  assert.equal(query({ q: '마이트피자' })[0].campaigns[0].slug, 'might-pizza');
+  assert.equal(query({ q: '카페새시로' }).length, 1);
+  assert.ok(query({ status: 'open' }).every(it => !it.example));
+  assert.equal(query({ demo: false }).length, 0);
+  assert.equal(query({ region: 'near', near: {lat:37.5960897,lng:126.9138359}, bounds: [37.59608,126.91383,37.59610,126.91385] }).length, 1);
 });
