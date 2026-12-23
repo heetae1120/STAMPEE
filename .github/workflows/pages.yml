@@ -86,7 +86,10 @@ jobs:
       - name: Cross-check the demo lot against Seoul building data
         run: |
           python -m pip install pmtiles==3.8.2 mapbox-vector-tile==2.2.0
-          python scripts/check-visit-building.py
+          python scripts/check-visit-building.py 2> "$RUNNER_TEMP/geometry.txt" || {
+            echo "::error::$(tail -1 "$RUNNER_TEMP/geometry.txt")"
+            exit 1
+          }
       - name: Check address lookup on the registered local preview origin
         env:
           STAMPY_CHROME: /usr/bin/google-chrome

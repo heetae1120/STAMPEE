@@ -30,8 +30,11 @@ def building(x, y, dong, lot):
         tile = gzip.decompress(tile)
     layers = decode(tile, default_options={'y_coord_down': True})
     layer = layers['bd_2023']
+    lots = [str(f['properties'].get('BEONJI')) for f in layer['features'] if '신사' in str(f['properties'].get('DONG'))]
+    print(f'::notice::신사동 건물 대조 {x}/{y} {len(lots)}동, 25번지 {sorted(l for l in lots if l.zfill(8).startswith("0025"))[:24]}')
     matches = [shape(f['geometry']) for f in layer['features']
                if f['properties'].get('DONG') == dong and str(f['properties'].get('BEONJI')).zfill(8) == lot]
+    if not matches: return None
     if len(matches) != 1:
         raise ValueError(f'Expected one {dong} building on lot {lot}, found {len(matches)}')
     footprint = matches[0]
@@ -43,5 +46,11 @@ def building(x, y, dong, lot):
 
 
 # 서울 은평구 증산로21길 8-5 = 신사동 25-38 (도로명주소 DB, 2022-11).
-latitude, longitude = building(55871, 25372, '신사동', '00250038')
-print(f'::notice::서울 은평구 증산로21길 8-5 건물 중심 {latitude:.7f}, {longitude:.7f}')
+for dx, dy in [(0,0), (0,-1), (-1,0), (1,0), (0,1)]:
+    point = building(55871+dx, 25372+dy, '신사동', '00250038')
+    if point:
+        latitude, longitude = point
+        print(f'::notice::서울 은평구 증산로21길 8-5 건물 중심 {latitude:.7f}, {longitude:.7f}')
+        break
+else:
+    raise ValueError('신사동 25-38 건물 미확인')
