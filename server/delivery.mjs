@@ -27,7 +27,7 @@ export async function deliverMail(db,c,e,mail,localWrite,transport=fetch){
     const response=await transport('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
       headers:{Authorization:'Bearer '+e.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':mail.deliveryId},
       body:JSON.stringify({from:e.EMAIL_FROM,to:[mail.to],...(mail.template==='payment'?
-        {subject:'[STAMPY] '+subject,text:'로그인 후 주문 상태를 확인해 주세요.\n'+mail.link}:
+        {subject:'[STAMPEE] '+subject,text:'로그인 후 주문 상태를 확인해 주세요.\n'+mail.link}:
         authMessage(mail.template,mail.link))})});
     if(response.ok){
       const {id}=await response.json();

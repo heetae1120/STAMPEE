@@ -205,7 +205,7 @@ export async function businessExport(tx, actor, query, now) {
   }
   const params = queryParams(query, ['dataset', 'period', 'from', 'to', 'cohort', 'kind', 'category', 'brand_id', 'venue_id', 'campaign_id']);
   await recordExport(tx, actor, 'business', org, dataset, params, rows.length);
-  return { filename: 'stampy-analytics-' + name + '.csv', csv: csvText(header, rows), rows: rows.length, metricVersion: METRIC_VERSION };
+  return { filename: 'stampee-analytics-' + name + '.csv', csv: csvText(header, rows), rows: rows.length, metricVersion: METRIC_VERSION };
 }
 
 export function registerBusinessAnalyticsRoutes(route) {

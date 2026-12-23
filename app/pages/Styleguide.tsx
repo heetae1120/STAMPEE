@@ -37,7 +37,7 @@ export default function Styleguide() {
   return (
     <div className="wrap section sg">
       <p className="eyebrow">Design System</p>
-      <h1 className="h1">STAMPY 디자인 시스템</h1>
+      <h1 className="h1">STAMPEE 디자인 시스템</h1>
       <p className="lead">개발용 미리보기예요. 값의 기준은 <code>DESIGN.md</code>와 <code>app/styles/base.css</code>, 컴포넌트는 <code>app/components/system.tsx</code>예요. 화면의 숫자는 모두 예시예요.</p>
 
       <h2 className="h2 sg-h">색 토큰</h2>
@@ -107,7 +107,7 @@ export default function Styleguide() {
         <ErrorBox message="기존 ErrorBox 컴포넌트예요." />
       </div>
 
-      <h2 className="h2 sg-h">STAMPY 캐릭터</h2>
+      <h2 className="h2 sg-h">STAMPEE 캐릭터</h2>
       <div className="sg-row">{POSES.map(p => <figure key={p}><Mascot pose={p} size={120} /><figcaption>{p}</figcaption></figure>)}</div>
 
       <h2 className="h2 sg-h">카테고리 섬</h2>

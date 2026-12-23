@@ -38,7 +38,7 @@ interface Data {
 }
 const kinds:Record<string,string>={visit:'방문형',delivery:'배송형',editorial:'기자단'};
 const costCategory:Record<string,string>={product:'상품',shipping:'배송',packaging:'포장',other:'기타'};
-const payers:Record<string,string>={stampy:'STAMPY',brand:'브랜드',partner:'제휴사'};
+const payers:Record<string,string>={stampy:'STAMPEE',brand:'브랜드',partner:'제휴사'};
 
 function Table({caption,head,rows}:{caption:string;head:string[];rows:(string|number)[][]}){
  if(!rows.length)return <p className="an-empty">표시할 기록이 없어요.</p>;
@@ -94,10 +94,10 @@ function Section({d,session,refresh}:{d:Data;session:ConsoleSession;refresh:()=>
      rows={r.items.map(i=>[i.name,i.requested,i.fulfilled,i.cancelled,i.rejected,i.stamps,...(d.canCost?[won(i.unitCost),i.missingCost??0]:[])])}/>
    <Table caption="현재 재고" head={['상품','재고','판매 중']} rows={r.stock.map(i=>[i.name,i.stock,i.active?'예':'아니오'])}/></>;}
  if(d.costs){const c=d.costs;const editable=can(session,'cost.manage');return <>
-   <Table caption="최근 6개월 예산과 비용(원)" head={['월','예산','리워드 교환 원가','STAMPY 운영 비용','미배분','추정 포함','합계','예산 사용률']}
+   <Table caption="최근 6개월 예산과 비용(원)" head={['월','예산','리워드 교환 원가','STAMPEE 운영 비용','미배분','추정 포함','합계','예산 사용률']}
      rows={c.monthly.map(m=>[m.month+(m.partial?' (진행 중)':''),m.budget==null?'미설정':won(m.budget),won(m.redemptionCost)+(m.redemptionsWithoutCost?` · 단가 없음 ${m.redemptionsWithoutCost}건`:''),
        won(m.operational.stampy),won(m.unattributed),won(m.estimated),won(m.actual),m.budget==null?'-':(m.actual>=m.budget?'소진 · ':'')+rate(m.usage)])}/>
-   <p className="ac-note">{c.note} 브랜드·제휴사 부담 비용은 STAMPY 합계에 넣지 않아요.</p>
+   <p className="ac-note">{c.note} 브랜드·제휴사 부담 비용은 STAMPEE 합계에 넣지 않아요.</p>
    {editable&&<div className="an-two">
      <ConsoleForm button="비용 기록 추가" idempotent onDone={refresh} run={f=>send('/admin/console/costs',{month:f.get('month'),category:f.get('category'),
        payer:f.get('payer'),basis:f.get('basis'),amount:Number(f.get('amount')),rewardItemId:f.get('rewardItemId')||undefined,memo:f.get('memo'),idempotencyKey:f.get('key')})}>

@@ -29,7 +29,7 @@ interface MapProps {
   title?: string;
 }
 
-export function TreasureMap({ counts = {}, selected, onSelect, onMascot, title = 'STAMPY 보물지도' }: MapProps) {
+export function TreasureMap({ counts = {}, selected, onSelect, onMascot, title = 'STAMPEE 보물지도' }: MapProps) {
   return <div className={'atlas-map'+(onSelect?' atlas-open':'')} role="group" aria-label={title}>
     <RoutePrint/>
     <svg aria-hidden="true" className="atlas-north" viewBox="0 0 100 108" stroke="currentColor" fill="none" strokeWidth="2">

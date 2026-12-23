@@ -51,7 +51,7 @@ function useExport(){
 async function download(path:string){
  const response=await fetch('/api/v1'+path);
  if(!response.ok){const p=await response.json().catch(()=>null);throw new LocalError(response.status,p?.error?.message??'내려받지 못했어요.',{});}
- const name=decodeURIComponent((response.headers.get('content-disposition')??'').split("''")[1]??'stampy-report');
+ const name=decodeURIComponent((response.headers.get('content-disposition')??'').split("''")[1]??'stampee-report');
  const url=URL.createObjectURL(await response.blob());
  const link=document.createElement('a');link.href=url;link.download=name;link.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);

@@ -28,7 +28,7 @@ function release() { const next=waiting.shift(); if(next)next(); else running--;
 
 const unavailable = message => new HttpError(503, 'PDF_UNAVAILABLE', message);
 
-export async function renderPdf(html, { footer = 'STAMPY', timeoutMs = process.env.STAMPY_PDF_ENGINE==='weasyprint' ? 120000 : PDF_TIMEOUT_MS } = {}) {
+export async function renderPdf(html, { footer = 'STAMPEE', timeoutMs = process.env.STAMPY_PDF_ENGINE==='weasyprint' ? 120000 : PDF_TIMEOUT_MS } = {}) {
   const chrome = chromePath();
   const paged=process.env.STAMPY_PDF_ENGINE==='weasyprint';
   if (!paged&&!chrome) throw unavailable('PDF를 만들 브라우저(Chromium)를 찾지 못했어요. STAMPY_CHROME 경로를 설정해 주세요.');

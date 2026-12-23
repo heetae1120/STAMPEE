@@ -3,7 +3,7 @@ import { StampImprint, StampTool } from '../art/Deco';
 import { useReveal } from './ui';
 
 /** Paper stamp card. Stamps press in one by one when the card scrolls into view. */
-export function StampCard({ filled, total = 10, title = 'STAMPY Stamp Card', note, animateFrom = 0 }: { filled: number; total?: number; title?: string; note?: string; animateFrom?: number }) {
+export function StampCard({ filled, total = 10, title = 'STAMPEE Stamp Card', note, animateFrom = 0 }: { filled: number; total?: number; title?: string; note?: string; animateFrom?: number }) {
   const [ref, inView] = useReveal<HTMLDivElement>({ threshold: .4 });
   const shown = Math.min(filled, total);
   return (

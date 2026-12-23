@@ -32,7 +32,7 @@ export function resend(c,e,transport=fetch){
   return async({id,to,template})=>transport('https://api.resend.com/emails',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
     headers:{Authorization:'Bearer '+e.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':id},
-    body:JSON.stringify({from:e.EMAIL_FROM,to:[to],subject:'[STAMPY] '+topics[template],
+    body:JSON.stringify({from:e.EMAIL_FROM,to:[to],subject:'[STAMPEE] '+topics[template],
       text:topics[template]+' 관련 새 알림이 있습니다. 로그인 후 확인해 주세요.\n'+c.origin+'/login'})
   });
 }

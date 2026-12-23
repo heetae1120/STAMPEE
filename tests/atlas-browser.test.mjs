@@ -18,6 +18,13 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
     for (const [width, height] of sizes) {
       await size(width, height);
       assert(await widthFits(), page + ' @ ' + width);
+      assert(await evaluate(`(()=>{
+        const brand=document.querySelector('.site-header .brand');
+        const next=document.querySelector('.site-header .nav').offsetWidth
+          ? document.querySelector('.site-header .nav') : document.querySelector('.header-right');
+        return brand.querySelector('b').textContent==='STAMPEE' &&
+          brand.getBoundingClientRect().right<=next.getBoundingClientRect().left;
+      })()`), 'wordmark @ '+width);
       const map = await evaluate(`(()=>{
         const rect = document.querySelector('.atlas-map').getBoundingClientRect();
         const labels = Array.from(document.querySelectorAll('.atlas-label'), el=>el.getBoundingClientRect());

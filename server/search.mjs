@@ -4,7 +4,7 @@ import {catalog} from './compliance/policies.mjs';
 import {approvedMap,publicStates} from './campaigns.mjs';
 
 const sections={
- '/':['STAMPY 스탬피 · 체험단 찾기','경험을 모으는 가장 즐거운 모험. 브랜드를 직접 체험하고 솔직한 리뷰로 스탬프를 모으세요.'],
+ '/':['STAMPEE 스탬피 · 체험단 찾기','경험을 모으는 가장 즐거운 모험. 브랜드를 직접 체험하고 솔직한 리뷰로 스탬프를 모으세요.'],
  '/about':['스탬피 소개','지역 매장과 제품을 발견하고, 직접 체험한 이야기를 나누는 리뷰 마케팅 플랫폼이에요.'],
  '/how-it-works':['체험단 이용 방법','무료 가입과 신청 후 선정되면 방문하거나 제품을 받아요. 리뷰 링크를 제출하고 검수 승인을 받으면 스탬프와 스티커를 받아요.'],
  '/explore':['보물지도 탐험','관심 있는 분야를 선택해 방문형 매장과 배송형 제품 체험을 찾아보세요.'],
@@ -92,11 +92,11 @@ export async function inventory(tx,now){
  return pages;
 }
 export function presentation(p,origin,index){
- const url=origin+p.canonical,title=(p.seoTitle||p.title)+(p.path==='/'?'':' | STAMPY 스탬피');
+ const url=origin+p.canonical,title=(p.seoTitle||p.title)+(p.path==='/'?'':' | STAMPEE 스탬피');
  const description=p.meta||p.description,image=origin+'/assets/app/'+p.image+'.png';
  const graph=[{'@type':'BreadcrumbList',itemListElement:(p.path==='/'?['/']:['/',p.path]).map((path,i)=>({
-   '@type':'ListItem',position:i+1,name:i?p.title:'STAMPY',item:origin+path}))}];
- if(p.path==='/')graph.push({'@type':'WebSite',name:'STAMPY',url});
+   '@type':'ListItem',position:i+1,name:i?p.title:'STAMPEE',item:origin+path}))}];
+ if(p.path==='/')graph.push({'@type':'WebSite',name:'STAMPEE',url});
  if(p.path==='/products')graph.push({'@type':'Service',name:p.title,description:p.description,url});
  if(p.path.startsWith('/guides/'))graph.push({'@type':'Article',headline:p.title,dateModified:p.modified,url,image});
  if(p.questions)graph.push({'@type':'FAQPage',mainEntity:p.questions.map(({q,a})=>({'@type':'Question',name:q,acceptedAnswer:{'@type':'Answer',text:a}}))});

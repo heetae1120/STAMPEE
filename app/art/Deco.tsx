@@ -48,7 +48,7 @@ export function Star({ size = 26, color = C.butter, className = '' }: { size?: n
 }
 
 /** Round rubber-stamp imprint used on stamp cards. */
-export function StampImprint({ size = 56, label = 'STAMPY', className = '', color = C.press }: { size?: number; label?: string; className?: string; color?: string }) {
+export function StampImprint({ size = 56, label = 'STAMPEE', className = '', color = C.press }: { size?: number; label?: string; className?: string; color?: string }) {
   return <svg className={'stamp-imprint ' + className} viewBox="0 0 200 165" width={size} height={size} aria-hidden="true">
     <g mask="url(#atlas-print)">
     <g fill="none" stroke={color}>
@@ -58,7 +58,7 @@ export function StampImprint({ size = 56, label = 'STAMPY', className = '', colo
     </g>
     <g fill={color} fontFamily="var(--f-en)" textAnchor="middle">
       <text x="158" y="82" transform="rotate(-90 158 82)" fontSize="16">FIELD 01</text>
-      <text x="81" y="66" fontSize="23">{label}</text>
+      <text x="79" y="66" fontSize={label.length > 6 ? 19 : 23}>{label}</text>
     </g>
     </g>
   </svg>;

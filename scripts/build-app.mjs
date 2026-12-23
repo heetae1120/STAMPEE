@@ -38,8 +38,8 @@ const routesBundle = await build({
 });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(routesBundle.outputFiles[0].text).toString('base64'));
 const pages = [
-  ['', 'STAMPY 스탬피 | 리뷰하고 스탬프 모으는 체험단'],
-  ['about', 'STAMPY 소개'], ['how-it-works', '이용 방법'], ['explore', '보물지도 탐험'],
+  ['', 'STAMPEE 스탬피 | 리뷰하고 스탬프 모으는 체험단'],
+  ['about', 'STAMPEE 소개'], ['how-it-works', '이용 방법'], ['explore', '보물지도 탐험'],
   ['experiences', '체험단 모집'], ['rewards', '리워드샵'], ['brands', '브랜드 제휴'], ['faq', 'FAQ'], ['policies', '약관 및 운영 정책'],
   ['login', '탐험 시작하기'], ['my', '마이페이지'], ['my/profile', '프로필'], ['my/stickerbook', '나의 스티커북'],
   ['my/stamps', '스탬프 내역'], ['my/experiences', '체험단 활동'], ['my/reviews', '리뷰 미션'],
@@ -55,7 +55,7 @@ const shell = (title, description) => `<!doctype html>
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <base href="${BASE}">
-<title>${title.includes('STAMPY') ? title : title + ' | STAMPY 스탬피'}</title>
+<title>${title.includes('STAMPEE') ? title : title + ' | STAMPEE 스탬피'}</title>
 <meta name="description" content="${description}">
 <meta name="theme-color" content="#F9F8EE">
 <link rel="icon" href="assets/app/favicon.svg" type="image/svg+xml">
@@ -64,7 +64,7 @@ const shell = (title, description) => `<!doctype html>
 <script type="module" src="${OUT}/main.js"></script>
 </head>
 <body>
-<div id="root" aria-busy="true"><noscript><div style="max-width:560px;margin:60px auto;padding:24px;font-family:sans-serif;line-height:1.6"><h1>STAMPY 스탬피</h1><p>브랜드 체험단에 참여하고, 리뷰 미션을 완료해 스탬프와 스티커를 모으고, 모은 스탬프를 브랜드 상품으로 교환하는 서비스예요. 이 사이트는 자바스크립트가 필요해요.</p></div></noscript></div>
+<div id="root" aria-busy="true"><noscript><div style="max-width:560px;margin:60px auto;padding:24px;font-family:sans-serif;line-height:1.6"><h1>STAMPEE 스탬피</h1><p>브랜드 체험단에 참여하고, 리뷰 미션을 완료해 스탬프와 스티커를 모으고, 모은 스탬프를 브랜드 상품으로 교환하는 서비스예요. 이 사이트는 자바스크립트가 필요해요.</p></div></noscript></div>
 </body>
 </html>
 `;

@@ -17,7 +17,7 @@ export async function reserveRender(tx,job){
 }
 
 export async function renderSnapshot(row){
-  return renderPdf(reportHtml(row.snapshot,row.id),{footer:'STAMPY · '+row.snapshot.organization+' · '+row.id.slice(0,8)});
+  return renderPdf(reportHtml(row.snapshot,row.id),{footer:'STAMPEE · '+row.snapshot.organization+' · '+row.id.slice(0,8)});
 }
 
 export async function completeRender(db,{id,report,token},render){

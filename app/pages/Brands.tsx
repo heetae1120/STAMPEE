@@ -118,7 +118,7 @@ export default function Brands() {
           <div>
             <p className="eyebrow">사장님·브랜드</p>
             <h1 className="h-display">체험단 모집부터<br />리뷰 관리까지</h1>
-            <p className="lead">신청자 확인, 방문·배송 일정, 리뷰 검수와 결과 보고서를 STAMPY 한곳에서 관리하세요.</p>
+            <p className="lead">신청자 확인, 방문·배송 일정, 리뷰 검수와 결과 보고서를 STAMPEE 한곳에서 관리하세요.</p>
             <div className="row-btns" style={{ marginTop: 24 }}>
               {canJoin&&<Link to="/signup?role=business" className="btn btn-primary">브랜드로 가입하기</Link>}
               <a className={canJoin?'btn':'btn btn-primary'} href="#how">체험단 진행 알아보기</a>
@@ -146,7 +146,7 @@ export default function Brands() {
         <section className="section" aria-labelledby="ben-title">
           <div className="ben-split">
             <Reveal>
-              <h2 id="ben-title" className="h2">STAMPY로 할 수 있는 일</h2>
+              <h2 id="ben-title" className="h2">STAMPEE로 할 수 있는 일</h2>
               <p className="lead" style={{ marginTop: 12 }}>매출 상승이나 검색 상위 노출은 약속하지 않아요. 실제 방문과 솔직한 기록을 만드는 데 집중해요.</p>
             </Reveal>
             <dl className="ben-list">

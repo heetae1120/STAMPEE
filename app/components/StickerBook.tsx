@@ -87,7 +87,7 @@ export function StickerBook({ pages, onPick, open = true, label = '스티커북'
           </div>
         )}
         {!single && <div className="sb-spine" aria-hidden="true" />}
-        <div className="sb-cover" aria-hidden="true"><span className="en">STAMPY</span><b>Sticker Book</b><Star size={40} /></div>
+        <div className="sb-cover" aria-hidden="true"><span className="en">STAMPEE</span><b>Sticker Book</b><Star size={40} /></div>
       </div>
       {pageCount > 1 && (
         <div className="sb-nav">

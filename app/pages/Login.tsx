@@ -68,7 +68,7 @@ export default function Login() {
             </div>
           </div>
         )}
-        <p className="tiny muted"><Link to="/how-it-works" className="link">STAMPY는 어떻게 쓰나요?</Link></p>
+        <p className="tiny muted"><Link to="/how-it-works" className="link">STAMPEE는 어떻게 쓰나요?</Link></p>
       </div>
     </div>
   );

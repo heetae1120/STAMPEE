@@ -36,7 +36,7 @@ export function Privacy({socialOnly,recentSocialAuth}:{socialOnly?:boolean;recen
   <Requests items={data.requests} refresh={refresh}/>
   <ActionForm secondary button="내 정보 내려받기" run={async f=>{
     const result=await api('/privacy/export',{current:f.get('current')});
-    saveBlob(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}),'my-stampy.json');
+    saveBlob(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}),'my-stampee.json');
   }}>
    <p>계정, 프로필, 동의, 신청, 승인 리뷰와 보상 내역을 JSON 파일로 받습니다.</p>{confirmation}
   </ActionForm>

@@ -326,7 +326,7 @@ function Mfa({user,returnTo}:{user:User;returnTo?:string}){
   return <>
     <h2>인증 앱 확인</h2>
     {!user.enrolled&&<>
-      <p>인증 앱에 STAMPY를 추가하고 설정 키를 직접 입력하세요. 키는 안전하게 관리하세요.</p>
+      <p>인증 앱에 STAMPEE를 추가하고 설정 키를 직접 입력하세요. 키는 안전하게 관리하세요.</p>
       {seed?<output>{seed}</output>:<Form action="mfa-enroll" label="설정 키 생성" done={d=>set(d.seed!)}/>}
     </>}
     <Form action="mfa" label="인증 코드 확인" done={()=>go(returnTo??destination('admin'))}>
@@ -478,7 +478,7 @@ function KakaoDiagnostic({test}:{test:KakaoTest}){
     {test.result==='error'&&<p role="alert">인증을 완료하지 못했어요. 카카오 로그인 설정과 키를 확인하고 다시 시도해 주세요.</p>}
     {test.cleanupFailed&&<p role="alert">테스트 토큰 폐기를 확인하지 못했어요. 카카오 연결 상태를 확인해 주세요.</p>}
     <p>최고관리자 전용입니다. 스탬피 회원을 만들거나 관리자 계정에 카카오를 연결하지 않아요.</p>
-    <p>처음 동의하면 카카오의 연결된 서비스에 STAMPY가 표시될 수 있어요. 테스트 후 토큰 폐기를 요청하며 회원번호는 저장하지 않아요.</p>
+    <p>처음 동의하면 카카오의 연결된 서비스에 앱 이름이 표시될 수 있어요. 테스트 후 토큰 폐기를 요청하며 회원번호는 저장하지 않아요.</p>
     {test.recent?<Form secondary action="kakao-test" label="카카오 로그인 테스트 시작">
       <small>카카오 인증을 5분 안에 마쳐 주세요. 결과는 이 기기에서 3분간 확인할 수 있어요.</small>
     </Form>:<p className="social-notice" role="status">인증 앱 코드를 다시 확인한 뒤 테스트를 시작해 주세요.</p>}

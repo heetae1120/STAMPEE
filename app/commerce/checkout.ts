@@ -16,7 +16,7 @@ export function preparePayment(order:OrderRef,p:Checkout,origin:string){
  const ref:ReturnInfo={id:order.id,orderId:p.orderId,amount:p.amount,mode:p.mode};
  return {ref,request:{
    method:'CARD',amount:{currency:'KRW',value:p.amount},
-   orderName:p.mode==='TEST'?'STAMPY 모집 1건 시험 결제':'STAMPY 모집 1건',orderId:p.orderId,
+   orderName:p.mode==='TEST'?'STAMPEE 모집 1건 시험 결제':'STAMPEE 모집 1건',orderId:p.orderId,
    successUrl:p.successUrl,failUrl:p.failUrl
  }};
 }

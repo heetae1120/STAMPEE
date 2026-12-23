@@ -5,7 +5,15 @@ export async function checkIsolation(tx){
     SELECT current_schema()='stampy' AND current_user='stampy_runtime'
       AND NOT (rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolreplication)
       AND NOT has_schema_privilege('stampy','CREATE')
-      AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid)
+      -- PostgreSQL 16+ records the creator's ADMIN-only grant. Accept only the
+      -- managed grant to the existing schema owner, never SET or INHERIT.
+      AND NOT EXISTS(SELECT FROM pg_auth_members m WHERE m.member=r.oid OR
+        (m.roleid=r.oid AND NOT (
+          m.admin_option AND m.inherit_option IS FALSE AND m.set_option IS FALSE
+          AND EXISTS(SELECT FROM pg_roles g WHERE g.oid=m.grantor AND g.rolname='supabase_admin' AND g.rolsuper)
+          AND EXISTS(SELECT FROM pg_roles o JOIN pg_namespace n ON n.nspowner=o.oid
+            WHERE o.oid=m.member AND o.rolname='postgres' AND o.rolcreaterole
+              AND o.rolbypassrls AND n.nspname='stampy'))))
       AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role')
         AND has_schema_privilege(oid,'stampy','USAGE'))
       AND NOT EXISTS(

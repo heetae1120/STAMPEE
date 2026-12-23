@@ -500,7 +500,7 @@ test('07-F reports: snapshots, real PDF, CSV, org isolation, limits, recommendat
   const csv = await raw('owner', '/business/report-files/' + cmp.id + '/csv');
   assert.equal(csv.status, 200);
   assert.match(csv.headers.get('content-type'), /^text\/csv/);
-  assert.match(csv.headers.get('content-disposition'), /^attachment; filename\*=UTF-8''stampy-report-comparison-/);
+  assert.match(csv.headers.get('content-disposition'), /^attachment; filename\*=UTF-8''stampee-report-comparison-/);
   assert(csv.text.startsWith('﻿"구분","종류","항목","값","단위","분자","분모"'));
   assert(csv.text.includes(`"캠페인 · =HYPERLINK(""x"") <b>두 번째</b>","rate"`), 'quotes are doubled inside cells');
   assert(csv.text.includes('"비교 · 가중 평균","rate","리뷰 승인율","100","%"'));

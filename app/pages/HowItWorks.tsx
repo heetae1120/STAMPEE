@@ -23,7 +23,7 @@ export default function HowItWorks() {
       <header className="page-head">
         <div className="wrap">
           <div>
-            <h1 className="h1">STAMPY 이용 방법</h1>
+            <h1 className="h1">STAMPEE 이용 방법</h1>
             <p className="lead">체험단 신청부터 상품 교환까지, 탐험은 이렇게 이어져요.</p>
           </div>
           <Mascot pose="flag" size={110} />

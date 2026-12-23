@@ -11,12 +11,12 @@ export function authMessage(template,link){
   const time=minutes===1440?'24시간':minutes+'분';
   const expiry=`발급 후 ${time} 동안 한 번만 사용할 수 있어요. 메일을 다시 요청했다면 가장 최근 링크를 열어 주세요.`;
   const note='직접 요청하거나 예상한 메일이 아니라면 링크를 열지 마세요. 이 메일은 다른 사람에게 전달하지 마세요.';
-  return {subject:'[STAMPY] '+title,text:[title,intro,button,link,expiry,note].join('\n\n'),
+  return {subject:'[STAMPEE] '+title,text:[title,intro,button,link,expiry,note].join('\n\n'),
     html:`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0;background:#f9f8ee;color:#111510;font:16px/1.65 Arial,'Apple SD Gothic Neo',sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:16px">
 <table role="presentation" width="100%" style="max-width:520px;background:#fffef6;border:1px solid #111510" cellpadding="0" cellspacing="0">
-<tr><td style="background:#ffdc39;border-bottom:1px solid #111510;padding:16px 24px;font-size:21px;font-weight:900">STAMPY™</td></tr>
+<tr><td style="background:#ffdc39;border-bottom:1px solid #111510;padding:16px 24px;font-size:21px;font-weight:900">STAMPEE™</td></tr>
 <tr><td style="padding:24px;word-break:keep-all"><h1 style="font-size:21px;margin:0">${title}</h1>
 <p>${intro}</p><a href="${escape(link)}" style="display:inline-block;background:#1e41d6;color:#fffef6;font-weight:bold;padding:12px 16px;text-decoration:none">${button} →</a>
 <p style="font-size:14px">${expiry}</p><p style="font-size:13px;color:#444b46;margin-bottom:0">${note}</p></td></tr>

@@ -131,5 +131,5 @@ export async function exportAudit(tx, actor, query, now) {
   const header = ['일시(UTC)', '처리자', '작업', '대상', '사유', '변경'];
   const body = rows.map(r => [new Date(r.created_at).toISOString(), r.actor_id ?? '시스템', r.action, r.target, r.reason, JSON.stringify(r.changes)]);
   await audit(tx, actor.id, null, 'audit.export', 'audit_events', '감사 로그 내보내기', { rows: rows.length, query: Object.fromEntries(query) });
-  return { filename: 'stampy-audit-' + now.slice(0, 10) + '.csv', csv: '﻿' + [header, ...body].map(r => r.map(csvCell).join(',')).join('\r\n') };
+  return { filename: 'stampee-audit-' + now.slice(0, 10) + '.csv', csv: '﻿' + [header, ...body].map(r => r.map(csvCell).join(',')).join('\r\n') };
 }

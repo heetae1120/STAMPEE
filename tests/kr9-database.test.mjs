@@ -62,6 +62,17 @@ test('KR9 · PostgreSQL 17 신규 001~036 및 전체 이력, 잘못된 환경·�
   assert.deepEqual(await versions(db),files.slice(0,36));
   await db.exec(grants);
   await runtime(db,checkIsolation);
+  // Only an ADMIN-only record created by the managed service may remain.
+  // Plain grantees are rejected even if their SET and INHERIT are disabled.
+  for(const grant of [
+    'GRANT stampy_runtime TO authenticated',
+    'GRANT authenticated TO stampy_runtime',
+    'GRANT stampy_runtime TO authenticated WITH ADMIN TRUE, INHERIT FALSE, SET FALSE'
+  ])await assert.rejects(db.transaction(async tx=>{
+    await tx.exec(grant);
+    await tx.exec('SET LOCAL ROLE stampy_runtime');
+    await checkIsolation(tx);
+  }),/grants and RLS/);
   await assert.rejects(migrate(db,check),/Pending migration: 037/);
   await migrate(db,stage);
   await migrate(db,check);

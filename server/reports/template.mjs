@@ -135,7 +135,7 @@ tbody th { font-weight: 600; }
 .recs { list-style: none; padding: 0; margin: 0; } .recs li { background: ${T.ivory}; border: 1px solid ${T.line}; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; page-break-inside: avoid; }
 .defs { page-break-before: always; } .notes { padding-left: 16px; font-size: 12px; color: ${T.ink2}; }
 </style></head><body>
-<header><p class="brand">STAMPY</p><h1>${esc(s.title)}</h1>
+<header><p class="brand">STAMPEE</p><h1>${esc(s.title)}</h1>
 <dl><dt>사업자</dt><dd>${esc(s.organization)}</dd><dt>보고서 종류</dt><dd>${esc(s.kindLabel)}</dd>
 <dt>데이터 기준 시각</dt><dd>${esc(kst(s.dataAsOf))} (KST)</dd><dt>지표 버전</dt><dd>${esc(s.metricVersion)}</dd><dt>보고서 번호</dt><dd>${esc(id)}</dd></dl></header>
 ${body}${definitions(s)}</body></html>`;
