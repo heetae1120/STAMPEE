@@ -1,5 +1,9 @@
 /* Product photo placeholder */
 .photo { width: 100%; height: 100%; object-fit: cover; }
+/* Keep product packshots intact across cards, details and activity thumbnails. */
+img.photo[src^="assets/products/"] { object-fit: contain; display: block; background: var(--ivory); }
+.xcard-photo:has(img[src^="assets/products/"]),
+.detail-photo:has(img[src^="assets/products/"]) { aspect-ratio: 1; }
 .photo-ph { display: grid; place-items: center; align-content: center; gap: 4px; color: var(--ink); font-weight: 700; font-size: 13px; background-image: radial-gradient(#ffffff80 1.5px, transparent 1.6px); background-size: 14px 14px; }
 
 /* Styleguide */

@@ -1,3 +1,4 @@
+import { productCampaigns } from '../app/data/pages-products.ts';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -31,4 +32,5 @@ async function verify(path, status) {
 await verify('experiences/', 200);
 for (const path of ['', 'assets/app/main.js', 'assets/app/app.css', 'campaigns.html',
   ...routes.map(r => 'experiences/' + r.name + '/')]) await verify(path, 200);
+for (const { image } of productCampaigns()) if (image) await verify(image, 200);
 for (const slug of retired) await verify('experiences/' + slug + '/', 404);

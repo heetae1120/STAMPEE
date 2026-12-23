@@ -1,11 +1,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { productCampaigns } from '../app/data/pages-products.ts';
 import { chromium } from './helpers/chromium.mjs';
 
 const products = {
   'reqm-qp1000c': '28,500', 'reqm-qp2000c': '36,900', 'reqm-qpd330': '19,900',
   'pulio-minimax': '50,000', 'reqm-acone': '77,900', 'granhand-sachet': '47,900', 'polo-socks': '49,900',
 };
+
+const photos = new Map(productCampaigns().map(c => [c.slug, c.image]));
+
+async function checkPhoto(page, container, slug) {
+  const expected = photos.get(slug);
+  if (!expected) {
+    assert.equal(await page.has(container + ' img'), false);
+    return;
+  }
+  const src = await page.evaluate(`(async () => {
+    const image = document.querySelector(${JSON.stringify(container + ' img.photo')});
+    image.scrollIntoView({ block: 'center' });
+    await image.decode();
+    if (!image.naturalWidth || !image.getBoundingClientRect().width || getComputedStyle(image).objectFit !== 'contain') {
+      throw Error('Missing or cropped product photo');
+    }
+    return new URL(image.currentSrc).pathname;
+  })()`);
+  assert.equal(src, '/STAMPY/' + expected, slug);
+}
 
 for (const width of [390, 1440]) test('Pages product cards, routes and missions at ' + width, async t => {
   const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
@@ -16,7 +37,9 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
     await page.waitFor('.xcard .xcard-title a');
     const links = await page.evaluate(`Array.from(document.querySelectorAll('.xcard .xcard-title a'), a => a.pathname.split('/').filter(Boolean).pop())`);
     assert.deepEqual(links.sort(), Object.keys(products).sort());
-    assert.equal(await page.has('.xcard .xcard-photo img'), false);
+    for (const slug of links) {
+      await checkPhoto(page, `.xcard:has(.xcard-title a[href$="/${slug}"]) .xcard-photo`, slug);
+    }
     assert.ok(await page.widthFits(), path);
   }
   for (const [slug, price] of Object.entries(products)) {
@@ -24,7 +47,7 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
     await page.waitFor('.detail-grid h1');
     const body = await page.evaluate('document.body.innerText');
     assert.ok(body.includes(price + '원 상당') && body.includes('리뷰 미션') && body.includes('배송형'), slug);
-    assert.equal(await page.has('.detail-photo img'), false);
+    await checkPhoto(page, '.detail-photo', slug);
     assert.ok(await page.widthFits(), slug);
   }
   assert.deepEqual(page.exceptions, []);
