@@ -83,6 +83,10 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --no-audit --no-fund
+      - name: Cross-check the demo lot against Seoul building data
+        run: |
+          python -m pip install pmtiles==3.8.2 mapbox-vector-tile==2.2.0
+          python scripts/check-visit-building.py
       - name: Check address lookup on the registered local preview origin
         env:
           STAMPY_CHROME: /usr/bin/google-chrome
