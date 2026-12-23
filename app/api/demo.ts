@@ -18,6 +18,7 @@ export interface DemoState {
   seq: number;
   users: User[];
   sessionUserId: string | null;
+  archived?: { applications: Application[]; reviews: Review[] };
   campaignEdits: Record<string, Partial<Campaign>>;
   applications: Application[];
   reviews: Review[];
@@ -60,6 +61,15 @@ function read(): DemoState {
 
 /** Adds fields introduced after v1 without touching existing demo data. */
 function migrate(s: DemoState): DemoState {
+  // Keep prior demo history without assigning retired campaigns to unrelated products.
+  if (typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__) {
+    const ids = new Set(CAMPAIGNS.map(c => c.id));
+    const archived = s.archived ??= { applications: [], reviews: [] };
+    archived.applications.push(...s.applications.filter(a => !ids.has(a.campaignId)));
+    archived.reviews.push(...s.reviews.filter(r => !ids.has(r.campaignId)));
+    s.applications = s.applications.filter(a => ids.has(a.campaignId));
+    s.reviews = s.reviews.filter(r => ids.has(r.campaignId));
+  }
   s.venues ??= [];
   s.venueEdits ??= {};
   for (const r of REWARDS) if (s.stock[r.id] === undefined) s.stock[r.id] = r.initialStock;
@@ -751,12 +761,21 @@ function seedSample(s: DemoState, user: User) {
     const review = submitIn(s, user, app, { url: 'https://blog.example.com/explorer/' + slug, memo: '', disclosure: true, experienced: true }, daysAgo(ago + 3));
     if (upTo === 'approved') approveIn(s, system, review, '미션 항목을 모두 확인했어요.', daysAgo(ago));
   };
-  run('ceramic-mug', 'approved', 20);
-  run('linen-kitchen-towel', 'approved', 12);
-  run('basque-cheesecake', 'approved', 6);
-  run('camera-strap', 'submitted', 0);
-  run('pocket-hand-cream', 'selected', 0);
-  run('everyday-cotton-bag', 'applied', -12);
+  if (typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__) {
+    run('pulio-minimax', 'approved', 20);
+    run('granhand-sachet', 'approved', 12);
+    run('polo-socks', 'approved', 6);
+    run('reqm-qp2000c', 'submitted', 0);
+    run('reqm-qpd330', 'selected', 0);
+    run('reqm-acone', 'applied', -12);
+  } else {
+    run('ceramic-mug', 'approved', 20);
+    run('linen-kitchen-towel', 'approved', 12);
+    run('basque-cheesecake', 'approved', 6);
+    run('camera-strap', 'submitted', 0);
+    run('pocket-hand-cream', 'selected', 0);
+    run('everyday-cotton-bag', 'applied', -12);
+  }
   const reward = REWARDS.find(r => r.slug === 'travel-hand-cream')!;
   redeemIn(s, user, reward, {
     name: '탐험가', phone: '010-0000-0000', zip: '04000', address1: '서울시 마포구 데모로 1', address2: '', memo: '',

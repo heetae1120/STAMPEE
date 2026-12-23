@@ -1,5 +1,6 @@
 // Demo catalog. Every brand, campaign and reward here is sample data (demo: true)
 // and is shown with a 데모 label. Dates are relative to today so statuses stay meaningful.
+import { productBrands, productCampaigns } from './pages-products.ts';
 import type { Brand, Campaign, CategoryId, Channel, Reward, StickerDef, Venue, VenueCategory } from '../api/types';
 
 export interface Category {
@@ -30,7 +31,10 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
 
 export const KIND_LABEL = { delivery: '배송형', visit: '방문형', editorial: '기자단' } as const;
 
+const pages = typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__;
+
 export const BRANDS: Brand[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? [] : [
+  ...(pages ? productBrands : []),
   { id: 'malang', name: '말랑공방', tagline: '피부에 닿는 순한 하루', intro: '순한 성분의 스킨케어를 만드는 데모 브랜드예요.', demo: true },
   { id: 'dalcom', name: '달콤정류장', tagline: '동네 디저트 카페', intro: '제철 과일 디저트를 굽는 데모 카페예요.', demo: true },
   { id: 'sooprim', name: '숲속살림', tagline: '오래 쓰는 생활 도구', intro: '천연 소재 생활용품을 소개하는 데모 브랜드예요.', demo: true },
@@ -114,7 +118,8 @@ type Seed = Omit<Campaign, 'id' | 'notices' | 'demo' | 'announceAt' | 'reviewDea
   start: number; end: number; notices?: string[]; visit?: [number, number];
 };
 
-const seeds: Seed[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? [] : [
+const seeds: Seed[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? [] :
+  typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__ ? productCampaigns() : [
   { slug: 'green-serum-first-week', brandId: 'malang', category: 'beauty', kind: 'delivery', title: '초록빛 세럼 첫 일주일 체험', summary: '가벼운 제형의 세럼을 일주일 동안 쓰고 사용감을 기록해요.', image: 'assets/hero-03/skincare.jpg', channels: ['blog', 'instagram'], quota: 10, start: -6, end: 5, stamps: 3, stickerId: 'st-serum', benefit: '세럼 30ml 본품', conditions: ['최근 3개월 안에 뷰티 글을 쓴 채널', '공개 계정'], mission: BASIC_MISSION, eligibility: ['만 19세 이상', '국내 배송 가능 주소'] },
   { slug: 'cloud-cream-two-weeks', brandId: 'malang', category: 'beauty', kind: 'delivery', title: '구름 크림 2주 보습 기록', summary: '아침저녁으로 바르며 피부 변화를 사진으로 남겨요.', image: 'assets/review-tree/review-7.webp', channels: ['blog'], quota: 8, start: -3, end: 9, stamps: 3, stickerId: 'st-mirror', benefit: '크림 50ml 본품', conditions: ['블로그 이웃 100명 이상'], mission: BASIC_MISSION, eligibility: ['만 19세 이상'] },
   { slug: 'morning-mist', brandId: 'malang', category: 'beauty', kind: 'delivery', title: '아침 미스트 출근길 체험', summary: '가방 속 미스트를 하루 세 번 써보고 느낌을 남겨요.', image: 'assets/review-tree/review-15.webp', channels: ['instagram', 'shortform'], quota: 15, start: 4, end: 14, stamps: 2, stickerId: 'st-perfume', benefit: '미스트 100ml', conditions: ['인스타그램 공개 계정'], mission: ['사용 장면이 담긴 릴스 또는 사진 3장', '광고(제공) 표기 포함'], eligibility: ['만 19세 이상'] },
@@ -147,7 +152,7 @@ const seeds: Seed[] = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? [] : [
 export const CAMPAIGNS: Campaign[] = seeds.map(({ start, end, notices, visit, ...s }, i) => ({
   ...s,
   ...(visit ? { visitStart: day(visit[0]), visitEnd: day(visit[1]) } : {}),
-  id: 'cmp-' + String(i + 1).padStart(2, '0'),
+  id: pages ? 'product-' + s.slug : 'cmp-' + String(i + 1).padStart(2, '0'),
   recruitStart: day(start),
   recruitEnd: day(end),
   announceAt: day(end + 2),

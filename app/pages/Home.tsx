@@ -216,7 +216,7 @@ export default function Home() {
     const list = campaignsOf(s);
     const counts: Partial<Record<CategoryId, number>> = {};
     for (const c of list) if (campaignStatus(c) === 'open') counts[c.category] = (counts[c.category] ?? 0) + 1;
-    const featured = list.filter(c => campaignStatus(c) === 'open').sort((a, b) => Date.parse(a.recruitEnd) - Date.parse(b.recruitEnd)).slice(0, 6);
+    const featured = list.filter(c => campaignStatus(c) === 'open').sort((a, b) => Date.parse(a.recruitEnd) - Date.parse(b.recruitEnd));
     const applied = Object.fromEntries(list.map(c => [c.id, s.applications.filter(a => a.campaignId === c.id && a.status !== 'cancelled').length]));
     const bal = user ? balanceOf(s, user.id) : null;
     return { counts, featured, applied, bal };

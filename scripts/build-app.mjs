@@ -2,6 +2,7 @@
 // deep links and refreshes (plus 404.html as the fallback for unknown paths).
 //   BASE=/STAMPY/ node scripts/build-app.mjs
 import { journeyTarget } from '../server/journey.mjs';
+import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,6 +17,7 @@ const target = hosted ? (lab ? journeyTarget(lab).dir + '/web' : 'dist') : local
 const outputDir = join(target, OUT);
 rmSync(outputDir, { recursive: true, force: true });
 
+const catalogFlags = { __STAMPY_PAGES__: String(!local && !hosted), __HOSTED__: String(hosted) };
 const result = await build({
   entryPoints: { main: hosted ? 'app/hosted.ts' : 'app/main.tsx', app: 'app/styles/app.css' },
   outdir: outputDir,
@@ -25,7 +27,7 @@ const result = await build({
   minify: true,
   target: ['es2020'],
   jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local || hosted), __HOSTED__: String(hosted) },
+  define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local || hosted), ...catalogFlags },
   legalComments: 'linked',
   chunkNames: 'chunks/[name]-[hash]',
   loader: { '.woff2': 'file', '.webp': 'file', '.svg': 'file' },
@@ -34,7 +36,7 @@ const result = await build({
 
 // Route list for static shells. Dynamic slugs come from the demo catalog.
 const routesBundle = await build({
-  entryPoints: ['app/data/catalog.ts'], bundle: true, write: false, format: 'esm', platform: 'node',
+  entryPoints: ['app/data/catalog.ts'], define: catalogFlags, bundle: true, write: false, format: 'esm', platform: 'node',
 });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(routesBundle.outputFiles[0].text).toString('base64'));
 const pages = [
@@ -48,6 +50,10 @@ const pages = [
   ...mod.REWARDS.map(r => ['rewards/' + r.slug, r.name]),
 ];
 
+// Refresh cached entry points when the Pages campaign catalog changes.
+const version = local || hosted ? '' : '?v=' + createHash('sha256')
+  .update(readFileSync(join(outputDir, 'main.js'))).update(readFileSync(join(outputDir, 'app.css')))
+  .digest('hex').slice(0, 12);
 const shell = (title, description) => `<!doctype html>
 <html lang="ko">
 <head>
@@ -60,8 +66,8 @@ const shell = (title, description) => `<!doctype html>
 <meta name="theme-color" content="#F9F8EE">
 <link rel="icon" href="assets/app/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/fonts/pretendard.css">
-<link rel="stylesheet" href="${OUT}/app.css">
-<script type="module" src="${OUT}/main.js"></script>
+<link rel="stylesheet" href="${OUT}/app.css${version}">
+<script type="module" src="${OUT}/main.js${version}"></script>
 </head>
 <body>
 <div id="root" aria-busy="true"><noscript><div style="max-width:560px;margin:60px auto;padding:24px;font-family:sans-serif;line-height:1.6"><h1>STAMPY 스탬피</h1><p>브랜드 체험단에 참여하고, 리뷰 미션을 완료해 스탬프와 스티커를 모으고, 모은 스탬프를 브랜드 상품으로 교환하는 서비스예요. 이 사이트는 자바스크립트가 필요해요.</p></div></noscript></div>

@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from './helpers/chromium.mjs';
+
+const products = {
+  'reqm-qp1000c': '28,500', 'reqm-qp2000c': '36,900', 'reqm-qpd330': '19,900',
+  'pulio-minimax': '50,000', 'reqm-acone': '77,900', 'granhand-sachet': '47,900', 'polo-socks': '49,900',
+};
+
+for (const width of [390, 1440]) test('Pages product cards, routes and missions at ' + width, async t => {
+  const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
+  const page = await chromium(t, null, { origin });
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
+  for (const path of ['/', '/experiences/']) {
+    await page.open(path);
+    await page.waitFor('.xcard .xcard-title a');
+    const links = await page.evaluate(`Array.from(document.querySelectorAll('.xcard .xcard-title a'), a => a.pathname.split('/').filter(Boolean).pop())`);
+    assert.deepEqual(links.sort(), Object.keys(products).sort());
+    assert.equal(await page.has('.xcard .xcard-photo img'), false);
+    assert.ok(await page.widthFits(), path);
+  }
+  for (const [slug, price] of Object.entries(products)) {
+    await page.open('/experiences/' + slug + '/');
+    await page.waitFor('.detail-grid h1');
+    const body = await page.evaluate('document.body.innerText');
+    assert.ok(body.includes(price + '원 상당') && body.includes('리뷰 미션') && body.includes('배송형'), slug);
+    assert.equal(await page.has('.detail-photo img'), false);
+    assert.ok(await page.widthFits(), slug);
+  }
+  assert.deepEqual(page.exceptions, []);
+});

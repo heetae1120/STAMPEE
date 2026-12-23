@@ -1,0 +1,1 @@
+var t=typeof document<"u"&&!!document.querySelector('meta[name="stampy-managed"]'),e=typeof document<"u"&&!!document.querySelector('meta[name="stampy-free-recruitment"]'),n=typeof document<"u"&&document.querySelector('meta[name="stampy-social-lab"]')?"social":e?"free":typeof document<"u"&&document.querySelector('meta[name="stampy-private-beta"]')?"beta":"journey";export{t as a};
