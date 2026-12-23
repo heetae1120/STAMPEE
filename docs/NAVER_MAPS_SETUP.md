@@ -75,7 +75,9 @@
 
 모든 매장은 지도상 좌표에 개별 핀을 하나씩 고정한다. 축소 시 핀이 겹칠 수 있다. 지도 확대, 매장 검색, 자치구 필터, 목록의 상세 보기로 각 매장에 접근할 수 있다. 배율 11 이하, 12~13, 14~15, 16 이상에서 각각 36, 56, 120, 156px 너비의 핀을 사용한다. 작은 핀은 로고와 인원, 큰 핀은 매장명까지 표시한다. 핀을 누르면 상세로 바로 이동한다.
 
-기존 마이트피자는 원래 상세 주소를 유지한다. 추가 매장은 [고수닭갈비 예시](https://heetae1120.github.io/STAMPY/experiences/?visit=고수닭갈비)처럼 고유한 매장명을 사용해 정적 호스팅에서 직접 열 수 있다. `app/data/seoul-map.ts`의 목록은 회원 신청·캠페인 목록과 분리한다. 중복 이름 및 미등록 매장의 링크를 확인하고, 명칭 변경 시 기존 상세 링크에 유의한다.
+기존 마이트피자는 원래 상세 주소를 유지한다. 추가 매장은 [고수닭갈비 예시](https://heetae1120.github.io/STAMPY/experiences/?visit=고수닭갈비)처럼 고유한 매장명을 사용해 정적 호스팅에서 직접 열 수 있다. GitHub Pages의 체험단 목록과 지도는 `app/data/seoul-map.ts`의 테스트 매장 249곳을 공유한다. 회원 신청 데이터에는 추가하지 않는다.
+
+[전체](https://heetae1120.github.io/STAMPY/experiences/) 257건은 [배송형](https://heetae1120.github.io/STAMPY/experiences/?kind=delivery) 7건과 [방문형](https://heetae1120.github.io/STAMPY/experiences/?kind=visit) 250건으로 구성된다. 방문형은 서울 25개 자치구별 10곳씩이다. 일정이 없는 테스트 매장은 모집 상태가 전체인 경우에만 기존 공고 뒤에 표시한다. 한 페이지에 최대 12건을 표시하며 테스트 매장 상세에서 목록으로 돌아오면 검색어, 자치구와 페이지를 복원한다. 중복 이름 및 미등록 매장의 링크를 확인하고, 명칭 변경 시 기존 상세 링크에 유의한다.
 
 - 추가 매장의 로고는 네이버 지도 등록 원본과의 일치 여부를 확인하지 못했다. 지도 및 구글 검색 요청이 이 환경에서 HTTP 403으로 차단됐다. 마이트피자는 기존 파일을 유지했다.
 - 스타벅스 25개 지점, 맥도날드, 블루보틀, 하이디라오, 쉐이크쉑은 [SVLogo의 공개 벡터 파일](https://github.com/shindgew/SVLogo/tree/5dabd7195ca39d07634ab438235e0aae879e522b)을 사용한다. 던킨은 [AtlasLogo의 공개 벡터 파일](https://github.com/steveanh2203/atlaslogo/blob/0936be7ba9d18ed2543b13450f3941ed3fb934cd/logos/merchants/dunkin.svg)을 사용한다. 상표는 각 소유자에게 귀속되며 제휴를 의미하지 않는다.

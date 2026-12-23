@@ -1,16 +1,20 @@
 import {loadView} from '../components/loadView';
-import { Suspense, useEffect, useMemo, useState } from 'react';
-import { CATEGORIES, campaignStatus } from '../data/catalog';
-import { listCampaigns } from '../api/demo';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { CATEGORIES, campaignStatus, venueCategoryLabel } from '../data/catalog';
+import { campaignsOf, listCampaigns, type MapItem } from '../api/demo';
+import { catalogEntries, districts, examples, visitUrl } from '../data/seoul-map';
+import { VisitMark } from '../components/map/VisitMark';
 import { useAsync, useDemo } from '../api/hooks';
-import { campaignsOf } from '../api/demo';
-import { navigate, useLocation } from '../router';
-import { ExperienceCard } from '../components/Cards';
-import { Empty, ErrorBox, useTitle } from '../components/ui';
+import { Link, navigate, useLocation } from '../router';
+import { CategoryTag, ExperienceCard } from '../components/Cards';
+import { DemoBadge, Empty, ErrorBox, useTitle } from '../components/ui';
 import { Mascot } from '../art/Mascot';
 import { Sticker } from '../art/Sticker';
 
-const VisitPreview = typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__
+const pages = typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__;
+const KINDS = [['all', '전체'], ['delivery', '배송형'], ['visit', '방문형']] as const;
+const PER_PAGE = 12;
+const VisitPreview = pages
   ? loadView(() => import('./VisitPreview')) : null;
 const ExperienceMap = loadView(() => import('./ExperienceMap'));
 
@@ -34,7 +38,13 @@ export default function Experiences() {
   useTitle(preview ? '방문 체험단 상세 · 테스트' : view === 'map' ? '내 주변 체험단 지도' : '체험단 모집');
   if (VisitPreview && preview) return <VisitPreview />;
   const switchView = (v: 'list' | 'map') => {
+    if (view === v) return;
     const next = new URLSearchParams();
+    const district = query.get('district');
+    if (pages && district) {
+      next.set('district', district);
+      if (v === 'list') next.set('kind', 'visit');
+    }
     const keep = query.get('q');
     if (keep) next.set('q', keep);
     if (v === 'map') next.set('view', 'map');
@@ -63,16 +73,42 @@ export default function Experiences() {
   return <ExperienceList onView={switchView} />;
 }
 
+function VisitCard({ item, query }: { item: MapItem; query: URLSearchParams }) {
+  const { venue, example } = item;
+  const cafe = venue.category === 'cafe';
+  return <article className="xcard visit-list-card">
+    <div className="xcard-photo">
+      <VisitMark venue={venue} />
+      <CategoryTag category="food" stickerArt={cafe ? 'cup' : 'cake'} />
+    </div>
+    <div className="xcard-body">
+      <div className="xcard-meta"><span className="badge">방문형</span><DemoBadge text="테스트용" /></div>
+      <p className="xcard-brand">서울 {venue.region.sigungu} · {venueCategoryLabel(venue.category)}</p>
+      <h3 className="xcard-title"><Link className="stretched" to={visitUrl(query, venue.name, 'list')}>{venue.name} 방문 체험단</Link></h3>
+      <p className="xcard-benefit"><b>체험 예시</b> {cafe ? '음료·디저트' : '식사 메뉴'} 방문 후기</p>
+      <dl className="xcard-facts">
+        <div><dt>주소</dt><dd>{venue.address}</dd></div>
+        <div><dt>채널</dt><dd>블로그 · 인스타그램</dd></div>
+        <div><dt>인원</dt><dd>{example?.quota}명 (예시)</dd></div>
+      </dl>
+      <div className="xcard-foot"><span className="small muted">실제 신청 불가</span><span className="xcard-more" aria-hidden="true">상세 보기 →</span></div>
+    </div>
+  </article>;
+}
+
 function ExperienceList({ onView }: { onView: (v: 'list' | 'map') => void }) {
   useTitle('체험단 모집');
   const { query, path } = useLocation();
+  const kind = pages ? KINDS.find(([id]) => query.get('kind') === id)?.[0] ?? 'all' : 'all';
+  const district = kind === 'visit' ? query.get('district') ?? '' : '';
+  const results = useRef<HTMLDivElement>(null);
   const category = query.get('category') ?? 'all';
   const status = query.get('status') ?? 'all';
   const sort = query.get('sort') ?? 'deadline';
   const q = query.get('q') ?? '';
   const fail = query.get('demoError') === '1';
   const [text, setText] = useState(q);
-  const openCount = useDemo(s => campaignsOf(s).filter(c => campaignStatus(c) === 'open').length);
+  const headlineCount = useDemo(s => pages ? campaignsOf(s).length + examples.length : campaignsOf(s).filter(c => campaignStatus(c) === 'open').length);
   const applied = useDemo(s => {
     const m: Record<string, number> = {};
     for (const a of s.applications) if (a.status !== 'cancelled') m[a.campaignId] = (m[a.campaignId] ?? 0) + 1;
@@ -81,6 +117,8 @@ function ExperienceList({ onView }: { onView: (v: 'list' | 'map') => void }) {
 
   const set = (patch: Record<string, string>) => {
     const next = new URLSearchParams(query);
+    next.delete('page');
+    if (patch.kind) next.delete('district');
     for (const [k, v] of Object.entries(patch)) {
       if (!v || v === 'all' || (k === 'sort' && v === 'deadline')) next.delete(k); else next.set(k, v);
     }
@@ -98,8 +136,16 @@ function ExperienceList({ onView }: { onView: (v: 'list' | 'map') => void }) {
 
   const params = useMemo(() => ({ category, status, sort, q }), [category, status, sort, q]);
   const res = useAsync(() => listCampaigns(params, { fail }), [params, fail]);
-  const list = res.data ?? [];
-  const filtered = category !== 'all' || status !== 'all' || q;
+  const list = pages ? catalogEntries(res.data ?? [], { ...params, kind, district }) : res.data ?? [];
+  const filtered = kind !== 'all' || category !== 'all' || status !== 'all' || q;
+  const pageCount = pages ? Math.ceil(list.length / PER_PAGE) : 1;
+  const page = Math.max(1, Math.min(pageCount, Math.floor(Number(query.get('page'))) || 1));
+  const visible = pages ? list.slice((page - 1) * PER_PAGE, page * PER_PAGE) : list;
+  const changePage = (n: number) => {
+    set({ page: n === 1 ? '' : String(n) });
+    results.current?.focus({ preventScroll: true });
+    results.current?.scrollIntoView({ block: 'start' });
+  };
 
   return (
     <>
@@ -107,23 +153,33 @@ function ExperienceList({ onView }: { onView: (v: 'list' | 'map') => void }) {
         <div className="wrap">
           <div>
             <h1 className="h1">체험단 모집</h1>
-            <p className="lead">마음에 드는 브랜드를 골라 직접 경험해 보세요. 리뷰 미션이 승인되면 스탬프와 스티커를 받아요.</p>
+            <p className="lead">{pages ? '집에서 받아보는 배송형과 매장에 찾아가는 방문형을 둘러보세요. 테스트용 공고는 실제 신청을 받지 않아요.' : '마음에 드는 브랜드를 골라 직접 경험해 보세요. 리뷰 미션이 승인되면 스탬프와 스티커를 받아요.'}</p>
           </div>
           <ViewToggle view="list" onChange={onView} />
           <div className="list-head-art" aria-hidden="true">
             <Mascot pose="discover" size={96} />
-            <span className="speech">지금 <b className="num">{openCount}</b>개 모집 중!</span>
+            <span className="speech">{pages ? '전체 ' : '지금 '}<b className="num">{headlineCount}</b>{pages ? '개 둘러보기' : '개 모집 중!'}</span>
           </div>
         </div>
       </header>
 
       <div className="wrap">
         <div className="filters card" role="search" aria-label="체험단 찾기">
+          {pages && <div className="kind-row">
+            <div className="seg kind-filter" role="group" aria-label="체험 방식">
+              {KINDS.map(([id, label]) => <button key={id} data-kind={id} aria-pressed={kind === id}
+                onClick={() => { if (kind !== id) set({ kind: id }); }}>{label}</button>)}
+            </div>
+            {kind === 'visit' && <select aria-label="방문 지역" className="select select-sm" value={district} onChange={e => set({ district: e.target.value })}>
+              <option value="">서울 전체 자치구</option>
+              {districts.map(d => <option key={d}>{d}</option>)}
+            </select>}
+          </div>}
           <div className="search-row">
             <label className="search">
               <span className="sr-only">체험단 검색</span>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" /><path d="M15.5 15.5 21 21" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
-              <input className="input" type="search" value={text} onChange={e => setText(e.target.value)} placeholder="브랜드, 제품, 혜택으로 찾기" />
+              <input className="input" type="search" value={text} onChange={e => setText(e.target.value)} placeholder={pages ? '브랜드, 제품, 매장, 지역 검색' : '브랜드, 제품, 혜택으로 찾기'} />
             </label>
             <label className="sort">
               <span className="sr-only">정렬</span>
@@ -145,7 +201,7 @@ function ExperienceList({ onView }: { onView: (v: 'list' | 'map') => void }) {
           </div>
         </div>
 
-        <div className="result-bar" aria-live="polite">
+        <div className="result-bar" aria-live="polite" ref={results} tabIndex={-1}>
           {res.loading ? <span>찾는 중…</span> : res.error ? null : <span><b className="num">{list.length}</b>개의 체험단{filtered ? '을 찾았어요' : ''}</span>}
           {filtered && <button className="link" style={{ background: 'none', border: 0, cursor: 'pointer' }} onClick={() => { setText(''); navigate(path, { replace: true, keepScroll: true }); }}>조건 초기화</button>}
         </div>
@@ -160,9 +216,18 @@ function ExperienceList({ onView }: { onView: (v: 'list' | 'map') => void }) {
           </Empty>
         ) : (
           <ul className={'xgrid' + (res.loading ? ' is-refreshing' : '')}>
-            {list.map(c => <li key={c.id}><ExperienceCard c={c} applied={applied[c.id] ?? 0} /></li>)}
+            {visible.map(c => 'venue' in c
+              ? <li key={c.venue.id}><VisitCard item={c} query={query} /></li>
+              : <li key={c.id}><ExperienceCard c={c} applied={applied[c.id] ?? 0} /></li>)}
           </ul>
         )}
+        {!res.error && res.data && pageCount > 1 && <nav className="catalog-pager" aria-label="체험단 페이지">
+          <button className="btn btn-sm" disabled={page === 1} onClick={() => changePage(page - 1)}>← 이전</button>
+          <select className="select select-sm" aria-label="페이지 선택" value={page} onChange={e => changePage(Number(e.target.value))}>
+            {Array.from({ length: pageCount }, (_, i) => <option key={i} value={i + 1}>{i + 1} / {pageCount}</option>)}
+          </select>
+          <button className="btn btn-sm" disabled={page === pageCount} onClick={() => changePage(page + 1)}>다음 →</button>
+        </nav>}
         <p className="tiny muted" style={{ marginTop: 24 }}>표시된 체험단은 모두 데모 예시예요. 오류 화면은 <a className="link" href="?demoError=1" onClick={e => { e.preventDefault(); set({ demoError: '1' }); }}>여기</a>에서 확인할 수 있어요.</p>
       </div>
     </>

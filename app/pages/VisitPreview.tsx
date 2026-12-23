@@ -10,17 +10,19 @@ import { Link, useLocation } from '../router';
 export default function VisitPreview() {
   const { query } = useLocation();
   const item = examples.find(it => it.venue.name === query.get('visit'));
-  const back = visitUrl(query);
+  const fromList = query.get('view') === 'list';
+  const back = visitUrl(query, undefined, fromList ? 'list' : 'map');
+  const backLabel = fromList ? '체험단 목록으로 돌아가기' : '체험단 지도로 돌아가기';
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => { title.current?.focus({ preventScroll: true }); }, [item]);
   if (!item?.example) return <div className="wrap section">
-    <Empty level={1} pose="discover" title="매장을 찾을 수 없어요" action={<Link className="btn" to={back}>지도로 돌아가기</Link>} />
+    <Empty level={1} pose="discover" title="매장을 찾을 수 없어요" action={<Link className="btn" to={back}>{backLabel}</Link>} />
   </div>;
   const { venue, example } = item;
   const cafe = venue.category === 'cafe';
   const subject = cafe ? '음료나 디저트' : '식사 메뉴';
   return <div className="wrap detail visit-preview">
-    <nav className="crumbs" aria-label="현재 위치"><Link to={back}>← 체험단 지도로 돌아가기</Link></nav>
+    <nav className="crumbs" aria-label="현재 위치"><Link to={back}>← {backLabel}</Link></nav>
     <div className="detail-grid">
       <div className="detail-main">
         <section className="visit-map" aria-label="매장 위치">
@@ -54,7 +56,7 @@ export default function VisitPreview() {
           {example.month && example.reviews && <div><dt>방문자 리뷰</dt><dd>{example.reviews.toLocaleString('ko-KR')}건 · {example.month} 자료</dd></div>}
         </dl>
         {!venue.representativeImage && <p className="small muted">매장명으로 만든 임시 로고입니다.</p>}
-        <Link className="btn btn-primary" to={back}>지도에서 더 찾아보기</Link>
+        <Link className="btn btn-primary" to={fromList ? '/experiences/?view=map&q=' + encodeURIComponent(venue.name) : back}>{fromList ? '지도에서 매장 보기' : '지도에서 더 찾아보기'}</Link>
       </aside>
     </div>
   </div>;

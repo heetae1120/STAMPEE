@@ -28,8 +28,8 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
   const pizzaOpen = Date.now() >= Date.parse('2026-12-23T00:00:00+09:00') && Date.now() <= Date.parse('2026-12-29T23:59:00+09:00');
   for (const path of ['/', '/experiences/']) {
     await page.open(path);
-    await page.waitFor('.xcard .xcard-title a');
-    const links = await page.evaluate(`Array.from(document.querySelectorAll('.xcard .xcard-title a'), a => a.pathname.split('/').filter(Boolean).pop())`);
+    await page.waitFor('.xcard:not(.visit-list-card) .xcard-title a');
+    const links = await page.evaluate(`Array.from(document.querySelectorAll('.xcard:not(.visit-list-card) .xcard-title a'), a => a.pathname.split('/').filter(Boolean).pop())`);
     const expected = Object.keys(products);
     if (path !== '/' || pizzaOpen) expected.push('might-pizza');
     assert.deepEqual(links.sort(), expected.sort());
@@ -177,4 +177,57 @@ for (const width of [390, 1440]) test('Direct preview from a store pin at ' + wi
   assert.ok(await page.widthFits());
   assert.deepEqual(page.exceptions, []);
   console.log('::notice::Visit preview at ' + width + 'px verified including cold reload');
+});
+
+for (const width of [390, 1440]) test('All, delivery and visit listings at ' + width, async t => {
+  const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
+  const page = await chromium(t, null, { origin });
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
+  const count = n => until(() => page.evaluate(`document.querySelector('.result-bar .num')?.textContent === '${n}'`), 'catalog count ' + n);
+  const titles = () => page.evaluate("Array.from(document.querySelectorAll('.xcard-title'), el => el.innerText)");
+  const choose = kind => page.click('[data-kind="' + kind + '"]');
+  await page.open('/experiences/');
+  await count(257);
+  assert.equal((await titles()).length, 12);
+  assert.ok(await page.has('.visit-list-card .visit-mark'));
+  assert.ok(await page.widthFits());
+  await choose('delivery');
+  await count(7);
+  assert.equal((await titles()).length, 7);
+  assert.ok(await page.evaluate("Array.from(document.querySelectorAll('.xcard-meta')).every(el => el.innerText.includes('배송형'))"));
+  await choose('visit');
+  await count(250);
+  assert.ok((await titles())[0].includes('마이트피자'));
+  assert.ok(await page.widthFits());
+  const seen = new Set();
+  for (let i = 1; i <= 21; i++) {
+    await until(() => page.evaluate(`document.querySelector('.catalog-pager select')?.value === '${i}'`), 'visit page ' + i);
+    assert.ok(await page.evaluate("Array.from(document.querySelectorAll('.xcard-meta')).every(el => el.innerText.includes('방문형'))"));
+    for (const title of await titles()) seen.add(title);
+    if (i < 21) await page.click('.catalog-pager button:last-child');
+  }
+  assert.equal(seen.size, 250);
+  const last = (await titles())[0];
+  await page.click('.visit-list-card .xcard-title a');
+  await page.waitFor('.visit-preview .facts');
+  assert.equal(await page.evaluate("document.querySelector('.visit-preview h1').innerText"), last);
+  await page.click('.visit-preview .crumbs a');
+  await count(250);
+  assert.equal((await titles())[0], last);
+  await page.evaluate(`(() => {
+    const district = document.querySelector('select[aria-label="방문 지역"]');
+    district.value = '은평구';
+    district.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await count(10);
+  assert.equal((await titles()).length, 10);
+  assert.ok((await titles()).some(n => n.includes('마이트피자')));
+  await choose('all');
+  await count(257);
+  await page.open('/experiences/?kind=visit&q=' + encodeURIComponent('고수닭갈비'));
+  await count(1);
+  assert.deepEqual(await titles(), ['고수닭갈비 방문 체험단']);
+  assert.ok(await page.widthFits());
+  assert.deepEqual(page.exceptions, []);
+  console.log('::notice::Catalog ' + width + 'px verified 257 total, 7 delivery, 250 unique visits and return to list');
 });

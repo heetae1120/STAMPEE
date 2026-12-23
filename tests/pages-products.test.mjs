@@ -136,3 +136,26 @@ test('Every Pages sample has one 20-person preview, a distinct reload URL and an
   const unsafe = { ...examples[0], venue: { ...examples[0].venue, name: 'a"><script>alert(1)</script>' } };
   assert.ok(!visitPin(unsafe, 16, true, true).html.includes('<script>'));
 });
+
+test('The Pages list shares all map previews and keeps date filters and applications separate', async () => {
+  const out = await build({ stdin: { contents: `
+    export { CAMPAIGNS } from './app/data/catalog';
+    export { catalogEntries, districts, examples, visitUrl } from './app/data/seoul-map';
+  `, resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm',
+    define: { __STAMPY_PAGES__: 'true', __HOSTED__: 'false' } });
+  const { CAMPAIGNS, districts, examples, catalogEntries, visitUrl } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+  const list = (kind, filters = {}) => catalogEntries(CAMPAIGNS, { kind, category: 'all', status: 'all', district: '', ...filters });
+  assert.equal(list('all').length, 257);
+  assert.equal(list('delivery').length, 7);
+  const visits = list('visit');
+  assert.equal(visits.length, 250);
+  assert.deepEqual(visits.filter(it => it.example), examples);
+  assert.equal(visits.filter(it => it.slug === 'might-pizza').length, 1);
+  for (const district of districts) assert.equal(list('visit', {district}).length, 10, district);
+  for (const status of ['open','closed','upcoming']) assert.ok(!list('all', {status}).some(it => it.example));
+  assert.ok(!list('all', {category:'tech'}).some(it => it.example));
+  const query = new URLSearchParams('kind=visit&page=9');
+  const next = new URL(visitUrl(query, '쭈꾸미&삼겹살', 'list'), 'https://example.test').searchParams;
+  assert.equal(next.get('visit'), '쭈꾸미&삼겹살');
+  assert.equal(visitUrl(next, undefined, 'list'), '/experiences/?kind=visit&page=9&view=list');
+});
