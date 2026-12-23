@@ -8,6 +8,7 @@ import {access} from 'node:fs/promises';
 import {failureKind} from './hosted-connection.mjs';
 import {checkWindow,kakaoCheck} from './auth/kakao-check.mjs';
 import {ownerCheckEnabled,ownerTrialEnabled} from './auth/kakao-owner.mjs';
+import {mailProbe} from './auth/mail-probe.mjs';
 
 let phase='config';
 async function main(){
@@ -29,6 +30,11 @@ async function main(){
   phase='listen';
   const server=createAppServer(db,{runtime,mode:runtime.mode,reportError:(_,id)=>log('api_error',runtime.mode,id)});
   server.listen(runtime.port,'0.0.0.0');
+  if(runtime.mode==='staging'&&process.env.STAMPEE_MAIL_CHECK_SHA){
+    server.once('listening',()=>void mailProbe(db,runtime,process.env)
+      .then(state=>log('owner_mail_check_'+state,runtime.mode))
+      .catch(()=>log('owner_mail_check_inconclusive',runtime.mode)));
+  }
   if(runtime.mode==='staging'&&process.env.KAKAO_ADMIN_TEST==='true'){
     log(ownerCheckEnabled(runtime,process.env)?'kakao_admin_test_ready':'kakao_admin_test_disabled',runtime.mode);
     if(process.env.KAKAO_OWNER_SIGNUP==='true')

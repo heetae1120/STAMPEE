@@ -1,4 +1,5 @@
 const messages={
+  receipt:['이메일 인증 테스트','키츠노드가 요청한 STAMPEE 발신 테스트입니다. 시험 서버에서 수신 확인 버튼을 눌러 주세요. 회원가입이나 비밀번호 입력은 필요하지 않습니다.','테스트 메일 확인하기',30],
   verify:['회원가입 이메일 인증','가입할 때 사용한 이메일과 비밀번호를 입력하면 가입이 완료돼요.','이메일 인증하기',30],
   reset:['비밀번호 재설정','이메일을 확인하고 새 비밀번호를 설정해 주세요. 모든 기기에서 로그아웃돼요.','새 비밀번호 설정',15],
   change:['새 이메일 인증','기존 계정에 로그인한 뒤 현재 비밀번호로 변경을 확인해 주세요.','이메일 변경 확인',30],
@@ -10,7 +11,8 @@ export function authMessage(template,link){
   const [title,intro,button,minutes]=messages[template];
   const time=minutes===1440?'24시간':minutes+'분';
   const expiry=`발급 후 ${time} 동안 한 번만 사용할 수 있어요. 메일을 다시 요청했다면 가장 최근 링크를 열어 주세요.`;
-  const note='직접 요청하거나 예상한 메일이 아니라면 링크를 열지 마세요. 이 메일은 다른 사람에게 전달하지 마세요.';
+  const note='직접 요청하거나 예상한 메일이 아니라면 링크를 열지 마세요. 이 메일은 다른 사람에게 전달하지 마세요.'+
+    (template==='receipt'?' 문의할 때는 답장에 포함된 원문과 인증 링크를 삭제해 주세요.':'');
   return {subject:'[STAMPEE] '+title,text:[title,intro,button,link,expiry,note].join('\n\n'),
     html:`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0;background:#f9f8ee;color:#111510;font:16px/1.65 Arial,'Apple SD Gothic Neo',sans-serif">

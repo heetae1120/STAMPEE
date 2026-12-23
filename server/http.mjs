@@ -11,6 +11,8 @@ import {commerceRoutes} from './commerce/routes.mjs';
 import {complianceRoutes} from './compliance/routes.mjs';
 import {access} from './compliance/common.mjs';
 import {perimeter} from './security.mjs';
+import {probeSite,confirmReceipt} from './auth/mail-probe.mjs';
+import {probePage} from './auth/mail-probe-page.mjs';
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -151,6 +153,15 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
         // Cookies share a host across ports. Isolate optional measurement as well as auth.
         if(lab)req.metricsCookie='stampy_'+lab.namespace+'metrics';
         if(auth)res.setHeader('Referrer-Policy','no-referrer');
+      }
+      if(hosted&&auth&&(url.pathname==='/mail-check'||url.pathname==='/api/v1/mail-check')&&
+         probeSite(runtime,process.env)){
+        if(url.search)return send(400,{});
+        if(url.pathname==='/mail-check'&&req.method==='GET')return probePage(res);
+        if(url.pathname!=='/api/v1/mail-check'||req.method!=='POST')return send(405,{});
+        if(req.headers.origin!==origin)return send(403,{});
+        const confirmed=await confirmReceipt(db,(await readBody(req,512)).token);
+        return send(confirmed?200:410,{data:{confirmed}});
       }
       if(!url.pathname.startsWith('/api/')){
         requireThat(req.method==='GET','허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
