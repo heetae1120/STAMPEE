@@ -1,6 +1,11 @@
 name: Publish STAMPY static demo
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the static demo before verifying the public site
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -10,7 +15,7 @@ concurrency:
 
 jobs:
   package:
-    if: github.ref == 'refs/heads/main'
+    if: inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +45,7 @@ jobs:
         id: publish
   verify:
     needs: publish
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && (!inputs.publish || needs.publish.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -56,4 +62,12 @@ jobs:
         env:
           STAMPY_CHROME: /usr/bin/google-chrome
           PAGES_ORIGIN: https://heetae1120.github.io
-        run: node --test tests/pages-products-browser.test.mjs
+        run: |
+          node --test --test-reporter=spec tests/pages-products-browser.test.mjs > "$RUNNER_TEMP/verify.txt" 2>&1 || {
+            cat "$RUNNER_TEMP/verify.txt"
+            grep -E 'AssertionError|Error:|^  [+-] |^  at |actual:|expected:|\.mjs:[0-9]|Chromium connection|status(es)?:' "$RUNNER_TEMP/verify.txt" | head -20 | while read -r line; do
+              echo "::error::${line:0:240}"
+            done
+            exit 1
+          }
+          cat "$RUNNER_TEMP/verify.txt"
