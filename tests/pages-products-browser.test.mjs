@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { productCampaigns } from '../app/data/pages-products.ts';
 import { chromium } from './helpers/chromium.mjs';
 
 const products = {
@@ -8,14 +7,8 @@ const products = {
   'pulio-minimax': '50,000', 'reqm-acone': '77,900', 'granhand-sachet': '47,900', 'polo-socks': '49,900',
 };
 
-const photos = new Map(productCampaigns().map(c => [c.slug, c.image]));
-
 async function checkPhoto(page, container, slug) {
-  const expected = photos.get(slug);
-  if (!expected) {
-    assert.equal(await page.has(container + ' img'), false);
-    return;
-  }
+  const expected = 'assets/products/' + slug + '.png';
   const src = await page.evaluate(`(async () => {
     const image = document.querySelector(${JSON.stringify(container + ' img.photo')});
     image.scrollIntoView({ block: 'center' });

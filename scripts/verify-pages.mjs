@@ -32,5 +32,5 @@ async function verify(path, status) {
 await verify('experiences/', 200);
 for (const path of ['', 'assets/app/main.js', 'assets/app/app.css', 'campaigns.html',
   ...routes.map(r => 'experiences/' + r.name + '/')]) await verify(path, 200);
-for (const { image } of productCampaigns()) if (image) await verify(image, 200);
+for (const { image } of productCampaigns()) await verify(image, 200);
 for (const slug of retired) await verify('experiences/' + slug + '/', 404);

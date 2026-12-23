@@ -8,7 +8,7 @@ export const productBrands: Brand[] = [
   { id: 'polo', name: '폴로 랄프 로렌', tagline: '패션 잡화', intro: '면 혼방 양말 세 켤레가 담긴 선물 세트를 소개해요.', demo: true },
 ];
 
-type Product = Pick<Campaign, 'slug' | 'brandId' | 'category' | 'stickerId' | 'title' | 'benefit' | 'summary' | 'image'> & { prompt: string };
+type Product = Pick<Campaign, 'slug' | 'brandId' | 'category' | 'stickerId' | 'title' | 'benefit' | 'summary'> & { prompt: string };
 
 const products: Product[] = [
   {
@@ -65,6 +65,7 @@ const products: Product[] = [
 export function productCampaigns() {
   return products.map(({ prompt, ...product }) => ({
     ...product,
+    image: `assets/products/${product.slug}.png`,
     kind: 'delivery' as const,
     channels: ['blog', 'instagram'] as Campaign['channels'],
     quota: 5, start: -1, end: 7, stamps: 3,
