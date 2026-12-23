@@ -11,6 +11,7 @@ import {commerceRoutes} from './commerce/routes.mjs';
 import {complianceRoutes} from './compliance/routes.mjs';
 import {access} from './compliance/common.mjs';
 import {perimeter} from './security.mjs';
+import {supportEmail} from './support-contact.mjs';
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -121,6 +122,7 @@ registerAdminConsoleRoutes(route);
 
 export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=process.cwd(),reportError=()=>{}}={}) {
   const hosted=runtime?.hosted && runtime.mode===mode && db.native && ['staging','production'].includes(mode);
+  const support=hosted?supportEmail(process.env):'';
   const lab=mode==='test'&&!hosted?runtime?.journey:null;
   const auth=runtime?.auth;
   const siteDir=lab?lab.dir+'/web':'dist';
@@ -177,6 +179,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
               html=html.replace('<head>',`<head><meta name="stampy-journey" content="${campaignTime(lab,clock().toISOString())}"${card}>`);
             }
             if(lab?.social)html=html.replace('<head>','<head><meta name="stampy-social-lab" content="yes">');
+            if(support)html=html.replace('<head>',`<head><meta name="stampee-support" content="${support}">`);
             if(runtime?.freeRecruitment)html=html.replace('<head>','<head><meta name="stampy-free-recruitment" content="yes">');
             if(runtime?.privateBeta){
               res.setHeader('X-Robots-Tag','noindex, nofollow');

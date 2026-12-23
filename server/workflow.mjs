@@ -1,3 +1,4 @@
+import {recordSharing} from './compliance/application-sharing.mjs';
 
 import {access,seal} from './compliance/common.mjs';
 import {permittedChannels} from './compliance/campaigns.mjs';
@@ -28,6 +29,7 @@ export async function apply(tx,actor,id,b,now) {
     Date.parse(now)<Date.parse(c.recruit_end),'모집 중인 체험단에만 신청할 수 있어요.');
   if(c.free_recruitment)requireThat(await applicationAllowed(tx,c),'현재 무료 모집이 제한된 공고입니다.',403,'RECRUITMENT_RESTRICTED');
   requireThat(b.agree===true,'필수 조건에 동의해 주세요.',422,'VALIDATION');
+  const sharing=await recordSharing(tx,c,b);
   const channel=choice(b.channel,'channel',c.channels);
   if(tx.vault)requireThat(await permittedChannels(tx,[channel]),'현재 모집이 중단된 채널입니다.',403,'CHANNEL');
   // A saved channel may have been removed, or the session changed in another tab.
@@ -45,7 +47,7 @@ export async function apply(tx,actor,id,b,now) {
   await guard(tx,'recruitment');
   await conversion(tx,actor.id,'application_complete',{key:row.id,campaign:id});
   await audit(tx,actor.id,id,'application.apply',row.id,'신청 접수',{
-    reward:{campaignVersion:c.version,stamps:c.stamps,sticker_id:c.sticker_id}
+    ...sharing,reward:{campaignVersion:c.version,stamps:c.stamps,sticker_id:c.sticker_id}
   });
   await notify(tx,actor.id,'application_received',id,'신청이 접수됐어요.');
   return row;

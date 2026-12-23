@@ -21,6 +21,7 @@ export interface Campaign extends DisclosureInfo, Record<keyof typeof timing,str
   id:string; title:string; state:string; version:number; organization_id:string; kind:Kind; category:keyof typeof categories;
   quota:number; stamps:number; sticker_id:string; channels:ChannelKey[]; applicants?:number; distanceKm?:number|null; mapEligible?:boolean;
   free_recruitment?:boolean; endingSoon?:boolean; newlyListed?:boolean;
+  sharing?:{recipient:string;body:string;version:string;receipt:string};
   application?:{id:string;status:string}; applicationBlock?:string;
   details:{brand:string;venue:string;offering?:string;image:string;gallery:string[];offer:string;benefit:string;eligibility:string[];conditions:string[];
     mission:string[];keywords:string[];notices:string[];region:string;

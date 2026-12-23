@@ -3,9 +3,9 @@ WORKDIR /srv
 COPY package*.json ./
 RUN --mount=type=secret,id=proxy_ca if [ -f /run/secrets/proxy_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca; fi; npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build:production && npm prune --omit=dev --offline --no-audit --no-fund
+RUN npm run build:production && npm run build:standby && npm prune --omit=dev --offline --no-audit --no-fund
 # Preflight tools must load with only deployed dependencies. No checks or network calls run here.
-RUN node --input-type=module -e "await import('./scripts/kr-preflight.mjs'); await import('./scripts/kr-beta-preflight.mjs'); await import('./scripts/kr9-deploy.mjs')"
+RUN node --input-type=module -e "await import('./scripts/kr-preflight.mjs'); await import('./scripts/kr-beta-preflight.mjs'); await import('./scripts/kr9-deploy.mjs'); await import('./scripts/kr12-runtime.mjs'); await import('./server/standby.mjs')"
 
 # The host serves the compiled bundle, a small set of route styles, and static
 # assets. Keep TSX sources, build tools and development files out of runtime.

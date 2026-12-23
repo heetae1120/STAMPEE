@@ -1,6 +1,7 @@
 import {notificationGroup} from '../app/data/notification-groups.ts';
 import {authorized} from './activation.mjs';
 import {randomUUID} from 'node:crypto';
+import {supportEmail} from './support-contact.mjs';
 
 // Never interpolate free-form messages, order numbers, names or filenames.
 const topics={
@@ -29,10 +30,11 @@ export function resend(c,e,transport=fetch){
   if(!c.hosted||c.selected.EMAIL!=='resend'||!e.RESEND_API_KEY||!e.EMAIL_FROM||
     e.TRANSACTION_SEND_ENABLED!=='true'||(!fixture&&!(authorized(c,'email')&&authorized(c,'transactions'))))
     throw Error('Mail disabled');
+  const replyTo=supportEmail(e)||undefined;
   return async({id,to,template})=>transport('https://api.resend.com/emails',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
     headers:{Authorization:'Bearer '+e.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':id},
-    body:JSON.stringify({from:e.EMAIL_FROM,to:[to],subject:'[STAMPEE] '+topics[template],
+    body:JSON.stringify({from:e.EMAIL_FROM,to:[to],reply_to:replyTo,subject:'[STAMPEE] '+topics[template],
       text:topics[template]+' 관련 새 알림이 있습니다. 로그인 후 확인해 주세요.\n'+c.origin+'/login'})
   });
 }

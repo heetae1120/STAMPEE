@@ -2,6 +2,7 @@ import {reference} from './auth/receipts.mjs';
 import {authMessage} from './auth/mail.mjs';
 import {authorized,permittedRecipient} from './activation.mjs';
 import {requireThat} from './validation.mjs';
+import {supportEmail} from './support-contact.mjs';
 const labels={verify:'이메일 인증',reset:'비밀번호 재설정',change:'이메일 변경',team:'조직 초대',admin:'운영자 초대',payment:'주문 상태 변경'};
 
 export async function stageMail(tx,mail){
@@ -18,6 +19,7 @@ export async function deliverMail(db,c,e,mail,localWrite,transport=fetch){
  requireThat(allowed&&subject&&(mail.template==='payment'?
    authorized(c,'transactions')&&mail.link===c.origin+'/business/orders':
    mail.link.startsWith(c.origin+'/confirm#'+mail.template+'=')&&/^[a-z0-9-]+$/.test(mail.link.split('#')[1]?.slice(mail.template.length+1))),'발송이 비활성 상태입니다.',503,'MAIL_OFF');
+ const replyTo=local?undefined:supportEmail(e)||undefined;
  const claim=await db.query("UPDATE delivery_attempts SET state='sending',updated_at=now() WHERE id=$1 AND template=$2 AND state='queued' RETURNING id",[mail.deliveryId,mail.template]);
  if(!claim.rows.length)return;
  let state='unknown',ref=null;
@@ -26,9 +28,9 @@ export async function deliverMail(db,c,e,mail,localWrite,transport=fetch){
    else{
     const response=await transport('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
       headers:{Authorization:'Bearer '+e.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':mail.deliveryId},
-      body:JSON.stringify({from:e.EMAIL_FROM,to:[mail.to],...(mail.template==='payment'?
+      body:JSON.stringify({from:e.EMAIL_FROM,to:[mail.to],reply_to:replyTo,...(mail.template==='payment'?
         {subject:'[STAMPEE] '+subject,text:'로그인 후 주문 상태를 확인해 주세요.\n'+mail.link}:
-        authMessage(mail.template,mail.link))})});
+        authMessage(mail.template,mail.link,!!replyTo))})});
     if(response.ok){
       const {id}=await response.json();
       if(typeof id==='string'&&id.length>0){state='accepted';ref=reference(id)}

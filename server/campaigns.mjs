@@ -2,6 +2,7 @@ import {conversion,paused} from './measurement.mjs';
 import {freeEnabled,canOpenFree,canApplyFree} from './free-recruitment.mjs';
 import {permit,canApply} from './commerce/publication.mjs';
 
+import {needsSharing,sharingNotice} from './compliance/application-sharing.mjs';
 import {assertCampaign,disclosure} from './compliance/campaigns.mjs';
 import {randomUUID} from 'node:crypto';
 import { campaignInput, requireThat, text, choice, uuid } from './validation.mjs';
@@ -205,11 +206,15 @@ export async function publicDetail(tx,id,actor) {
   requireThat(publicStates.includes(c.state),'체험단을 찾을 수 없어요.',404,'NOT_FOUND');
   const applicants = (await tx.query("SELECT count(*)::int AS n FROM applications WHERE campaign_id=$1 AND status<>'cancelled'",[id])).rows[0].n;
   const application = actor?.role === 'reviewer' ? (await tx.query('SELECT id,status FROM applications WHERE campaign_id=$1 AND reviewer_id=$2',[id,actor.id])).rows[0] : null;
-  let applicationBlock;
+  let applicationBlock,sharing;
   if(tx.vault&&actor?.role==='reviewer'&&!application&&c.state==='open'){
     if(await paused(tx,'recruitment')||!await applicationAllowed(tx,c))applicationBlock='현재 이 공고는 신규 신청을 받지 않아요.';
     else if((await tx.query('SELECT activity_restricted FROM reviewer_profiles WHERE account_id=$1',[actor.id])).rows[0]?.activity_restricted)
       applicationBlock='현재 새 체험단 신청이 제한돼 있어요. 운영자에게 문의해 주세요.';
   }
-  return {...c,applicants,application,applicationBlock,...(tx.vault?await disclosure(tx,c):{})};
+  if(actor?.role==='reviewer'&&!application&&c.state==='open'&&!applicationBlock&&needsSharing(tx,c)){
+    sharing=await sharingNotice(tx,c);
+    if(!sharing)applicationBlock='이 공고의 신청 정보 제공 안내를 검토하고 있어요. 검토 후 신청할 수 있어요.';
+  }
+  return {...c,applicants,application,applicationBlock,sharing,...(tx.vault?await disclosure(tx,c):{})};
 }

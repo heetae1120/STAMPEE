@@ -6,11 +6,12 @@ const messages={
   team:['브랜드 담당자 초대','초대받은 이메일로 브랜드 가입과 로그인을 마친 뒤 이 링크를 다시 열어 주세요.','브랜드에 합류하기',1440]
 };
 const escape=value=>value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-export function authMessage(template,link){
+export function authMessage(template,link,canReply=false){
   const [title,intro,button,minutes]=messages[template];
   const time=minutes===1440?'24시간':minutes+'분';
   const expiry=`발급 후 ${time} 동안 한 번만 사용할 수 있어요. 메일을 다시 요청했다면 가장 최근 링크를 열어 주세요.`;
-  const note='직접 요청하거나 예상한 메일이 아니라면 링크를 열지 마세요. 이 메일은 다른 사람에게 전달하지 마세요.';
+  const note='직접 요청하거나 예상한 메일이 아니라면 링크를 열지 마세요. 이 메일은 다른 사람에게 전달하지 마세요.'+
+    (canReply?' 문의하실 때는 답장에 포함된 원문과 인증 링크를 삭제해 주세요.':'');
   return {subject:'[STAMPEE] '+title,text:[title,intro,button,link,expiry,note].join('\n\n'),
     html:`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0;background:#f9f8ee;color:#111510;font:16px/1.65 Arial,'Apple SD Gothic Neo',sans-serif">

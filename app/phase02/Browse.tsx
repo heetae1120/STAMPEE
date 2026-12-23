@@ -106,10 +106,16 @@ export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:A
   {canApply&&<ApplyJump/>}
   {c.application?<Link className="btn" to={c.application.id?"/my/experiences/"+c.application.id:"/my/experiences"}>내 신청 확인</Link>:canApply&&<section id="application-form" className="card p2-panel">
    <h2>체험단 신청</h2>
-   {actor?.role==='reviewer'?<ActionForm key={actor.id+':'+c.id} button="신청 제출" onDone={reload} run={f=>api('/campaigns/'+c.id+'/applications',{...Object.fromEntries(f),agree:f.has('agree')})}>
+   {actor?.role==='reviewer'?<ActionForm key={actor.id+':'+c.id+':'+(c.sharing?.receipt??'')} button="신청 제출" onDone={reload} run={f=>api('/campaigns/'+c.id+'/applications',{...Object.fromEntries(f),agree:f.has('agree'),share:f.has('share')})}>
     <ApplicationChannels options={c.channels}/>
     <Area label="신청 메시지" name="message" required/><Area label="콘텐츠 제작 계획" name="plan" required/>
     {c.kind==='visit'&&<Field label="방문 가능 일정" name="availability" required/>}
+    {c.sharing&&<section aria-label="신청 정보 제공 안내">
+     <h3>신청 정보를 받는 브랜드 · {c.sharing.recipient}</h3>
+     <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{c.sharing.body}</p>
+     <input type="hidden" name="sharingReceipt" value={c.sharing.receipt}/>
+     <label><input type="checkbox" name="share" required/> [필수] {c.sharing.recipient}에 신청 정보를 제공하는 데 동의해요.</label>
+    </section>}
     <label><input type="checkbox" name="agree" required/> 신청 조건과 운영 안내를 확인했어요</label>
    </ActionForm>:__HOSTED__&&actor?<p>체험단 계정에서만 신청할 수 있어요. 해당 계정으로 로그인해 주세요.</p>:__HOSTED__?(document.querySelector('meta[name="stampy-auth"]')?<a className="btn" href={'/login?next='+encodeURIComponent(location.pathname)}>로그인 후 신청</a>:<p>로그인 서비스 준비 중이에요.</p>):<Link to="/campaign-ops">신청에 사용할 개발 리뷰어를 선택해 주세요</Link>}
   </section>}
