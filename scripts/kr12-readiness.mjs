@@ -10,6 +10,7 @@ import {supportEmail} from '../server/support-contact.mjs';
 // Reject the existing trial even if its database is later emptied. Runtime
 // assertBetaDatabase must still check the actual target for trial identities.
 const trialProject='3938394f5e0113c7f1e5d3aaa4d890213017c0323820bf78d4db20ec78b4d5d1';
+export const isTrialProject=url=>createHash('sha256').update(url).digest('hex')===trialProject;
 const required={
   APP_ENV:'production',APP_BASE_URL:'https://stampee.co.kr',
   DATABASE_SCHEMA:'stampy',DATABASE_SSL_MODE:'verify-full',AUTH_PROVIDER:'supabase',
@@ -31,7 +32,7 @@ export function inspectPublicRelease(e={},role,imageCommit){
   let c;
   try{c=config(e)}catch{issues.push('CONFIG')}
   need(matchesBetaProject(c)&&!!new URL(c.url).password&&
-    createHash('sha256').update(c.target.project).digest('hex')!==trialProject,'DEDICATED_DATABASE');
+    !isTrialProject(c.target.project),'DEDICATED_DATABASE');
   need(e.SUPABASE_SERVER_SECRET_KEY!==e.SUPABASE_PUBLISHABLE_KEY,'SUPABASE_KEY_PAIR');
   try{security(c,e)}catch{issues.push('SESSION_KEYS')}
   try{need(supportEmail(e),'SUPPORT_EMAIL')}catch{issues.push('SUPPORT_EMAIL')}

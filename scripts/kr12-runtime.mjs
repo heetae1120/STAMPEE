@@ -70,6 +70,20 @@ export async function inspectPublicData(db,c,full){
   });
 }
 
+export async function providerIssues(createAuth,createStorage){
+  let failure='AUTH_SETTINGS';
+  try{
+    const auth=createAuth();
+    await auth.checkSettings();
+    // Public settings use the publishable key. Signup also needs server-side Auth access.
+    failure='AUTH_ADMIN_ACCESS';
+    await auth.checkAdminAccess();
+    failure='PRIVATE_BUCKET';
+    await createStorage().checkBucket();
+    return [];
+  }catch{return [failure]}
+}
+
 export async function checkPublicRuntime(action='check',env=process.env){
   const role=/^(verify|full)-(web|worker)$/.exec(action)?.[2];
   if(!role&&action!=='check')throw Error('Invalid public check');
@@ -77,7 +91,6 @@ export async function checkPublicRuntime(action='check',env=process.env){
   const result=inspectPublicRelease(env,role,image);
   if(!role||result.status!=='CONFIGURED_ONLY')return result;
   const full=action.startsWith('full-');
-  let failure='DATABASE_CHECK';
   try{
     const c=config(env);
     assertBetaRuntime(c);
@@ -85,12 +98,9 @@ export async function checkPublicRuntime(action='check',env=process.env){
     try{Object.assign(result,await inspectPublicData(db,c,full))}
     finally{await db.close()}
     if(!result.issues.length){
-      failure='AUTH_SETTINGS';
-      await identityProvider(c,env).checkSettings();
-      failure='PRIVATE_BUCKET';
-      await evidenceStorage(c,env).checkBucket();
+      result.issues=await providerIssues(()=>identityProvider(c,env),()=>evidenceStorage(c,env));
     }
-  }catch{result.issues.push(failure)}
+  }catch{result.issues.push('DATABASE_CHECK')}
   const blocked=result.issues.length>0;
   result.status=blocked?'BLOCKED':'CHECKED_ONLY';
   result.runtime=blocked?'BLOCKED':full?'FULL':'VERIFIED';
