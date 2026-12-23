@@ -1,3 +1,4 @@
+import { StoreLocation } from '../../components/map/StoreLocation';
 // Demo operations console. Every action goes through the same demo-server rules
 // (role check, quota, one grant per review, refunds as reverse ledger rows).
 import { useState } from 'react';
@@ -262,7 +263,7 @@ function Venues() {
   const err = ver.error ?? appr.error;
   return (
     <>
-      <p className="notice info small"><span><b>지도 노출 원칙</b> · 주소, 좌표, 실제 영업 여부를 모두 확인하고 ‘검증 완료’한 뒤 노출을 승인한 매장만 사용자 지도에 표시돼요. 가상 데모 매장은 검증할 수 없고 데모 미리보기에서만 보여요. 주소→좌표 자동 변환(Geocoding)은 서버 연동이 필요해서, 지금은 좌표를 직접 입력하고 네이버 지도 링크로 대조해요.</span></p>
+      <p className="notice info small"><span><b>지도 노출 원칙</b> · 주소, 좌표, 실제 영업 여부를 모두 확인하고 ‘검증 완료’한 뒤 노출을 승인한 매장만 사용자 지도에 표시돼요. 가상 데모 매장은 검증할 수 없고 데모 미리보기에서만 보여요. 도로명 주소로 핀을 찾은 뒤 네이버 지도와 대조해 주세요.</span></p>
       {err && <p className="form-error" role="alert">{err.message}</p>}
       <div className="adm-toolbar"><button className="btn btn-sm btn-primary" onClick={() => { setAdding(a => !a); reg.setError(null); }}>{adding ? '등록 닫기' : '매장 등록'}</button></div>
       {adding && (
@@ -273,15 +274,14 @@ function Venues() {
             <label className={'field' + (f.brandId ? ' has-err' : '')}><span className="label">브랜드</span><select className="select" value={form.brandId} onChange={set('brandId')}><option value="">선택</option>{BRANDS.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>{f.brandId && <span className="err">{f.brandId}</span>}</label>
           </div>
           <label className="field"><span className="label">매장 종류</span><select className="select" value={form.category} onChange={e => setForm({ ...form, category: e.target.value as VenueCategory })}>{VENUE_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
-          <label className={'field' + (f.roadAddress ? ' has-err' : '')}><span className="label">도로명 주소</span><input className="input" value={form.roadAddress} onChange={set('roadAddress')} />{f.roadAddress && <span className="err">{f.roadAddress}</span>}</label>
+          <StoreLocation label="도로명 주소" initial={{...form,address:form.roadAddress}}
+            onChange={next=>setForm(prev=>({...prev,...next,roadAddress:next.address}))}/>
+          {f.roadAddress && <span className="err">{f.roadAddress}</span>}
           <div className="form-2">
             <label className={'field' + (f.sido ? ' has-err' : '')}><span className="label">시·도</span><input className="input" value={form.sido} onChange={set('sido')} placeholder="서울" />{f.sido && <span className="err">{f.sido}</span>}</label>
             <label className="field"><span className="label">시·군·구</span><input className="input" value={form.sigungu} onChange={set('sigungu')} placeholder="마포구" /></label>
           </div>
-          <div className="form-2">
-            <label className={'field' + (f.latitude ? ' has-err' : '')}><span className="label">위도</span><input className="input" inputMode="decimal" value={form.latitude} onChange={set('latitude')} />{f.latitude && <span className="err">{f.latitude}</span>}</label>
-            <label className={'field' + (f.longitude ? ' has-err' : '')}><span className="label">경도</span><input className="input" inputMode="decimal" value={form.longitude} onChange={set('longitude')} />{f.longitude && <span className="err">{f.longitude}</span>}</label>
-          </div>
+          {(f.latitude||f.longitude)&&<span className="err">{f.latitude||f.longitude}</span>}
           <div className="form-2">
             <label className={'field' + (f.naverPlaceUrl ? ' has-err' : '')}><span className="label">네이버 플레이스 링크 (선택)</span><input className="input" value={form.naverPlaceUrl} onChange={set('naverPlaceUrl')} />{f.naverPlaceUrl && <span className="err">{f.naverPlaceUrl}</span>}</label>
             <label className="field"><span className="label">전화 (선택)</span><input className="input" value={form.phone} onChange={set('phone')} /></label>

@@ -1,7 +1,7 @@
 
 import { admin } from './campaigns.mjs';
 import { one, audit, notify } from './records.mjs';
-import { text, https, uuid, yes, requireThat, invalid } from './validation.mjs';
+import { text, https, uuid, yes, requireThat, invalid, validateStorePoint } from './validation.mjs';
 
 export function business(actor) {
   requireThat(actor?.role === 'business' && actor.organization_id,'사업자 개발 계정이 필요해요.',403,'FORBIDDEN');
@@ -29,7 +29,7 @@ export async function saveDirectory(tx,actor,kind,b,id) {
   const brand=await orgRecord(tx,'brands',org,b.brand_id);
   if(old)requireThat(old.brand_id===brand.id,'매장의 소속 브랜드는 수정할 수 없어요.');
   const {latitude,longitude}=b;
-  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)invalid('coordinates');
+  validateStorePoint(latitude,longitude);
   const profile={...common,address:text(b.address,'address',300),region:text(b.region,'region',80),
     phone:text(b.phone,'phone',30,false),hours:text(b.hours,'hours',150),naverUrl:https(b.naverUrl,'naverUrl',true),
     conditions:text(b.conditions,'conditions',500,false),latitude,longitude};

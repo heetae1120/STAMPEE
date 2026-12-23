@@ -15,3 +15,15 @@ test('NAVER Maps resolves the public visit address at building level', { skip: !
   console.log('::notice::NAVER Maps '+JSON.stringify(point));
   assert.ok(point.roadAddress.includes('은평구 증산로21길 8-5'));
 });
+
+test('store addresses retain building suffixes and match only valid locations', async () => {
+  const {outputFiles} = await build({entryPoints:['app/map/address.ts'], bundle:true, write:false, format:'esm'});
+  const {buildingAddress,matchingPoints} = await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
+  const query = '서울 은평구 증산로21길 8-5';
+  assert.equal(buildingAddress(query+' 1층'),query);
+  assert.equal(buildingAddress(query+', 1층 101호'),query);
+  const row = {roadAddress:'서울특별시 은평구 증산로21길 8-5 (신사동)',x:'126.91',y:'37.59'};
+  assert.deepEqual(matchingPoints(query,[row]),[{latitude:37.59,longitude:126.91,roadAddress:row.roadAddress}]);
+  assert.deepEqual(matchingPoints(query,[{...row,x:'0'},{...row,y:'127'},{...row,roadAddress:query+'1'}]),[]);
+  assert.deepEqual(matchingPoints('산로21길 8-5',[row]),[]);
+});

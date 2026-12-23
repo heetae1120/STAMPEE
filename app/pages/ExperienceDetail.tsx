@@ -137,25 +137,21 @@ function ApplyPanel({ c, applied, mine }: { c: Campaign; applied: number; mine?:
 
 /** Store and visit details for visit campaigns. The real map is shown only for verified venues. */
 function VisitInfo({ c, venue }: { c: Campaign; venue?: Venue }) {
-  const showMap = !!venue && isPublicVenue(venue);
+  const showMap = !!venue && (isPublicVenue(venue) || venue.buildingPreview);
   return (
     <section className="detail-sec visit-sec" aria-labelledby="visit-title">
       <h2 id="visit-title" className="h3">매장과 방문 안내</h2>
       {venue ? (
         <div className="visit-venue">
           <div>
-            <p className="xprev-meta"><span className="badge">{venueCategoryLabel(venue.category)}</span>{venue.demo ? <DemoBadge text={venue.areaOnly ? '체험용' : '가상 매장'} /> : venue.isVerified ? <span className="badge badge-open">검증된 매장</span> : <span className="badge badge-warn">위치 확인 중</span>}</p>
+            <p className="xprev-meta"><span className="badge">{venueCategoryLabel(venue.category)}</span>{venue.demo ? <DemoBadge text={venue.buildingPreview ? '체험용' : '가상 매장'} /> : venue.isVerified ? <span className="badge badge-open">검증된 매장</span> : <span className="badge badge-warn">위치 확인 중</span>}</p>
             <b className="visit-name">{venue.name}</b>
-            <p className="small muted" style={{ margin: 0 }}>{venue.areaOnly ? venue.address : venue.demo ? `${venue.region.sido} ${venue.region.sigungu} 근처 · 예시용 가상 매장이라 실제 주소와 위치가 없어요` : venue.roadAddress}</p>
+            <p className="small muted" style={{ margin: 0 }}>{venue.buildingPreview ? venue.address + ' · 건물 위치 추정' : venue.demo ? `${venue.region.sido} ${venue.region.sigungu} 근처 · 예시용 가상 매장이라 실제 주소와 위치가 없어요` : venue.roadAddress}</p>
           </div>
-          {venue.areaOnly ? (
-            <div className="row-btns">
-              <Link className="btn btn-sm" to={'/experiences?view=map&q=' + encodeURIComponent(venue.name)}>방문형 지도 보기</Link>
-              <a className="btn btn-sm" href={naverMapLink(venue)} target="_blank" rel="noopener noreferrer">네이버 지도에서 찾기 ↗</a>
-            </div>
-          ) : showMap ? (
+          {showMap ? (
             <div className="visit-map">
               <NaverExperienceMap items={[{ venue, campaigns: [c] }]} selectedId={venue.id} onSelect={() => {}} fitKey={venue.id} interactive={false} label={venue.name + ' 위치'} />
+              <Link className="btn btn-sm" to={'/experiences?view=map&status=all&q=' + encodeURIComponent(venue.name)}>방문형 지도 보기</Link>
               <a className="btn btn-sm" href={naverMapLink(venue)} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a>
             </div>
           ) : (
@@ -205,7 +201,7 @@ function DetailBody({ c, applied, mine, status, cat, brand, sticker }: { c: Camp
           </div>
           <section className="detail-sec">
             <h2 className="h3">브랜드 소개</h2>
-            <div className="brand-row"><span className="brand-badge" style={{ background: cat.color }}>{brand.name.slice(0, 1)}</span><div><b>{brand.name}</b> {brand.demo && <DemoBadge />}<p className="muted small" style={{ margin: 0 }}>{brand.tagline} · {brand.intro}</p></div></div>
+            <div className="brand-row">{venue?.buildingPreview && venue.representativeImage ? <img className="brand-badge visit-logo" src={venue.representativeImage} alt=""/> : <span className="brand-badge" style={{ background: cat.color }}>{brand.name.slice(0, 1)}</span>}<div><b>{brand.name}</b> {brand.demo && <DemoBadge />}<p className="muted small" style={{ margin: 0 }}>{brand.tagline} · {brand.intro}</p></div></div>
           </section>
           <section className="detail-sec">
             <h2 className="h3">제공 혜택</h2>

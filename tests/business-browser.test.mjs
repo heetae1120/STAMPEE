@@ -20,8 +20,12 @@ test('desktop and mobile business portal in Chromium',async t=>{
  await until(()=>evaluate('document.querySelector(".biz-main details summary")?.textContent.includes("브라우저 가상 브랜드")'),'brand saved through UI');
  await open('/business/venues');await waitFor('input[name=latitude]');
  for(const [key,value] of Object.entries({name:'브라우저 가상 매장',address:'가상 주소',region:'서울',latitude:'37.5',longitude:'127.0',hours:'11:00–18:00'}))
-   await fill('input[name='+key+']',value);
- await click('.biz-main form button');
+   await evaluate(`(() => {
+     const el=document.querySelector('input[name=${key}]');
+     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)});
+     el.dispatchEvent(new Event('input',{bubbles:true}));return true;
+   })()`);
+ await click('.biz-main form button:not([type=button])');
  await until(()=>evaluate('document.querySelector(".biz-main details summary")?.textContent.includes("브라우저 가상 매장")'),'venue saved through UI');
  await open('/business/campaigns/new');await waitFor('.biz-wizard');
  assert(await evaluate('document.querySelectorAll(".biz-steps button").length === 5'));
@@ -66,4 +70,44 @@ test('desktop and mobile business portal in Chromium',async t=>{
  await waitFor('.biz-signin');
  assert.deepEqual(errors,[]);
  assert.deepEqual(exceptions,[]);
+});
+
+test('address search sets store coordinates and edits invalidate late results', async t=>{
+ const {api,open,waitFor,evaluate,click,widthFits,cdp}=await chromium(t);
+ await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:850,deviceScaleFactor:1,mobile:true});
+ await open('/business');
+ await waitFor('.biz-signin');
+ await api('/dev/session',{id:'active-business'});
+ await api('/business/directory/brands',{name:'테스트 매장 브랜드',category:'food'});
+ await open('/business/venues');
+ await waitFor('.store-location');
+ await evaluate(`window.naver={maps:{Map:class {destroy(){}},LatLng:class {},Marker:class {setMap(){}},
+   Event:{addListener:(m,e,fn)=>{window.mapClick=fn;return 1},removeListener:()=>{}},
+   Service:{Status:{OK:200},geocode:({query},done)=>{window.query=query;window.answer=()=>done(200,{v2:{addresses:[
+   {roadAddress:'서울특별시 테스트구 예시길 123',x:'127.1',y:'37.2'}]}})}}}};true`);
+ const edit=addr=>evaluate(`(() => {
+   const el=document.querySelector('.store-location input[name=address]');
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(addr)});
+   el.dispatchEvent(new Event('input',{bubbles:true}));return true;
+ })()`);
+ const coords=()=>evaluate(`Array.from(document.querySelectorAll('.store-location input[type=number]'),el=>el.value)`);
+ await edit('서울 테스트구 예시길 123 1층');
+ await click('.store-location button');
+ await until(()=>evaluate("typeof window.answer==='function'"),'geocoder requested');
+ assert.equal(await evaluate('window.query'),'서울 테스트구 예시길 123');
+ await evaluate('window.answer()');
+ await waitFor('.store-location [role=region]');
+ assert.deepEqual(await coords(),['37.2','127.1']);
+ assert(await widthFits());
+ await click('.store-location button');
+ await edit('서울 테스트구 예시길 124');
+ await evaluate('window.answer()');
+ assert.deepEqual(await coords(),['','']);
+ await click('.store-location button[aria-pressed]');
+ await evaluate("document.querySelector('.store-location [role=region]').scrollIntoView()");
+ await until(()=>evaluate("typeof window.mapClick==='function'"),'manual map picker ready');
+ await evaluate('window.mapClick({coord:{lat:()=>37.54321,lng:()=>127.12345}})');
+ assert.deepEqual(await coords(),['37.5432100','127.1234500']);
+ await edit('서울 테스트구 예시길 125');
+ assert.deepEqual(await coords(),['','']);
 });

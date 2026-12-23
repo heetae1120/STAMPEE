@@ -1,3 +1,4 @@
+import { buildingAddress } from '../map/address';
 import {Disclosure} from '../compliance/Campaign';
 
 import type { ReviewerProfile } from '../reviewer/model';
@@ -96,7 +97,7 @@ export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:A
     <p>{visit.hours} · {visit.reservation?'예약 필요':'예약 불필요'} · 동반 {visit.companions}명까지</p>
     {visit.excludedDays.length>0&&<p>방문 불가 요일 {visit.excludedDays.map(i=>'일월화수목금토'[i]).join(', ')}</p>}
     {(visit.menu||visit.extraCost)&&<p>{[visit.menu,visit.extraCost&&'추가 비용 '+visit.extraCost].filter(Boolean).join(' · ')}</p>}
-    {visit.naverUrl&&<a href={visit.naverUrl} target="_blank" rel="noreferrer">네이버 지도 열기<span className="sr-only"> (새 창)</span></a>}</section>}
+    {(visit.naverUrl||c.mapEligible)&&<a href={visit.naverUrl||'https://map.naver.com/p/search/'+encodeURIComponent(buildingAddress(visit.address))} target="_blank" rel="noreferrer">네이버 지도 열기<span className="sr-only"> (새 창)</span></a>}</section>}
     {delivery&&<section className="card p2-panel"><h2>배송 안내</h2><p>{delivery.method} · 예정 {displayTime(delivery.expectedAt)}</p><p>배송비 부담 {delivery.feePayer==='brand'?'브랜드':'리뷰어'}</p>{delivery.options.length>0&&<p>{delivery.options.join(' · ')}</p>}</section>}
     <section className="card p2-panel"><h2>리뷰 미션</h2><Disclosure item={c}/>{d.mission.length>0&&<ul>{d.mission.map(m=><li key={m}>{m}</li>)}</ul>}
       <p>채널 {c.channels.map(x=>channels[x]).join(' · ')}</p>{d.keywords.length>0&&<p>필수 키워드 {d.keywords.join(' · ')}</p>}</section>

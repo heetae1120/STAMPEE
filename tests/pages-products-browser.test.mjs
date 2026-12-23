@@ -56,30 +56,34 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
   console.log('::notice::NAVER Maps ' + width + 'px ' + surface);
   const copy = await page.evaluate("document.querySelector('.xmap-list').innerText");
   assert.ok(copy.includes('20명') && copy.includes('12.23 – 12.29'), copy);
+  assert.ok(copy.includes('서울 은평구 증산로21길 8-5 1층') && !copy.includes('지역 핀'));
   if (surface === 'initialized') {
-    await page.waitFor('.xmap-canvas .xmap-district-pin');
+    await page.waitFor('.xmap-canvas .xmap-store-pin');
     const pin = await page.evaluate(`(() => {
-      const b = document.querySelector('.xmap-district-pin');
+      const b = document.querySelector('.xmap-store-pin');
       b.scrollIntoView({block:'center',behavior:'instant'});
       const r = b.getBoundingClientRect();
       return {x:r.x+r.width/2,y:r.y+r.height/2,text:b.innerText};
     })()`);
-    assert.ok(pin.text.includes('마이트피자') && pin.text.includes('은평구'));
+    assert.ok(pin.text.includes('마이트피자'));
+    assert.ok(await page.evaluate("document.querySelector('.xmap-store-pin img').decode().then(()=>true)"));
     if (pizzaOpen) assert.ok(pin.text.includes('20명'));
     for (const type of ['mousePressed','mouseReleased']) {
       await page.cdp('Input.dispatchMouseEvent',{type, x:pin.x,y:pin.y,button:'left',clickCount:1});
     }
   } else {
-    await page.click('.xmap-area');
+    await page.click('.xmap-pick');
   }
   await page.waitFor('.xmap-sheet .xmap-search-link');
   const href = await page.evaluate("document.querySelector('.xmap-sheet .xmap-search-link').href");
-  assert.equal(decodeURI(href), 'https://map.naver.com/p/search/서울 은평구 마이트피자');
+  assert.equal(decodeURI(href), 'https://map.naver.com/p/search/서울 은평구 증산로21길 8-5');
   await page.click('.xmap-sheet .xprev-row a');
   await page.waitFor('.visit-venue');
   const detail = await page.evaluate('document.body.innerText');
   assert.ok(detail.includes('20명') && detail.includes('2026.12.23 – 2026.12.29'));
-  assert.ok(await page.has('.detail-photo .visit-wordmark'));
+  assert.ok(detail.includes('서울 은평구 증산로21길 8-5 1층'));
+  assert.ok(await page.evaluate("document.querySelector('.detail-photo img.visit-logo').decode().then(()=>true)"));
+  if (surface === 'initialized') await page.waitFor('.visit-map .xmap-store-pin');
   assert.equal(await page.evaluate('location.pathname'), '/STAMPY/experiences/might-pizza');
   assert.equal(await page.evaluate("document.querySelector('.visit-venue a[target=_blank]').href"), href);
   assert.ok(await page.widthFits());

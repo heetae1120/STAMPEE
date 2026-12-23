@@ -8,11 +8,12 @@ export function buildingAddress(address: string) {
 }
 
 export function matchingPoints(query: string, rows: {roadAddress:string; x:string; y:string}[]) {
-  const normalize = (s: string) => buildingAddress(s).replace(/^서울특별시 /, '서울 ');
+  const normalize = (s: string) => buildingAddress(s).replace(/^(서울|부산|대구|인천|광주|대전|울산|세종|제주|강원)(?:특별시|광역시|특별자치시|특별자치도) /, '$1 ')
+    .replace(/^(경기|강원)도 /, '$1 ').replace(/^전북특별자치도 /,'전북 ').replace(/^(경|충|전)상?(?:청|라)?([남북])도 /,'$1$2 ');
   return rows.flatMap(row => {
     const latitude = Number(row.y), longitude = Number(row.x);
     if (!(latitude >= 33 && latitude <= 38.7 && longitude >= 124.5 && longitude <= 131.9)
-      || !row.roadAddress || !normalize(row.roadAddress).endsWith(normalize(query))) return [];
+      || !row.roadAddress || !(' ' + normalize(row.roadAddress)).endsWith(' ' + normalize(query))) return [];
     return [{ latitude, longitude, roadAddress: row.roadAddress }];
   });
 }

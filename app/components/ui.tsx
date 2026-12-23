@@ -122,6 +122,7 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
 /** Product photo, or an honest placeholder when the brand has not sent one yet. */
 export function ProductPhoto({ campaign, className = '' }: { campaign: Pick<Campaign, 'image' | 'title' | 'category' | 'stickerId' | 'kind' | 'brandId' | 'location'>; className?: string }) {
   const cat = categoryById(campaign.category);
+  if (campaign.kind === 'visit' && campaign.image) return <img className={'photo visit-logo ' + className} src={campaign.image} alt={campaign.title} loading="lazy" decoding="async" />;
   if (campaign.image) return <img className={'photo ' + className} src={campaign.image} alt={campaign.title + ' 제품 사진 (예시)'} loading="lazy" decoding="async" />;
   if (campaign.kind === 'visit' && campaign.location && typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__) {
     return <div className="photo visit-cover" style={{ background: cat.color }} aria-hidden="true">

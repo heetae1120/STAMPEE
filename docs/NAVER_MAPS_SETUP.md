@@ -37,7 +37,20 @@ SDK 주소는 `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=<Key ID>`�
 
 ## 주소 → 좌표 변환 (Geocoding)
 
-Geocoding API는 Client Secret을 쓰는 서버 측 호출이 필요해요. 그래서 정적 호스팅인 GitHub Pages에서는 안전하게 호출할 수 없어요. 지금 운영 콘솔에서는 좌표를 직접 입력하고 '네이버 지도에서 주소 대조' 링크로 확인해요. 서버를 붙일 때 `POST /api/v1/admin/venues/geocode` 같은 프록시를 만들고, Secret은 서버 환경 변수에만 둬요.
+1. 매장 등록 화면에서 도로명과 건물 번호를 포함해 주소를 입력하고 **주소로 핀 찾기**를 눌러요. 방문 안내에는 층·호수를 보존하고 네이버 지도 검색에는 건물 번호까지만 사용해요.
+2. Web Dynamic Map SDK의 geocoder 모듈로 조회해 건물 주소 한 건이 일치할 때만 위도·경도를 채워요. 검색 도중 주소가 바뀌면 이전 응답을 무시해요. 주소를 고치면 두 좌표를 다시 지정해야 해요.
+3. 검색이 안 되면 **네이버 지도에서 대조**로 건물을 확인한 뒤 **지도에서 직접 찍기**를 눌러 지도를 확대하고 해당 건물을 선택해요. 네이버 지도에서 확인한 좌표를 직접 입력할 수도 있어요. 잘못된 좌표나 국내 범위 밖의 위치는 저장하지 않아요.
+4. 운영자는 매장 검증 화면에서 주소와 핀을 대조하고 영업 여부를 별도로 확인해요. 매장 수정 시 검증과 공개 승인이 취소돼요. 캠페인에 저장한 주소·좌표가 승인된 매장 정보와 다르면 지도에서 제외돼요.
+
+2026-12-23에 등록된 로컬 주소로 실연동을 검사한 결과 Geocoding 요청에 HTTP 403이 반환됐어요. Dynamic Map과 Geocoding 사용 권한은 따로 확인해야 해요. 네이버 클라우드 콘솔에서 stampy 애플리케이션의 Geocoding 선택, 서비스 URL, 사용 한도와 비용을 확인하세요. 브라우저에는 공개 Key ID만 사용해요. 직접 지정과 지도 표시에는 Geocoding 요청이 필요 없어요.
+
+실연동을 다시 확인하려면 `npm run serve`로 8080 포트에 공개 데모를 띄우고 다른 터미널에서 `NAVER_BROWSER_TEST=1 STAMPY_CHROME=/usr/bin/chromium node --test tests/naver-geocoding.test.mjs`를 실행해요. 기본 자동 검사에서는 이 외부 요청을 생략해요.
+
+### 마이트피자 공개 데모
+
+- 사용자 제공 주소는 서울 은평구 증산로21길 8-5 1층이에요. [도로명주소 자료](https://github.com/chris910512/address-search/blob/main/resources/202211_address/seoul.txt)에서 은평구 신사동 25-38에 해당해요.
+- [서울 건물 윤곽 및 사용승인일 자료](https://github.com/hanbyul-here/seoul-building-sketch-duckdb/blob/main/public/test.parquet)와 [주변 주소 자료](https://github.com/Jinonearth/seoul-restaurant-age)에서 8-5와 8-7의 부번 순서, 주소 고시일과 주변 건물 사용승인 시기를 대조했어요. 2018-10-18 사용승인 건물의 중심(37.5960871, 126.9138447)으로 추정했어요. 건물과 지번을 직접 연결하는 자료, 네이버의 좌표 응답, 출입구 위치는 확인되지 않았어요. 실제 모집 전에 매장 측과 핀을 대조해야 해요.
+- 핀과 상세 화면에 쓰는 이미지는 첨부 이미지를 참고해 재생성한 시안이에요. 원본 확보 후 교체해요. 데모는 매장 검증·공개 승인 및 실제 접수와 분리돼요.
 
 ## 위치 정보와 개인정보
 

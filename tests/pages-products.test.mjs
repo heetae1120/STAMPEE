@@ -30,8 +30,13 @@ test('Pages lists seven products and a visit and keeps retired demo activity iso
   assert.equal(result[0].campaigns[0].id, visit.id);
   assert.equal(api.isPublicVenue(result[0].venue), false);
   assert.equal(api.mapExperiences(state, {}).items.length, 0);
-  assert.equal(api.mapExperiences(state, { ...query, region: 'near', near: {lat: 37.617, lng: 126.927} }).items.length, 0);
-  assert.equal(api.mapExperiences(state, { ...query, bounds: [37,126,38,127] }).items.length, 0);
+  assert.equal(result[0].venue.address, '서울 은평구 증산로21길 8-5 1층');
+  assert.equal(result[0].venue.roadAddress, '서울 은평구 증산로21길 8-5');
+  assert.equal(result[0].venue.representativeImage, visit.image);
+  const near = api.mapExperiences(state, { ...query, region: 'near', near: {lat:37.5960871,lng:126.9138447} });
+  assert.equal(near.items[0].distanceKm, 0);
+  assert.equal(api.mapExperiences(state, { ...query, bounds: [37.616,126.926,37.618,126.928] }).items.length, 0);
+  assert.equal(api.mapExperiences(state, { ...query, bounds: [37,126,38,127] }).items.length, 1);
   assert.equal(api.mapExperiences(state, { ...query, category: 'cafe' }).items.length, 0);
   assert.equal(new Set(campaigns.map(c => c.id)).size, 7);
   assert.equal(campaigns.length, 7);

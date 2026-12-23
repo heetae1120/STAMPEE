@@ -90,20 +90,18 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     const zoom = m.getZoom();
     const groups: { x: number; y: number; items: MapItem[] }[] = [];
     for (const it of latest.current.items) {
-      if (it.venue.areaOnly) {
-        // A district callout disappears at street zoom so it cannot act as a store address.
-        if (zoom > 13) continue;
+      if (it.venue.buildingPreview && it.campaigns.length) {
         const { venue, campaigns } = it;
         const campaign = campaigns[0];
         const status = campaignStatus(campaign);
         const count = status === 'closed' ? '모집 마감' : campaign.quota + '명 ' + (status === 'open' ? '모집' : '예정');
-        const html = `<button type="button" class="xmap-district-pin" aria-pressed="${venue.id === latest.current.selectedId}">
-          <strong class="visit-wordmark">${esc(venue.name)}</strong>
-          <span>${esc(venue.region.sigungu)} 지역 핀 · ${esc(count)}</span>
+        const html = `<button type="button" class="xmap-store-pin" aria-pressed="${venue.id === latest.current.selectedId}">
+          ${venue.representativeImage ? `<img alt="" src="${esc(venue.representativeImage)}"/>` : ''}
+          <span>${esc(venue.name)} · ${esc(count)}</span>
         </button>`;
         const marker = new maps.Marker({
           map: m, position: new maps.LatLng(venue.latitude, venue.longitude), zIndex: 10,
-          icon: { content: html, size: new maps.Size(166, 86), anchor: new maps.Point(83, 86) },
+          icon: { content: html, size: new maps.Size(166, 108), anchor: new maps.Point(83, 108) },
         });
         st.listeners.push(maps.Event.addListener(marker, 'click', () => latest.current.onSelect(venue.id)));
         st.markers.push(marker);
@@ -140,7 +138,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     fitted.current = fitKey ?? '';
     const { maps, map: m } = st;
     try {
-    if (items.length === 1) { m.setCenter(new maps.LatLng(items[0].venue.latitude, items[0].venue.longitude)); m.setZoom(items[0].venue.areaOnly ? 12 : 14); }
+    if (items.length === 1) { m.setCenter(new maps.LatLng(items[0].venue.latitude, items[0].venue.longitude)); m.setZoom(items[0].venue.buildingPreview || !items[0].venue.demo ? 18 : 14); }
     else if (items.length > 1) {
       const lats = items.map(i => i.venue.latitude), lngs = items.map(i => i.venue.longitude);
       m.fitBounds(new maps.LatLngBounds(new maps.LatLng(Math.min(...lats), Math.min(...lngs)), new maps.LatLng(Math.max(...lats), Math.max(...lngs))), { top: 60, right: 60, bottom: 60, left: 60 });
@@ -157,8 +155,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     const st = map.current;
     if (!ready || !st || !selectedId) return;
     const it = items.find(i => i.venue.id === selectedId);
-    try { if (it?.venue.areaOnly) st.map.setZoom(12);
-      if (it) st.map.panTo(new st.maps.LatLng(it.venue.latitude, it.venue.longitude)); } catch { /* see render() */ }
+    try { if (it) st.map.panTo(new st.maps.LatLng(it.venue.latitude, it.venue.longitude)); } catch { /* see render() */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, selectedId]);
 
@@ -187,23 +184,18 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     return () => el.removeEventListener('keydown', onKey);
   }, []);
 
-  const district = interactive && items.length === 1 && items[0].venue.areaOnly ? items[0].venue : null;
+  const store = items.length === 1 && items[0].venue.buildingPreview ? items[0].venue : null;
   return (
     <div className="xmap" aria-label={label} role="region">
       <div ref={box} className="xmap-canvas" hidden={!!problem} />
       {!ready && !problem && <div className="xmap-loading" role="status">지도를 불러오는 중…</div>}
-      {problem && (district ? (
+      {problem && (store ? (
         <div className="xmap-fallback" role="status">
-          <b>{district.address} · {district.name}</b>
+          <b>{store.address} · {store.name}</b>
           <p>지도를 불러올 수 없어요. 네이버 지도에서 매장 위치를 확인해 주세요.</p>
-          <a className="btn btn-primary btn-sm" href={naverMapLink(district)} target="_blank" rel="noopener noreferrer">네이버 지도에서 찾기 ↗</a>
+          <a className="btn btn-primary btn-sm" href={naverMapLink(store)} target="_blank" rel="noopener noreferrer">네이버 지도에서 찾기 ↗</a>
         </div>
       ) : <MapFallback problem={problem} />)}
-      {district && (
-        <button className="btn btn-sm xmap-area" onClick={() => onSelect(district.id)}>
-          {district.region.sigungu} 지역 핀 · 실제 매장 위치 아님
-        </button>
-      )}
     </div>
   );
 }

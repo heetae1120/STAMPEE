@@ -52,11 +52,15 @@ export const channels = ['blog','instagram','youtube','shortform'];
 const categories = ['restaurant','cafe','beauty','culture','experience','offline','living','home','electronics','food','fashion','other'];
 export const dates = ['recruit_start','recruit_end','announce_at','experience_start','experience_end','review_due'];
 
+export function validateStorePoint(latitude, longitude) {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < 33 || latitude > 38.7 || longitude < 124.5 || longitude > 131.9)
+    invalid('coordinates','국내 매장 주소에 해당하는 위도와 경도를 확인해 주세요.');
+}
 function visitFields(b) {
   if (!b || typeof b !== 'object') invalid('visit');
   const lat = b.latitude, lng = b.longitude;
-  if (typeof lat !== 'number' || !Number.isFinite(lat) || lat < -90 || lat > 90 ||
-      typeof lng !== 'number' || !Number.isFinite(lng) || lng < -180 || lng > 180) invalid('coordinates');
+  validateStorePoint(lat, lng);
   return {
     address: text(b.address,'address',300), latitude: lat, longitude: lng,
     naverUrl: https(b.naverUrl,'naverUrl',true), hours: text(b.hours,'hours',150),

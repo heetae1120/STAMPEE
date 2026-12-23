@@ -1,3 +1,4 @@
+import { StoreLocation } from '../components/map/StoreLocation';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link } from '../router';
 import { channels,categories,kinds,timing,timeKeys,localTime,asKst,selected,lines,LocalError,type Campaign,type Meta,type Kind,type Application } from './model';
@@ -71,9 +72,7 @@ export function CampaignForm({campaign,meta,admin,save}:{campaign?:Campaign;meta
    <Area label="유의 사항 · 줄마다 하나" name="notices" value={d?.notices}/>
   </div>
   {kind==='visit'&&<fieldset><legend>방문 안내</legend><div className="p2-grid">
-   <Field label="매장 주소" name="address" value={d?.visit?.address} required/><Field label="네이버 지도 URL" name="naverUrl" value={d?.visit?.naverUrl} type="url"/>
-   <Field label="위도" name="latitude" value={d?.visit?.latitude} type="number" required/>
-   <Field label="경도" name="longitude" value={d?.visit?.longitude} type="number" required/>
+   <StoreLocation initial={d?.visit}/><Field label="네이버 지도 URL" name="naverUrl" value={d?.visit?.naverUrl} type="url"/>
    <Field label="방문 가능 시간" name="hours" value={d?.visit?.hours} required/>
    <Field label="동반 가능 인원" name="companions" value={d?.visit?.companions??0} type="number" required/>
    <Field label="제공 메뉴" name="menu" value={d?.visit?.menu} required/>

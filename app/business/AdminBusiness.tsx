@@ -1,3 +1,4 @@
+import { StorePreview } from '../components/map/StoreLocation';
 import { ActionForm, Area, Field, Select } from '../phase02/forms';
 import { api, channels, displayTime, kinds, lines } from '../phase02/model';
 import { Link } from '../router';
@@ -60,6 +61,7 @@ export default function AdminBusiness({revision,refresh}:{revision:number;refres
        {data.organizations.map(o=><div key={o.id}><h3>{o.name}</h3><p>{data.brands.filter(b=>b.organization_id===o.id).map(b=>b.profile.name).join(', ')||'등록 브랜드 없음'}</p>
          {data.venues.filter(v=>v.organization_id===o.id).map(v=><details className="card p2-panel" key={v.id}><summary>{v.profile.name} · {v.verified?'검증 완료':'검증 대기'}</summary>
            <p>{v.profile.address} · {v.profile.latitude}, {v.profile.longitude}</p>
+           <StorePreview latitude={Number(v.profile.latitude)} longitude={Number(v.profile.longitude)}/>
            {v.profile.naverUrl&&<a href={String(v.profile.naverUrl)} target="_blank" rel="noopener noreferrer">네이버 플레이스 확인</a>}
            <ActionForm key={v.version} button="검증 결과 저장" onDone={refresh} run={f=>api('/admin/business-venues/'+v.id+'/verification',{
              version:v.version,verified:f.has('verified'),map_approved:f.has('map_approved'),reason:f.get('reason'),

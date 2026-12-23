@@ -37,6 +37,8 @@ test('Phase 03 business lifecycle, pricing, reports and tenant boundaries',async
  assert.deepEqual((await call('other',brands)).map(b=>b.id),[foreign.id]);
  await call('other',brands+'/'+brand.id,{version:1},404,'PATCH');
  const venueInput={brand_id:brand.id,name:'개발 매장',category:'cafe',address:'개발 환경 주소',region:'서울',latitude:37.51,longitude:127.02,hours:'11:00–18:00'};
+ await call('brand',venues,{...venueInput,latitude:0,longitude:0},422);
+ await call('brand',venues,{...venueInput,latitude:127,longitude:37.5},422);
  const venue=await call('brand',venues,venueInput);
  await call('other',venues,venueInput,404);
  const catalog=await call('guest','/services/products');

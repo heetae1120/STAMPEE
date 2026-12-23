@@ -21,7 +21,6 @@
 .xmap { position: relative; width: 100%; height: 100%; }
 /* The NAVER SDK sets position: relative on the map element, so size it explicitly. */
 .xmap-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.xmap-area { position: absolute; top: var(--s-4); left: var(--s-4); z-index: 2; }
 .xmap-search-link { position: relative; z-index: 2; }
 .xmap-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); font-size: 14px; }
 .xmap-fallback { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; background: repeating-linear-gradient(45deg, #f7efe2 0 12px, #fbf5ea 12px 24px); }
@@ -102,18 +101,22 @@
   color: var(--ink); letter-spacing: -.04em; transform: rotate(-4deg);
   border-block: 2px solid currentColor; padding: var(--s-1) 0;
 }
-.xmap-district-pin {
-  position: relative; display: grid; place-items: center; width: 166px; height: 72px;
+.xmap-store-pin {
+  position: relative; display: grid; place-items: center; width: 166px; height: 94px; padding: 0 0 var(--s-1);
   font: 750 var(--fs-13)/1.25 var(--f-body, Pretendard), sans-serif;
   background: var(--butter); color: var(--ink); border: 2px solid var(--ink);
   border-radius: var(--r); box-shadow: var(--shadow-up); cursor: pointer;
 }
-.xmap-district-pin::after {
+.xmap-store-pin::after {
   content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
   border: 12px solid transparent; border-top: 16px solid var(--ink); border-bottom: 0;
 }
-.xmap-district-pin[aria-pressed=true] { color: var(--ivory); background: var(--grape); }
-.xmap-district-pin[aria-pressed=true] .visit-wordmark { color: inherit; }
+.xmap-store-pin[aria-pressed=true] { color: var(--ivory); background: var(--grape); }
+.xmap-store-pin img { width: 100%; height: 68px; object-fit: contain; background: var(--ink); }
+.brand-row .brand-badge.visit-logo, .xprev-photo img.visit-logo, img.photo.visit-logo { object-fit: contain; background: var(--ink); }
+.xcard-photo:has(.visit-logo) { aspect-ratio: 1; }
+.store-location label { display: grid; gap: var(--s-1); min-width: 0; }
+.store-location .form-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s-3); }
 .visit-cover .visit-wordmark { background: var(--butter); padding: var(--s-2); }
 .xprev-photo .visit-cover .visit-wordmark, .act-photo .visit-cover .visit-wordmark,
 .ep-photo .visit-cover .visit-wordmark { padding: var(--s-1) 0; }

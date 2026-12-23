@@ -1,3 +1,4 @@
+import { StoreLocation } from '../components/map/StoreLocation';
 
 import { ActionForm, Area, Field, Select } from '../phase02/forms';
 import { api, categories } from '../phase02/model';
@@ -25,11 +26,9 @@ function DirectoryForm({mode,record,brands,refresh}:{mode:'brands'|'venues';reco
        <Area label="브랜드 소개" name="description" value={String(value('description')??'')}/>
        <Area label="대표 상품·서비스" name="offering" value={String(value('offering')??'')}/>
      </>:<>
-       <Field label="주소" name="address" value={value('address')} required/><Field label="지역" name="region" value={value('region')} required/>
+       <StoreLocation initial={{address:value('address'),latitude:value('latitude'),longitude:value('longitude')}}/><Field label="지역" name="region" value={value('region')} required/>
        <Field label="매장 연락처" name="phone" type="tel" value={value('phone')}/><Field label="운영 시간" name="hours" value={value('hours')} required/>
        <Field label="네이버 플레이스 HTTPS 주소" name="naverUrl" type="url" value={value('naverUrl')}/>
-       <Field label="위도" name="latitude" type="number" value={value('latitude')} required/>
-       <Field label="경도" name="longitude" type="number" value={value('longitude')} required/>
        <Area label="방문 가능 조건" name="conditions" value={String(value('conditions')??'')}/>
      </>}
    </div>

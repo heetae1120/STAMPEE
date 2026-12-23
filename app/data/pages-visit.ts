@@ -5,6 +5,8 @@ const name = '마이트피자';
 const brandId = 'might-pizza';
 const venueId = 'v-might-pizza';
 const district = '서울 은평구';
+const roadAddress = '서울 은평구 증산로21길 8-5';
+const logo = 'assets/venues/might-pizza.webp';
 
 export const pizzaBrand: Brand = {
   id: brandId, name, tagline: district,
@@ -13,14 +15,14 @@ export const pizzaBrand: Brand = {
 
 export const pizzaVenue: Venue = {
   id: venueId, brandId, name, category: 'restaurant',
-  address: district, roadAddress: '', region: { sido: '서울', sigungu: '은평구' },
-  // District viewport only. Never use this center as a storefront pin or distance.
-  latitude: 37.617, longitude: 126.927, areaOnly: true,
+  address: '서울 은평구 증산로21길 8-5 1층', roadAddress, representativeImage: logo, region: { sido: '서울', sigungu: '은평구' },
+  // Estimated footprint centre, 신사동 25-38. See docs/NAVER_MAPS_SETUP.md.
+  latitude: 37.5960871, longitude: 126.9138447, buildingPreview: true,
   demo: true, verificationStatus: 'demo', mapApproved: false, isVerified: false,
 };
 
 export const pizzaVisit: Seed = {
-  slug: 'might-pizza', brandId, venueId, location: district,
+  slug: 'might-pizza', brandId, venueId, location: district, image: logo,
   title: '서울 은평구 마이트피자 방문 체험단', category: 'food', kind: 'visit',
   summary: '은평구 마이트피자에서 피자 한 조각을 맛본다면 어떤 점을 소개하고 싶나요? 도우의 식감부터 토핑의 조합까지, 처음 방문하는 분께 도움이 될 이야기를 들려주세요.',
   benefit: '피자 시식 체험 예시 · 메뉴와 제공 범위 미정',
