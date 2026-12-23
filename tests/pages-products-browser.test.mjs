@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from './helpers/chromium.mjs';
+import { chromium, until } from './helpers/chromium.mjs';
 
 const products = {
   'reqm-qp1000c': '28,500', 'reqm-qp2000c': '36,900', 'reqm-qpd330': '19,900',
@@ -29,8 +29,8 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
     await page.open(path);
     await page.waitFor('.xcard .xcard-title a');
     const links = await page.evaluate(`Array.from(document.querySelectorAll('.xcard .xcard-title a'), a => a.pathname.split('/').filter(Boolean).pop())`);
-    assert.deepEqual(links.sort(), Object.keys(products).sort());
-    for (const slug of links) {
+    assert.deepEqual(links.sort(), [...Object.keys(products), 'might-pizza'].sort());
+    for (const slug of Object.keys(products)) {
       await checkPhoto(page, `.xcard:has(.xcard-title a[href$="/${slug}"]) .xcard-photo`, slug);
     }
     assert.ok(await page.widthFits(), path);
@@ -43,5 +43,22 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
     await checkPhoto(page, '.detail-photo', slug);
     assert.ok(await page.widthFits(), slug);
   }
+  await page.open('/experiences/?view=map');
+  await page.waitFor('.xmap-list .xprev-name');
+  assert.deepEqual(await page.evaluate("Array.from(document.querySelectorAll('.xmap-list .xprev-name'), el => el.textContent)"), ['마이트피자']);
+  assert.ok(await page.widthFits());
+  const surface = await until(() => page.evaluate(`document.querySelector('.xmap-fallback') ? 'fallback' :
+    document.querySelector('.xmap-canvas')?.childElementCount && !document.querySelector('.xmap-loading') ? 'initialized' : ''`), 'map or fallback');
+  if (surface === 'fallback') assert.ok(await page.has('.xmap-fallback a[href^="https://map.naver.com/"]'));
+  console.log('::notice::NAVER Maps ' + width + 'px ' + surface);
+  await page.click('.xmap-area');
+  await page.waitFor('.xmap-sheet .xmap-search-link');
+  const href = await page.evaluate("document.querySelector('.xmap-sheet .xmap-search-link').href");
+  assert.equal(decodeURI(href), 'https://map.naver.com/p/search/서울 은평구 마이트피자');
+  await page.click('.xmap-sheet .xprev-row a');
+  await page.waitFor('.visit-venue');
+  assert.equal(await page.evaluate('location.pathname'), '/STAMPY/experiences/might-pizza');
+  assert.equal(await page.evaluate("document.querySelector('.visit-venue a[target=_blank]').href"), href);
+  assert.ok(await page.widthFits());
   assert.deepEqual(page.exceptions, []);
 });

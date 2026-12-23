@@ -158,7 +158,7 @@ export function listCampaigns(params: CampaignQuery, opts: { fail?: boolean } = 
       if (params.status && params.status !== 'all' && campaignStatus(c) !== params.status) return false;
       if (q) {
         const brand = c.brandId;
-        const hay = [c.title, c.summary, c.benefit, brand].join(' ').toLowerCase();
+        const hay = [c.title, c.summary, c.benefit, c.location, brand].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -558,7 +558,7 @@ export function mapExperiences(s: DemoState, p: MapQuery) {
       if (!venueHay.includes(q)) list = list.filter(c => c.title.toLowerCase().includes(q));
       if (!list.length) continue;
     }
-    base.push({ venue, campaigns: list, distanceKm: p.near ? distanceKm(p.near, { lat: venue.latitude, lng: venue.longitude }) : undefined });
+    base.push({ venue, campaigns: list, distanceKm: p.near && !venue.areaOnly ? distanceKm(p.near, { lat: venue.latitude, lng: venue.longitude }) : undefined });
   }
   // Region choices come from the data, counted before the region filter is applied.
   const regionCount = new Map<string, number>();
@@ -568,6 +568,7 @@ export function mapExperiences(s: DemoState, p: MapQuery) {
     if (p.region === 'near') return it.distanceKm !== undefined && it.distanceKm <= NEAR_KM;
     if (p.region && p.region !== 'all' && it.venue.region.sido !== p.region) return false;
     if (p.bounds) {
+      if (it.venue.areaOnly) return false;
       const [south, west, north, east] = p.bounds;
       if (it.venue.latitude < south || it.venue.latitude > north || it.venue.longitude < west || it.venue.longitude > east) return false;
     }

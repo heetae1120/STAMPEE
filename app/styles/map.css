@@ -21,6 +21,8 @@
 .xmap { position: relative; width: 100%; height: 100%; }
 /* The NAVER SDK sets position: relative on the map element, so size it explicitly. */
 .xmap-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.xmap-area { position: absolute; top: var(--s-4); left: var(--s-4); z-index: 2; }
+.xmap-search-link { position: relative; z-index: 2; }
 .xmap-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); font-size: 14px; }
 .xmap-fallback { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; background: repeating-linear-gradient(45deg, #f7efe2 0 12px, #fbf5ea 12px 24px); }
 .xmap-fallback b { font-size: 18px; }
@@ -93,3 +95,11 @@
   .nearby-cta { padding: 20px 18px; }
 }
 .nearby-sec { padding-top: 24px; padding-bottom: 24px; } .nearby-art .mock-pin { position: absolute; transform: translate(-50%, -100%); }
+
+.visit-cover { display: grid; place-items: center; align-content: center; gap: var(--s-2); color: var(--ink); }
+.visit-cover b { font: var(--fs-21) var(--f-poster); }
+.visit-cover span { font-size: var(--fs-14); font-weight: 750; }
+.xcard-photo:has(.visit-cover) { aspect-ratio: 1; }
+.xcard-photo .visit-cover b, .detail-photo .visit-cover b { font-size: clamp(1.5rem, 3vw, 3rem); }
+.xprev-photo .visit-cover b, .ep-photo .visit-cover b, .act-photo .visit-cover b { font-size: var(--fs-12); }
+.xprev-photo .visit-cover span, .ep-photo .visit-cover span, .act-photo .visit-cover span { display: none; }

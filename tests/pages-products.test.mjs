@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { readdir } from 'node:fs/promises';
 
-test('Pages only lists seven products and keeps retired demo activity isolated', async () => {
+test('Pages lists seven products and a visit and keeps retired demo activity isolated', async () => {
   const out = await build({ entryPoints: ['app/api/demo.ts'], bundle: true, write: false, format: 'esm',
     define: { __STAMPY_PAGES__: 'true', __HOSTED__: 'false' } });
   const old = { v: 1, seq: 3, users: [], stock: {}, campaignEdits: { 'cmp-01': { title: 'retired' } },
@@ -15,7 +15,21 @@ test('Pages only lists seven products and keeps retired demo activity isolated',
   const state = api.snapshot();
   assert.deepEqual(state.archived, { applications: old.applications, reviews: old.reviews });
   assert.equal(state.applications.length + state.reviews.length, 0);
-  const campaigns = await api.listCampaigns({});
+  const all = await api.listCampaigns({});
+  assert.equal(all.length, 8);
+  const campaigns = all.filter(c => c.kind === 'delivery');
+  const visit = all.find(c => c.kind === 'visit');
+  assert.equal(visit.slug, 'might-pizza');
+  const query = { demo: true, status: 'open', category: 'restaurant', region: '서울' };
+  const result = api.mapExperiences(state, { ...query, q: '은평구' }).items;
+  assert.equal(result.length, 1);
+  assert.equal(result[0].venue.name, '마이트피자');
+  assert.equal(result[0].campaigns[0].id, visit.id);
+  assert.equal(api.isPublicVenue(result[0].venue), false);
+  assert.equal(api.mapExperiences(state, {}).items.length, 0);
+  assert.equal(api.mapExperiences(state, { ...query, region: 'near', near: {lat: 37.617, lng: 126.927} }).items.length, 0);
+  assert.equal(api.mapExperiences(state, { ...query, bounds: [37,126,38,127] }).items.length, 0);
+  assert.equal(api.mapExperiences(state, { ...query, category: 'cafe' }).items.length, 0);
   assert.equal(new Set(campaigns.map(c => c.id)).size, 7);
   assert.equal(campaigns.length, 7);
   const files = await readdir('assets/products');
@@ -26,7 +40,7 @@ test('Pages only lists seven products and keeps retired demo activity isolated',
     assert.deepEqual(c.channels, ['blog', 'instagram']);
     assert.ok(c.mission.length && c.benefit.includes('원 상당'));
   }
-  assert.deepEqual((await readdir('experiences')).sort(), ['index.html', ...campaigns.map(c => c.slug)].sort());
+  assert.deepEqual((await readdir('experiences')).sort(), ['index.html', ...all.map(c => c.slug)].sort());
   assert.equal((await api.listCampaigns({ q: '리큐엠' })).length, 4);
   await api.login('sample', '탐험가');
   assert.equal(api.snapshot().applications.length, 6);

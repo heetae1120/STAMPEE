@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const base = new URL('/STAMPY/', process.env.PAGES_ORIGIN || 'https://heetae1120.github.io');
 const routes = (await readdir('experiences', { withFileTypes: true })).filter(f => f.isDirectory());
-assert.equal(routes.length, 7);
+assert.deepEqual(routes.map(r => r.name).sort(), [...productCampaigns().map(c => c.slug), 'might-pizza'].sort());
 const retired = [
   'basque-cheesecake', 'camera-strap', 'ceramic-mug', 'clear-noodle-soup', 'cloud-cream-two-weeks',
   'cushion-socks', 'dental-clinic-guide', 'earbud-case', 'everyday-cotton-bag', 'green-serum-first-week',

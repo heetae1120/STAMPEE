@@ -27,6 +27,8 @@ export interface Venue {
   region: { sido: string; sigungu: string };
   latitude: number;
   longitude: number;
+  /** Preview the district without a storefront pin or distance estimate. */
+  areaOnly?: boolean;
   naverPlaceId?: string;
   naverPlaceUrl?: string;
   phone?: string;

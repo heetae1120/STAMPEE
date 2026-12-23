@@ -13,7 +13,7 @@ const secrets=['STAGING_SOCIAL_INVITE','RESEND_ACCOUNT_EMAIL','RESEND_WEBHOOK_SE
 for(const file of await readdir('dist',{recursive:true})){
   if(!/\.(html|css|js)$/.test(file))continue;
   const content=await readFile('dist/'+file,'utf8');
-  if(forbidden.test(content)||/campaign-ops|ceramic-mug-set|stampy\.demo\.v1|\/dev\/(session|identities|logout)|STAMPY_SECRET_CANARY/.test(content)||
+  if(forbidden.test(content)||/campaign-ops|ceramic-mug-set|might-pizza|reqm-qp1000c|stampy\.demo\.v1|\/dev\/(session|identities|logout)|STAMPY_SECRET_CANARY/.test(content)||
       secrets.some(k=>content.includes(k)||(process.env[k]?.length>=10&&content.includes(process.env[k]))))
     throw Error('Unsafe production bundle: '+file);
 }

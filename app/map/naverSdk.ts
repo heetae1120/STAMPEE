@@ -91,7 +91,8 @@ export function toPixel(lat: number, lng: number, zoom: number) {
 export const KOREA_BOUNDS: [[number, number], [number, number]] = [[32.5, 124.3], [39.2, 132.0]];
 
 /** A safe link to view a place on NAVER Map (search by address; place URL when verified). */
-export function naverMapLink(v: { naverPlaceUrl?: string; roadAddress: string; name: string }) {
+export function naverMapLink(v: { naverPlaceUrl?: string; roadAddress: string; name: string; areaOnly?: boolean; address?: string }) {
+  if (v.areaOnly) return 'https://map.naver.com/p/search/' + encodeURIComponent([v.address, v.name].filter(Boolean).join(' '));
   if (v.naverPlaceUrl) return v.naverPlaceUrl;
   return 'https://map.naver.com/p/search/' + encodeURIComponent(v.roadAddress + ' ' + v.name);
 }

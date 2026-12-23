@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MapItem } from '../../api/demo';
-import { KOREA_BOUNDS, MapLoadError, loadNaverMaps, onAuthFailure, toPixel, type MapProblem, type NaverMaps } from '../../map/naverSdk';
+import { KOREA_BOUNDS, naverMapLink, MapLoadError, loadNaverMaps, onAuthFailure, toPixel, type MapProblem, type NaverMaps } from '../../map/naverSdk';
 import { MapFallback } from './MapFallback';
 
 export type Bounds = [number, number, number, number]; // south, west, north, east
@@ -89,6 +89,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     const zoom = m.getZoom();
     const groups: { x: number; y: number; items: MapItem[] }[] = [];
     for (const it of latest.current.items) {
+      if (it.venue.areaOnly) continue;
       const p = toPixel(it.venue.latitude, it.venue.longitude, zoom);
       const g = groups.find(g => Math.hypot(g.x - p.x, g.y - p.y) < 40 && it.venue.id !== latest.current.selectedId && !g.items.some(x => x.venue.id === latest.current.selectedId));
       if (g) g.items.push(it); else groups.push({ ...p, items: [it] });
@@ -120,7 +121,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     fitted.current = fitKey ?? '';
     const { maps, map: m } = st;
     try {
-    if (items.length === 1) { m.setCenter(new maps.LatLng(items[0].venue.latitude, items[0].venue.longitude)); m.setZoom(14); }
+    if (items.length === 1) { m.setCenter(new maps.LatLng(items[0].venue.latitude, items[0].venue.longitude)); m.setZoom(items[0].venue.areaOnly ? 12 : 14); }
     else if (items.length > 1) {
       const lats = items.map(i => i.venue.latitude), lngs = items.map(i => i.venue.longitude);
       m.fitBounds(new maps.LatLngBounds(new maps.LatLng(Math.min(...lats), Math.min(...lngs)), new maps.LatLng(Math.max(...lats), Math.max(...lngs))), { top: 60, right: 60, bottom: 60, left: 60 });
@@ -166,11 +167,23 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
     return () => el.removeEventListener('keydown', onKey);
   }, []);
 
+  const district = interactive && items.length === 1 && items[0].venue.areaOnly ? items[0].venue : null;
   return (
     <div className="xmap" aria-label={label} role="region">
       <div ref={box} className="xmap-canvas" hidden={!!problem} />
       {!ready && !problem && <div className="xmap-loading" role="status">지도를 불러오는 중…</div>}
-      {problem && <MapFallback problem={problem} />}
+      {problem && (district ? (
+        <div className="xmap-fallback" role="status">
+          <b>{district.address} · {district.name}</b>
+          <p>지도를 불러올 수 없어요. 네이버 지도에서 매장 위치를 확인해 주세요.</p>
+          <a className="btn btn-primary btn-sm" href={naverMapLink(district)} target="_blank" rel="noopener noreferrer">네이버 지도에서 찾기 ↗</a>
+        </div>
+      ) : <MapFallback problem={problem} />)}
+      {district && (
+        <button className="btn btn-sm xmap-area" onClick={() => onSelect(district.id)}>
+          {district.name} · {district.region.sigungu} 지역 안내
+        </button>
+      )}
     </div>
   );
 }

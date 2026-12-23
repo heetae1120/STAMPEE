@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Campaign, CampaignStatus } from '../api/types';
-import { STATUS_LABEL, categoryById } from '../data/catalog';
+import { STATUS_LABEL, brandById, categoryById } from '../data/catalog';
 import { Mascot, type Pose } from '../art/Mascot';
 import { Sticker } from '../art/Sticker';
 import { stickerById } from '../data/catalog';
@@ -109,9 +109,15 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
 }
 
 /** Product photo, or an honest placeholder when the brand has not sent one yet. */
-export function ProductPhoto({ campaign, className = '' }: { campaign: Pick<Campaign, 'image' | 'title' | 'category' | 'stickerId'>; className?: string }) {
+export function ProductPhoto({ campaign, className = '' }: { campaign: Pick<Campaign, 'image' | 'title' | 'category' | 'stickerId' | 'kind' | 'brandId' | 'location'>; className?: string }) {
   const cat = categoryById(campaign.category);
   if (campaign.image) return <img className={'photo ' + className} src={campaign.image} alt={campaign.title + ' 제품 사진 (예시)'} loading="lazy" decoding="async" />;
+  if (campaign.kind === 'visit' && campaign.location && typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__) {
+    return <div className="photo visit-cover" style={{ background: cat.color }} aria-hidden="true">
+      <span>{campaign.location}</span>
+      <b>{brandById(campaign.brandId).name}</b>
+    </div>;
+  }
   return (
     <div className={'photo photo-ph ' + className} style={{ background: cat.color }} role="img" aria-label="제품 사진 준비 중">
       <Sticker art={stickerById(campaign.stickerId).art} size={72} />

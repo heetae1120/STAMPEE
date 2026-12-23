@@ -19,7 +19,8 @@ export default function ExperienceMap() {
   const status = query.get('status') ?? 'open';
   const region = query.get('region') ?? 'all';
   const vcat = (query.get('type') ?? 'all') as VenueCategory | 'all';
-  const demo = query.get('demo') === '1';
+  const pages = typeof __STAMPY_PAGES__ !== 'undefined' && __STAMPY_PAGES__;
+  const demo = pages || query.get('demo') === '1';
   const [text, setText] = useState(q);
   const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -27,6 +28,7 @@ export default function ExperienceMap() {
   const [viewBounds, setViewBounds] = useState<Bounds | null>(null); // where the map is now
   const [selected, setSelected] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const mapRef = useRef<HTMLElement>(null);
 
   const set = (patch: Record<string, string>) => {
     const next = new URLSearchParams(query);
@@ -65,6 +67,7 @@ export default function ExperienceMap() {
     setSelected(id);
     // On desktop the list scrolls on its own; on phones keep the map in view and use the sheet.
     if (matchMedia('(min-width: 1001px)').matches) requestAnimationFrame(() => listRef.current?.querySelector(`[data-venue="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    else mapRef.current?.scrollIntoView({ block: 'center' });
   };
 
   const locate = () => {
@@ -112,10 +115,10 @@ export default function ExperienceMap() {
             <button className="chip" aria-pressed={vcat === 'all'} onClick={() => set({ type: 'all' })}>전체</button>
             {VENUE_CATEGORIES.map(c => <button key={c.id} className="chip" aria-pressed={vcat === c.id} onClick={() => set({ type: c.id })}>{c.label}</button>)}
           </div>
-          <label className="check small xmap-demo">
+          {!pages && <label className="check small xmap-demo">
             <input type="checkbox" checked={demo} onChange={e => set({ demo: e.target.checked ? '1' : '' })} />
             <span>데모 매장으로 미리보기 <span className="muted">(가상 매장·대략적 동네 위치)</span></span>
-          </label>
+          </label>}
         </div>
 
         <div className="xmap-result" aria-live="polite">
@@ -128,7 +131,7 @@ export default function ExperienceMap() {
             </Empty>
           ) : (
             <Empty pose="discover" title="조건에 맞는 매장이 없어요" action={<button className="btn btn-sm" onClick={() => { setText(''); setBounds(null); setNear(null); navigate(path + '?view=map' + (demo ? '&demo=1' : ''), { replace: true, keepScroll: true }); }}>조건 초기화</button>}>
-              지역이나 매장 종류를 바꿔 보세요.
+              {pages && (region === 'near' || bounds) ? '정확한 위치가 확인된 매장만 거리와 지도 영역으로 검색할 수 있어요.' : '지역이나 매장 종류를 바꿔 보세요.'}
             </Empty>
           )
         ) : (
@@ -143,7 +146,7 @@ export default function ExperienceMap() {
         )}
       </aside>
 
-      <section className="xmap-main" aria-label="네이버 지도">
+      <section ref={mapRef} className="xmap-main" aria-label="네이버 지도">
         <NaverExperienceMap items={items} selectedId={selected} onSelect={select} onIdle={onIdle} near={near} fitKey={fitKey} label="방문형 체험단 매장 지도" />
         {moved && <button className="btn btn-sm xmap-research" onClick={() => setBounds(viewBounds)}>이 지역에서 다시 찾기</button>}
         {sel && <div className="xmap-sheet"><ExperienceMapPreview item={sel} onClose={() => setSelected(null)} /></div>}

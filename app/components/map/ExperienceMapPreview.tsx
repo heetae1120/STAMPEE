@@ -9,6 +9,8 @@ import { DemoBadge, ProductPhoto, StatusBadge, dday, fmtDate } from '../ui';
 export function ExperienceMapPreview({ item, onClose, compact }: { item: MapItem; onClose?: () => void; compact?: boolean }) {
   const { venue: v, campaigns } = item;
   const first = campaigns[0];
+  const address = v.demo ? `${v.region.sido} ${v.region.sigungu} 근처 (실제 위치 아님)` : v.roadAddress;
+  const caption = v.areaOnly ? v.address + ' · 매장 위치는 네이버 지도에서 확인' : `${brandById(v.brandId)?.name} · ${address}`;
   return (
     <article className={'xprev' + (compact ? ' is-compact' : '')} aria-label={v.name}>
       {onClose && <button className="xprev-close" onClick={onClose} aria-label="매장 카드 닫기">×</button>}
@@ -18,11 +20,11 @@ export function ExperienceMapPreview({ item, onClose, compact }: { item: MapItem
       <div className="xprev-body">
         <p className="xprev-meta">
           <span className="badge">{venueCategoryLabel(v.category)}</span>
-          {v.demo ? <DemoBadge text="가상 매장" /> : v.isVerified && <span className="badge badge-open">검증된 매장</span>}
+          {v.demo ? <DemoBadge text={v.areaOnly ? '체험용' : '가상 매장'} /> : v.isVerified && <span className="badge badge-open">검증된 매장</span>}
           {item.distanceKm !== undefined && <span className="small muted">{item.distanceKm < 1 ? Math.round(item.distanceKm * 1000) + 'm' : item.distanceKm.toFixed(1) + 'km'}</span>}
         </p>
         <h3 className="xprev-name">{v.name}</h3>
-        <p className="small muted xprev-addr">{brandById(v.brandId)?.name} · {v.demo ? `${v.region.sido} ${v.region.sigungu} 근처 (실제 위치 아님)` : v.roadAddress}</p>
+        <p className="small muted xprev-addr">{caption}</p>
         <ul className="xprev-camps">
           {campaigns.map(c => {
             const st = campaignStatus(c);
@@ -35,6 +37,7 @@ export function ExperienceMapPreview({ item, onClose, compact }: { item: MapItem
             );
           })}
         </ul>
+        {v.areaOnly && <a className="link small link-solo xmap-search-link" href={naverMapLink(v)} target="_blank" rel="noopener noreferrer">네이버 지도에서 찾기 ↗</a>}
         {!compact && !v.demo && <a className="link small link-solo" href={naverMapLink(v)} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a>}
       </div>
     </article>
