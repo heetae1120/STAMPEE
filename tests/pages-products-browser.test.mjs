@@ -8,14 +8,14 @@ const products = {
   'pulio-minimax': '50,000', 'reqm-acone': '77,900', 'granhand-sachet': '47,900', 'polo-socks': '49,900',
 };
 
-async function checkPhoto(page, container, slug) {
+async function checkPhoto(page, container, slug, fit = 'contain') {
   const expected = 'assets/products/' + slug + '.png';
   const src = await page.evaluate(`(async () => {
     const image = document.querySelector(${JSON.stringify(container + ' img.photo')});
     image.scrollIntoView({ block: 'center' });
     await image.decode();
-    if (!image.naturalWidth || !image.getBoundingClientRect().width || getComputedStyle(image).objectFit !== 'contain') {
-      throw Error('Missing or cropped product photo');
+    if (!image.naturalWidth || !image.getBoundingClientRect().width || getComputedStyle(image).objectFit !== ${JSON.stringify(fit)}) {
+      throw Error('Missing photo or incorrect product framing');
     }
     return new URL(image.currentSrc).pathname;
   })()`);
@@ -29,13 +29,16 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
   const pizzaOpen = Date.now() >= Date.parse('2026-12-23T00:00:00+09:00') && Date.now() <= Date.parse('2026-12-29T23:59:00+09:00');
   for (const path of ['/', '/experiences/']) {
     await page.open(path);
-    await page.waitFor('.xcard:not(.visit-list-card) .xcard-title a');
-    const links = await page.evaluate(`Array.from(document.querySelectorAll('.xcard:not(.visit-list-card) .xcard-title a'), a => a.pathname.split('/').filter(Boolean).pop())`);
+    const selector = path === '/' ? '.front-card' : '.xcard:not(.visit-list-card) .xcard-title a';
+    await page.waitFor(selector);
+    const links = await page.evaluate(`Array.from(document.querySelectorAll('${selector}'), a => a.pathname.split('/').filter(Boolean).pop())`);
     const expected = Object.keys(products);
     if (path !== '/' || pizzaOpen) expected.push('might-pizza');
     assert.deepEqual(links.sort(), expected.sort());
     for (const slug of Object.keys(products)) {
-      await checkPhoto(page, `.xcard:has(.xcard-title a[href$="/${slug}"]) .xcard-photo`, slug);
+      const cover = path === '/' && ['polo-socks', 'reqm-acone', 'granhand-sachet'].includes(slug);
+      const photo = path === '/' ? `.front-card[href$="/${slug}"] .front-photo` : `.xcard:has(.xcard-title a[href$="/${slug}"]) .xcard-photo`;
+      await checkPhoto(page, photo, slug, cover ? 'cover' : 'contain');
     }
     assert.ok(await page.widthFits(), path);
   }
@@ -239,11 +242,36 @@ for (const width of [390, 1440]) test('R1 wordmark, cover and six interactive is
   await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
   await page.open('/');
   await page.waitFor('.atlas-cover .island image');
-  assert.equal(await page.evaluate("document.querySelector('.site-header .brand b').textContent"), 'STAMPEE');
+  await page.waitFor('.front-logo svg');
+  assert.ok(await page.has('.front-logo[aria-label^="STAMPEE"]'));
+  assert.equal(await page.evaluate("document.querySelector('.front-banner h1').textContent"), '오늘의 체험단');
+  await page.evaluate(`(async()=>{const img = new Image(); img.src=document.querySelector('.front-print image').href.baseVal; await img.decode()})()`);
+  const layout = await page.evaluate(`(()=>{
+    const logo = document.querySelector('.front-logo svg').getBoundingClientRect();
+    const [a,b,c] = Array.from(document.querySelectorAll('.front-item'), el => el.getBoundingClientRect());
+    return { logo:logo.width/document.documentElement.clientWidth, first:a.width/b.width,
+      row:a.top===b.top, pair:b.top===c.top && Math.abs(b.width-c.width)<1 };
+  })()`);
+  assert.ok(layout.logo > .9 && layout.logo < .97);
+  assert.ok(layout.pair && Math.abs(layout.first-2)<.02);
+  assert.equal(layout.row, width >= 761);
+  await page.click('.front-tabs button:nth-child(2)');
+  await page.waitFor('.front-card[href*="visit="]');
+  assert.ok(await page.evaluate("Array.from(document.querySelectorAll('.front-caption span')).every(s=>s.textContent.includes('방문형'))"));
+  await page.click('.front-tabs button:last-child');
+  await until(()=>page.evaluate("document.querySelectorAll('.front-card').length===7"),'seven deliveries');
+  await page.click('.front-tabs button:first-child');
+  await page.click('.front-bar button');
+  await page.waitFor('.front-search input');
+  await page.evaluate("document.querySelector('.front-search input').value='풀리오';document.querySelector('.front-search').requestSubmit()");
+  await page.waitFor('.xcard-title a[href$="/pulio-minimax"]');
+  await page.open('/');
+  await page.waitFor('.front-banner a');
+  console.log('::notice::STAMPEE home ' + width + 'px masthead, card layout, filters and search verified');
   assert.equal(await page.evaluate("getComputedStyle(document.querySelector('.atlas-cover')).backgroundColor"), 'rgb(255, 132, 186)');
   assert.equal(await page.evaluate("document.querySelectorAll('.atlas-cover .island').length"), 2);
   assert.ok(await page.widthFits());
-  await page.click('.atlas-intro .atlas-link');
+  await page.click('.front-banner a');
   await page.waitFor('.atlas-open .island image');
   const count = await page.evaluate(`(async () => {
     const sources = Array.from(document.querySelectorAll('.atlas-open .island image'), el => el.href.baseVal);

@@ -6,6 +6,7 @@ import { categoryById, REWARDS, STICKERS, campaignStatus, stickerById } from '..
 import { useDemo, useSession } from '../api/hooks';
 import { balanceOf, campaignsOf } from '../api/demo';
 import { Link } from '../router';
+import { FrontPage } from '../components/FrontPage';
 import { HomeHero } from '../components/HomeHero';
 import { ExperienceCard, RewardCard } from '../components/Cards';
 import { StickerBook, type BookPage, type BookSlot } from '../components/StickerBook';
@@ -232,10 +233,11 @@ export default function Home() {
 
   return (
     <>
+      {__STAMPY_PAGES__ && <FrontPage campaigns={data.featured} />}
       <HomeHero counts={counts} />
       {LocalBanners && <Suspense fallback={null}><div className="wrap home-banners"><LocalBanners audience="all" /></div></Suspense>}
 
-      <section className="section featured-sec" aria-labelledby="featured-title">
+      {!__STAMPY_PAGES__ && <section className="section featured-sec" aria-labelledby="featured-title">
         <div className="wrap">
           <div className="featured-head">
             <Reveal>
@@ -251,7 +253,7 @@ export default function Home() {
             {data.featured.map((c, i) => <Reveal as="li" key={c.id} delay={i * 60}><ExperienceCard c={c} applied={data.applied[c.id]} /></Reveal>)}
           </ul>}
         </div>
-      </section>
+      </section>}
 
       <section className="section nearby-sec" aria-labelledby="nearby-title">
         <div className="wrap">

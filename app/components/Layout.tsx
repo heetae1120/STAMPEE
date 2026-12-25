@@ -1,3 +1,4 @@
+import { FrontHeader } from './FrontPage';
 import {managed} from '../auth/managed';
 import {Discovery} from '../Discovery';
 import { AuthNav } from '../auth/navigation';
@@ -96,20 +97,21 @@ export function Layout({ children }: { children: ReactNode }) {
       opener?.focus({ preventScroll: true });
     };
   }, [menu]);
+  const front = __STAMPY_PAGES__ && path === '/';
   const isAdmin = path.startsWith('/admin');
 
   return (
     <>
       <ArtDefs />
       <a className="sr-only ui-skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>본문으로 건너뛰기</a>
-      {!managed&&<div className="demo-ribbon" role="note">
+      {!front&&!managed&&<div className="demo-ribbon" role="note">
         <div className="wrap">
           {auth?<span>인증 테스트 환경 · 가상 정보만 입력해 주세요.</span>:__HOSTED__?<span>로그인 서비스 준비 중이에요.</span>:localCampaignMode?<span><b>개발 환경</b> · 로컬 활동 데이터는 개발 DB에 저장돼요. 가상 정보를 사용해 주세요.</span>:
             <span><b>데모 버전</b> · <span className="hide-sm">브랜드·체험단·상품은 예시이고, 신청·스탬프·교환은 이 브라우저에만 저장돼요. 실제로 처리되거나 발송되지 않아요.</span><span className="show-sm">모든 데이터는 예시이며 실제로 처리되지 않아요.</span></span>}
           <Link to="/faq">자세히</Link>
         </div>
       </div>}
-      <header className="site-header">
+      {front ? <FrontHeader account={!user ? '/login' : user.role === 'admin' ? '/admin' : '/my'}/> : <header className="site-header">
         <div className="wrap">
           <Link to="/" className="brand" aria-label="STAMPEE 스탬피 홈">
             <span className="brand-word" aria-hidden="true"><b>STAMPEE</b><sup>™</sup></span>
@@ -135,7 +137,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button ref={trigger} aria-haspopup="dialog" className="menu-btn" aria-label="전체 메뉴" aria-expanded={menu} onClick={() => setMenu(true)}><span /><span /><span /></button>
           </div>
         </div>
-      </header>
+      </header>}
       {menu && (
         <dialog ref={dialog} className="mobile-menu" aria-label="전체 메뉴" onCancel={() => setMenu(false)} onMouseDown={e => { if (e.target === e.currentTarget) setMenu(false); }}>
           <div>
