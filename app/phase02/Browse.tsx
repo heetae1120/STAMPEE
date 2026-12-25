@@ -1,3 +1,6 @@
+import {VisitAtlas} from './VisitAtlas';
+import {VisitControls,VisitList,previewEnabled} from './VisitPreview';
+import {filterVisits,pin,visitId,visitLink,type Visit} from './visits';
 import {Disclosure} from '../compliance/Campaign';
 
 import type { ReviewerProfile } from '../reviewer/model';
@@ -142,11 +145,12 @@ export function CampaignFilters({query}:{query:URLSearchParams}){
  const [geoError,setGeoError]=useState('');
  const update=(params:URLSearchParams)=>navigate(path+(params.size?'?'+params:''),{keepScroll:true});
  const shortcuts=[['전체',''],['모집 중','state=open'],['맞춤 추천','view=recommended'],['내 주변','view=map&sort=distance'],['오늘 마감','window=today'],['마감 임박','window=soon'],['신규 등록','window=new'],['모집 예정','state=scheduled'],['신규 참여 가능','eligibility=newcomer']];
+ if(previewEnabled)shortcuts.splice(1,0,['오프라인 체험단','kind=visit']);
  const current=query.toString();
- const active=[...query].filter(([k])=>!['view','lat','lng'].includes(k));
+ const active=[...query].filter(([k])=>!['view','lat','lng','visitPage','reviews'].includes(k));
  const openAdvanced=advanced.some(k=>query.has(k));
  const category=query.get('category')??'';
- const without=(key:string)=>{const p=new URLSearchParams(query);p.delete(key);if(key==='sort'&&p.has('lat')){p.delete('lat');p.delete('lng');}return path+(p.size?'?'+p:'');};
+ const without=(key:string)=>{const p=new URLSearchParams(query);p.delete(key);p.delete('visitPage');if(key==='sort'&&p.has('lat')){p.delete('lat');p.delete('lng');}return path+(p.size?'?'+p:'');};
  return <><nav className="rv-explore-links rv-tags" aria-label="빠른 필터">{shortcuts.map(([name,params])=><Link key={name} to={path+(params?'?'+params:'')} aria-current={current===params?'page':undefined}>{name}</Link>)}</nav>
  {active.length>0&&<div className="p2-chips"><span className="p2-chips-label">적용한 필터</span><ul>{active.map(([k,v])=><li key={k}>
    <Link to={without(k)} aria-label={chipText(k,v)+' 필터 지우기'}>{chipText(k,v)}<span aria-hidden="true">×</span></Link></li>)}</ul>
@@ -154,7 +158,8 @@ export function CampaignFilters({query}:{query:URLSearchParams}){
  <form className="form p2-filters" onSubmit={e=>{
    e.preventDefault();const f=new FormData(e.currentTarget);const next=new URLSearchParams();
    for(const [k,v] of f)if(String(v).trim())next.set(k,String(v).trim());
-   if(query.get('view'))next.set('view',query.get('view')!);
+   if(query.get('view')&&!(previewEnabled&&query.get('view')==='map'&&next.has('kind')&&next.get('kind')!=='visit'))next.set('view',query.get('view')!);
+   if(previewEnabled&&query.get('reviews')==='5000'&&(!next.get('kind')||next.get('kind')==='visit'))next.set('reviews','5000');
    for(const k of ['lat','lng'])if(query.has(k))next.set(k,query.get(k)!);
    update(next);
  }}>
@@ -188,30 +193,49 @@ export function CampaignFilters({query}:{query:URLSearchParams}){
  </form></>;
 }
 
-export function CampaignResults({rows,map,query,bookmarks,refresh}:{rows:Campaign[];map:boolean;query:URLSearchParams;bookmarks?:Set<string>;refresh:()=>void}){
+export function CampaignResults({rows,map,query,bookmarks,refresh,previews,previewLoading}:{previews?:Visit[];previewLoading?:boolean;rows:Campaign[];map:boolean;query:URLSearchParams;bookmarks?:Set<string>;refresh:()=>void}){
  const [selected,setSelected]=useState<string|null>(null);
+ const [useAtlas,setUseAtlas]=useState(false);
+ const search=query.toString();
+ const visits=useMemo(()=>filterVisits(previews??[],new URLSearchParams(search),map),[previews,search,map]);
+ const examples=useMemo(()=>visits.map(pin),[visits]);
+ const picked=visits.find(v=>visitId(v)===selected);
  const items=useMemo(()=>rows.flatMap<MapItem>(c=>{
   const v=c.details.visit;
   if(!v||!c.mapEligible)return [];
   const venue:MapItem['venue']={id:c.id,brandId:c.organization_id,name:c.details.venue,category:'other',address:v.address,roadAddress:v.address,
     region:{sido:c.details.region,sigungu:''},latitude:v.latitude,longitude:v.longitude,verificationStatus:__HOSTED__?'verified':'demo',isVerified:__HOSTED__,mapApproved:__HOSTED__,demo:!__HOSTED__};
   return [{venue,campaigns:[],distanceKm:c.distanceKm??undefined}];
- }),[rows]);
+ }).concat(examples),[rows,examples]);
  const params=new URLSearchParams(query);
  params.delete('view'); const listUrl='/experiences'+(params.size?'?'+params:'');params.set('view','map');
  const visible=map?rows.filter(c=>c.kind==='visit'&&(!__HOSTED__||c.mapEligible)):rows;
  return <>
-  <div className="p2-row p2-results-head"><p role="status" className="p2-count">검색 결과 <b className="num">{visible.length}</b>건</p>
+  <div className="p2-row p2-results-head"><p role="status" className="p2-count">
+    {(!visits.length&&!previewLoading||visible.length>0)&&<>검색 결과 <b className="num">{visible.length}</b>건</>}
+    {visits.length>0&&<>{visible.length>0&&' · '}방문형 예시 <b className="num">{visits.length}</b>곳</>}
+   </p>
    <nav className="ui-tabs" aria-label="보기 방식"><Link to={listUrl} aria-current={!map?'page':undefined}>목록</Link><Link to={'/experiences?'+params} aria-current={map?'page':undefined}>지도</Link></nav></div>
-  {map&&<section className="p2-map" aria-label="방문형 체험단 지도">{!__HOSTED__&&<p className="notice">개발 데이터 지도 · 위치는 테스트 예시예요.</p>}
-    <NaverExperienceMap items={items} selectedId={selected} onSelect={setSelected} fitKey={query.toString()} label="방문형 체험단 지도"/>
+  {previews&&(visits.length>0||query.has('reviews')||query.has('region'))&&<VisitControls list={previews} query={query}/>}
+  {visits.length>0&&<p className="visit-note">개발용 매장 예시예요. 실제 신청이나 보상 지급은 진행하지 않아요.</p>}
+  {map&&<section id="visit-map" className="p2-map" aria-label="방문형 체험단 지도">{!__HOSTED__&&<p className="notice">개발 데이터 지도 · 위치는 테스트 예시예요.</p>}
+    {useAtlas&&examples.length>0
+      ? <VisitAtlas items={examples} selectedId={picked?visitId(picked):null} onSelect={setSelected}/>
+      : <NaverExperienceMap items={items} selectedId={selected} onSelect={setSelected} fitKey={search+':'+items.length} label="방문형 체험단 지도" onProblem={previewEnabled?()=>setUseAtlas(true):undefined}/>}
+    {picked&&<div className="p2-row visit-pick"><Link className="btn" to={visitLink(query,{visit:picked.name})}>{picked.name} 상세 보기 →</Link><span>{picked.address}</span></div>}
     {selected&&visible.some(c=>c.id===selected)&&<div className="rv-actions"><Link className="btn" to={'/experiences/'+selected}>{rows.find(c=>c.id===selected)?.title} 상세 보기</Link>
       {bookmarks&&<BookmarkButton key={selected} id={selected} saved={bookmarks.has(selected)} reload={refresh}/>}</div>}
   </section>}
-  {!visible.length&&<StateView title="조건에 맞는 체험단이 없어요" actions={<><Link className="btn btn-sm" to="/experiences">전체 체험단 보기</Link><Link className="btn btn-sm btn-ghost" to="/experiences?state=scheduled">모집 예정 보기</Link></>}>
+  {!visible.length&&!visits.length&&!previewLoading&&<StateView title="조건에 맞는 체험단이 없어요" actions={<><Link className="btn btn-sm" to="/experiences">전체 체험단 보기</Link><Link className="btn btn-sm btn-ghost" to="/experiences?state=scheduled">모집 예정 보기</Link></>}>
    필터를 하나씩 지우거나 모집 예정인 체험단을 확인해 보세요.</StateView>}
   {visible.length>0&&<ul className="xgrid p2-results">{visible.map(c=><li key={c.id} aria-current={map&&selected===c.id?true:undefined}>
    {map&&c.mapEligible&&<button className="btn btn-sm" type="button" onClick={()=>setSelected(c.id)}>지도에서 선택</button>}
    <ServerCampaignCard c={c} headingLevel={2} action={bookmarks&&<BookmarkButton id={c.id} saved={bookmarks.has(c.id)} reload={refresh}/>}/></li>)}</ul>}
+  {visits.length>0&&<section aria-label="방문형 예시 목록">
+    {visible.length>0&&<h2>오프라인 체험단 예시</h2>}
+    <VisitList visits={visits} query={query} selected={selected} onSelect={map?id=>{
+      setSelected(id);document.getElementById('visit-map')?.scrollIntoView({block:'start'});
+    }:undefined}/>
+  </section>}
  </>;
 }

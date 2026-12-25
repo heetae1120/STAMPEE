@@ -10,6 +10,7 @@ import AdminReviewer from '../reviewer/AdminReviewer';
 import {Recommendations} from '../reviewer/Discovery';
 import {type SavedCampaign} from '../reviewer/model';
 import {ActionForm,LocalNav} from './forms';
+import {VisitDetail,useVisits,previewEnabled} from './VisitPreview';
 import {CampaignDetails,CampaignFilters,CampaignResults} from './Browse';
 import {AdminOverview,ManagerDetail,ManagerList} from './Manage';
 import {api,LocalError,type Actor,type Campaign,type Overview,type Meta,type Management,type Report} from './model';
@@ -45,11 +46,14 @@ export default function Operations(){
  const my=reviewerPath&&actor?.role==='reviewer';
  const id=query.get('campaign');
  const filters=new URLSearchParams(query);filters.delete('view');
+ const visitDetail=browse&&previewEnabled&&query.has('visit');
+ if(browse&&previewEnabled)for(const key of ['visit','reviews','visitPage'])filters.delete(key);
  const recommended=query.get('view')==='recommended'&&actor?.role==='reviewer';
  if(query.get('view')==='map')filters.set('kind','visit');
  const selectors=new URLSearchParams(query);selectors.delete('campaign');
- const campaigns=useRemote<Campaign[]>(browse&&!recommended?'/campaigns?'+filters:'',rev);
- const banners=usePublishedBanners(browse?(actor?.role==='business'?'business':'reviewer'):'');
+ const preview=useVisits(browse&&(!recommended||visitDetail));
+ const campaigns=useRemote<Campaign[]>(browse&&!recommended&&!visitDetail?'/campaigns?'+filters:'',rev);
+ const banners=usePublishedBanners(browse&&!visitDetail?(actor?.role==='business'?'business':'reviewer'):'');
  const campaign=useRemote<Campaign>(detail?'/campaigns/'+path.split('/').pop():'',rev);
  const accounts=useRemote<Actor[]>(!__HOSTED__ && (path==='/campaign-ops'||path==='/login')?'/dev/identities':'',rev);
  const adminAccounts=useRemote<(Actor&{adminRole:string})[]>(!__HOSTED__ && (path==='/campaign-ops'||path==='/login')?'/dev/admin-identities':'',rev);
@@ -80,10 +84,11 @@ export default function Operations(){
     </details>}
     {actor&&<ActionForm button="개발 계정 종료" run={()=>change('/dev/logout',{})}>{null}</ActionForm>}
    </section>}
-   {browse&&<section className="atlas-browse"><h1 className="h1">체험단 모집</h1>{!__HOSTED__&&query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
+   {visitDetail&&(preview.list?<VisitDetail list={preview.list} query={query}/>:preview.status)}
+   {browse&&!visitDetail&&<section className="atlas-browse"><h1 className="h1">체험단 모집</h1>{!__HOSTED__&&query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
     {/* Banners appear with the results, not above the filters, so a late banner does not push the page down. */}
     {recommended?<><BannerList rows={banners.data}/><Recommendations query={filters} saved={bookmarks} refresh={refresh} revision={rev}/></>:
-     campaigns.data&&(banners.data||banners.error)?<><BannerList rows={banners.data}/><CampaignResults rows={campaigns.data} map={query.get('view')==='map'} query={query} bookmarks={bookmarks} refresh={refresh}/></>:!error&&<p role="status">체험단을 불러오는 중…</p>}
+     campaigns.data&&(banners.data||banners.error)?<><BannerList rows={banners.data}/>{preview.status}<CampaignResults previews={preview.list} previewLoading={!!preview.status} rows={campaigns.data} map={query.get('view')==='map'} query={query} bookmarks={bookmarks} refresh={refresh}/></>:!error&&<p role="status">체험단을 불러오는 중…</p>}
    </section>}
    {detail&&(campaign.data?<CampaignDetails c={campaign.data} actor={actor} reload={refresh} bookmarked={bookmarks?.has(campaign.data.id)}/>:!error&&<p role="status">상세 내용을 불러오는 중…</p>)}
    {admin&&<AdminConsole path={path} query={query} revision={rev} refresh={refresh} extra={consolePages({query,revision:rev,refresh})} legacy={{

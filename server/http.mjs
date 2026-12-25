@@ -123,6 +123,7 @@ registerAdminConsoleRoutes(route);
 
 export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=process.cwd(),reportError=()=>{}}={}) {
   const hosted=runtime?.hosted && runtime.mode===mode && db.native && ['staging','production'].includes(mode);
+  const visitPreview=hosted && mode==='staging' && !runtime.privateBeta && runtime.origin==='https://stampy-staging.onrender.com';
   const lab=mode==='test'&&!hosted?runtime?.journey:null;
   const auth=runtime?.auth;
   const siteDir=lab?lab.dir+'/web':'dist';
@@ -172,6 +173,10 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
             res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'});
             return res.end('window.STAMPY_MAP_CONFIG='+JSON.stringify({naverKeyId:runtime?.mapKey||''})+';');
           }
+          if(visitPreview && relative==='/assets/staging-visits.json'){
+            const {visitExamples}=await import('./staging-visits.mjs');
+            return send(200,visitExamples);
+          }
           const pagePath=url.pathname.replace(/\/+$/,'')||'/';
           const isPublic=site&&searchable(pagePath);
           if(site&&['/robots.txt','/sitemap.xml'].includes(relative)){
@@ -188,6 +193,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
               html=html.replace('<head>',`<head><meta name="stampy-journey" content="${campaignTime(lab,clock().toISOString())}"${card}>`);
             }
             if(lab?.social)html=html.replace('<head>','<head><meta name="stampy-social-lab" content="yes">');
+            if(visitPreview)html=html.replace('<head>','<head><meta name="stampee-preview-visits" content="yes">');
             if(runtime?.freeRecruitment)html=html.replace('<head>','<head><meta name="stampy-free-recruitment" content="yes">');
             if(runtime?.privateBeta){
               res.setHeader('X-Robots-Tag','noindex, nofollow');

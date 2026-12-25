@@ -9,3 +9,5 @@
 @import "./compliance.css";
 @import "./atlas.css";
 @import "./editorial.css";
+@import "../phase02/visits.css";
+@import "../phase02/visit-atlas.css";

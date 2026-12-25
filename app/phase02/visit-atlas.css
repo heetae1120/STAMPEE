@@ -1,0 +1,30 @@
+.visit-atlas {background:var(--ivory);border:1px solid var(--ink);font-size:var(--fs-14);container-type:inline-size}
+.va-head,.va-index>strong {display:flex;align-items:center;gap:var(--s-2);padding:var(--s-3) var(--s-4);border-bottom:1px solid var(--ink);flex-wrap:wrap}
+.va-head strong {font-size:var(--fs-18);margin-right:var(--s-2)}
+.va-head span {font-size:var(--fs-13);color:var(--ink-2);margin-left:auto}
+.va-head select {min-height:var(--tap);border:1px solid var(--field-line);border-radius:var(--r-sm);background:var(--ivory);padding:0 var(--s-2)}
+.va-body {display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,27%);height:440px}
+.va-canvas {position:relative;isolation:isolate;background:var(--cream)}
+.va-canvas svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.visit-atlas .btn {font-size:var(--fs-14);min-height:var(--tap);padding:0 var(--s-2);box-shadow:var(--shadow);transition:background-color var(--dur-1) var(--ease-out)}
+.visit-atlas .va-pin {position:absolute;transform:translate(-50%,-50%);background:var(--ivory);border:2px solid var(--grape);min-width:var(--tap);padding:0 var(--s-1);font-size:var(--fs-13);color:var(--grape-d)}
+.va-index {border-left:1px solid var(--ink);min-width:0;min-height:0;display:flex;flex-direction:column}
+.va-index>strong {color:var(--ivory);background:var(--grape)}
+.va-index ol {list-style:none;overflow:auto;margin:0;padding:var(--s-2);scroll-padding:var(--s-2)}
+.va-index li+li {border-top:1px dashed var(--line)}
+.va-index .btn {display:flex;text-align:left;justify-content:flex-start;width:100%;white-space:normal;line-height:1.35;border:0;padding-block:var(--s-2);transform:none}
+.va-index small {margin-left:auto;color:var(--ink-2);font-size:var(--fs-13)}
+.va-index .num {color:var(--grape)}
+.visit-atlas .btn:is(:hover,:focus-visible) {background:var(--lav-l);z-index:1}
+.visit-atlas .btn[aria-pressed=true] {background:var(--butter);color:var(--ink);border-color:var(--ink)}
+@container (max-width:700px) {
+  .va-head {padding:var(--s-2)}
+  .va-head span {margin:0}
+  .va-head strong {font-size:var(--fs-16)}
+  .va-body {height:auto;grid-template-columns:1fr}
+  .va-canvas {height:320px}
+  .va-index {border-left:0;border-top:1px solid var(--ink)}
+  .va-index>strong {padding:var(--s-2) var(--s-4)}
+  .va-index ol {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:168px}
+  .va-index .btn {padding-inline:var(--s-1);font-size:var(--fs-13)}
+}
