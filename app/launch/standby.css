@@ -15,8 +15,10 @@
   gap: var(--s-4);
   min-height: var(--header-h);
 }
-.standby-name { display: flex; font: clamp(28px, 3.3vw, 54px)/1 var(--f-en); letter-spacing: -.085em; }
-.standby-name sup { margin-left: var(--s-1); font: 800 var(--fs-14)/1.5 var(--f-body); }
+.standby-head.standby-wrap { width:100%; display:block; padding-inline:max(16px,2.35vw) }
+.standby-name { padding-block:2.05vw 1.74vw; }
+.standby-name svg { width:100%; display:block }
+.standby-head .standby-status { border-top:1px solid; min-height:max(44px,3.42vw) }
 .standby-status { display: flex; align-items: center; gap: var(--s-2); font-weight: 750; }
 .standby-status svg { color: var(--grape); }
 

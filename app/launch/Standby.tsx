@@ -1,3 +1,4 @@
+import { Masthead } from '../art/FrontPage';
 import { Cafe, Grove } from '../art/Atlas';
 import { Mascot } from '../art/Mascot';
 
@@ -34,7 +35,7 @@ export function Standby({ email }: { email: string }) {
   return (
     <main className="standby">
       <header className="standby-head standby-wrap">
-        <div className="standby-name">STAMPEE<sup aria-hidden="true">™</sup></div>
+        <div className="standby-name" role="img" aria-label="STAMPEE"><Masthead/></div>
         <span className="standby-status">
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 0v24M0 12h24M3.5 3.5l17 17m0-17-17 17" stroke="currentColor" strokeWidth="3.5" />

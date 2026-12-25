@@ -42,6 +42,7 @@ test('KR12 · 안내 페이지 실제 브라우저 320~1920px와 문의 연결',
  for(const width of [320,360,390,430,768,1024,1440,1920]){
    await page.cdp('Emulation.setDeviceMetricsOverride',{width,height:width<600?844:900,deviceScaleFactor:1,mobile:width<600});
    assert(await page.widthFits(),String(width));
+   assert(await page.evaluate("document.querySelector('.standby-name svg').getBoundingClientRect().width >= innerWidth*.89"));
    assert(await page.evaluate("document.querySelector('a').getBoundingClientRect().height>=40"));
  }
  assert(await page.evaluate("performance.getEntriesByType('resource').every(r=>r.name.startsWith(location.origin+'/')&&r.responseStatus<400)"));

@@ -24,7 +24,7 @@ test('home, discovery, detail and stamp feedback use server data', async t => {
   }
   clock.now = new Date(at(41));
 
-  const { api, cdp, evaluate, open, waitFor, widthFits, errors, exceptions } = await chromium(t, null, { origin: ctx.origin });
+  const { api, cdp, click, evaluate, open, waitFor, widthFits, errors, exceptions } = await chromium(t, null, { origin: ctx.origin });
   const text = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ')?.textContent ?? ""');
 
   // Home: featured cards are server campaigns (UUID links), never demo slugs; island counts come from the same list.
@@ -35,6 +35,18 @@ test('home, discovery, detail and stamp feedback use server data', async t => {
   assert(links.every(href => /\/experiences\/[0-9a-f-]{36}$/.test(href)), 'cards link to server campaign ids: ' + links.join(' '));
   assert((await text('.xgrid')).includes('Phase 08 브라우저 카페'));
   assert(await widthFits());
+
+  await waitFor('.front-card');
+  const frontIds = () => evaluate('[...document.querySelectorAll(".front-card")].map(a=>a.pathname.split("/").pop()).sort()');
+  assert.deepEqual(await frontIds(), opened.map(c => c.id).sort());
+  await click('.front-tabs button:nth-child(2)');
+  await until(async () => (await frontIds()).length === 1, 'visit filter');
+  assert.deepEqual(await frontIds(), [opened[0].id]);
+  await click('.front-tabs button:last-child');
+  await until(async () => (await frontIds())[0] === opened[1].id, 'delivery filter');
+  await click('.front-card');
+  await waitFor('.p2-detail .notice');
+  assert.equal(await evaluate('location.pathname.split("/").pop()'), opened[1].id);
 
   // Discovery: the food island's comma list reads as one chip with the island name; other categories are excluded.
   await open('/experiences?category=restaurant,cafe,food');

@@ -19,6 +19,11 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
       await size(width, height);
       assert(await widthFits(), page + ' @ ' + width);
       assert(await evaluate(`(()=>{
+        const logo=document.querySelector('.front-logo svg');
+        if (logo) {
+          const box=logo.getBoundingClientRect();
+          return box.width>=innerWidth*.89 && box.bottom<=document.querySelector('.front-bar').getBoundingClientRect().top;
+        }
         const brand=document.querySelector('.site-header .brand');
         const next=document.querySelector('.site-header .nav').offsetWidth
           ? document.querySelector('.site-header .nav') : document.querySelector('.header-right');
@@ -42,6 +47,9 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
   await cdp('Emulation.setEmulatedMedia', { features:[{name:'prefers-reduced-motion', value:'reduce'}] });
   await open('/');
   await waitFor('.atlas-cover .atlas-stop');
+  await waitFor('.front-logo svg');
+  assert.equal(await evaluate('document.querySelectorAll("main h1").length'), 1);
+  assert.equal(await evaluate('document.querySelector(".front-banner h1").textContent'), '오늘의 체험단');
   await checkMap('cover');
   assert.equal(await evaluate('document.querySelectorAll(".atlas-cover .island").length'), 2);
   assert(await evaluate('document.fonts.check(\'40px "Gasoek One"\', "취향을 따라")'));

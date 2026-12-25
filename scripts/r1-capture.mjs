@@ -80,7 +80,7 @@ test(root,async t=>{
    if(route==='/'){
      // Include below-fold, content-visibility:auto sections in the full-page capture.
      await p.evaluate("document.querySelectorAll('.hero ~ section.section').forEach(s=>s.style.contentVisibility='visible')");
-     await p.waitFor('.featured-sec .xcard');
+     await p.waitFor(old ? '.featured-sec .xcard' : '.front-card');
      await p.waitFor('.book-sec .sb-page');
      await delay(950);
      await p.waitFor('.trail-walker .mascot--idle');

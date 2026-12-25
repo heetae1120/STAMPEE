@@ -59,7 +59,7 @@ export function HomeHero({ counts }: { counts: Partial<Record<CategoryId, number
           <span>01 <i/> 06</span>
         </div>
         <div className="atlas-intro">
-          <h1 id="hero-title">취향을 따라<br/>동네 한 바퀴<span>.</span></h1>
+          <h2 id="hero-title" className="h1">취향으로 찾는 탐험지도</h2>
           {localCampaignMode?<><p>매장과 제품을 체험하고 리뷰를 남겨요.<br/>승인된 리뷰마다 스탬프와 스티커를 모아요.</p>
            <nav className="atlas-paths" aria-label="체험단 시작하기">
             <Link className="btn btn-primary" to="/experiences?state=open">체험단 찾기 <Arrow/></Link>

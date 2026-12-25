@@ -1,5 +1,15 @@
 # STAMPEE R1 시각 리디자인
 
+## 홈 개편 반영
+
+[개발 미리보기 PC](r1/devscreen-1440.jpg) · [모바일](r1/devscreen-390.jpg)
+
+공개 홈과 개발 홈이 대형 로고, 검색, 배너, 체험 방식 필터와 카드 배치를 공유한다. 기존 섬 지도와 수집 메뉴는 카드 아래에 유지한다. 서버 빌드는 현재 공개된 모집만 표시하며 권한이나 조회 오류가 있어도 데모 상품으로 대체하지 않는다. 가입 전용 안내 모드에서는 로고와 안내만 노출하고 기존 문의 창구를 유지한다.
+
+정적 카탈로그는 기존 Git 이력과 공개 홈 커밋 `940dfed`를 사용한다. 서버 실습은 `PORT=3000 npm run dev:phase02`로 별도 실행한다. 안내 서버나 외부 시험 서버에는 Git 푸시와 별도로 배포가 필요하다.
+
+## 최초 R1 기록
+
 [디자인 시스템](../DESIGN.md) · [홈 PC](r1/home-1440.webp) · [홈 모바일](r1/home-390.webp) · [지도 PC](r1/explore-1440.webp) · [지도 모바일](r1/explore-390.webp)
 
 왼쪽이 기존 화면, 오른쪽이 R1이다. 시안의 워드마크 비율, 버블검핑크와 코발트블루, 인쇄 그래픽을 원래 위치에 적용했다. 홈은 기존 2개 섬 표지와 6개 섬 지도를 유지한다.
@@ -51,7 +61,9 @@ python3 -m http.server 3000 --bind 127.0.0.1 --directory .stampy-local/r1-after/
 
 Phase 13 고유 데모는 `node scripts/r1-preview.mjs --membership`으로 만들고 `.stampy-local/r1-after-membership/public`을 제공한다. 실제 서비스 빌드는 기존 `npm run build:production` 경로를 사용한다.
 
-## 브라우저 비교
+## 최초 디자인의 브라우저 비교
+
+아래 동일성 비교는 원래 R1 커밋 `e7a22ca`에서 재현한다. 이후 홈은 시안에 맞춰 배치와 필터가 변경되어 기존 화면과 다르다.
 
 ```sh
 export STAMPY_CHROME=/usr/bin/chromium
