@@ -8,6 +8,12 @@ export function ArtDefs() {
   return (
     <svg width="0" height="0" style={{ position: 'absolute', overflow: 'hidden' }} aria-hidden="true" focusable="false">
       <defs>
+        <pattern id="print-dots" patternUnits="userSpaceOnUse" width="4" height="4">
+          <path d="M1 1h.01M3 3h.01" stroke="black" strokeWidth="1.25" strokeLinecap="round"/>
+        </pattern>
+        <pattern id="print-check" patternUnits="userSpaceOnUse" width="12" height="12">
+          <path fill="white" d="M0 0H12V12H0Z"/><path d="M0 0H6V6H0ZM6 6H12V12H6Z"/>
+        </pattern>
         <filter id="atlas-pressure" colorInterpolationFilters="sRGB">
           <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -2 -2 -2 0 1.08" />
         </filter>
@@ -30,7 +36,7 @@ export function ArtDefs() {
         </filter>
         {/* Missing sticker: flat paper-coloured silhouette. */}
         <filter id="f-silhouette" colorInterpolationFilters="sRGB">
-          <feFlood floodColor="#c8cabe" />
+          <feFlood floodColor="#bbbcbf" />
           <feComposite in2="SourceAlpha" operator="in" />
         </filter>
         <filter id="f-soft" x="-20%" y="-20%" width="140%" height="160%">

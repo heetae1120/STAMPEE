@@ -1,35 +1,35 @@
-/* STAMPY · Contemporary Graphic Atlas. Self-hosted OFL subsets. */
+/* STAMPEE · R1. Self-hosted OFL subsets. */
 @font-face {font-family:'Gasoek One';src:url('../art/fonts/gasoekone.woff2') format('woff2');font-display:swap}
 @font-face {font-family:'Archivo Black';src:url('../art/fonts/archivoblack.woff2') format('woff2');font-display:swap}
 :root {
   color-scheme: only light;
-  --lime: #c1ea47;
-  --coral: #fc622c;
-  --press: #573397;
+  --lime: #FF84BA;
+  --coral: #FF84BA;
+  --press: #143EFF;
   --atlas-pad: clamp(16px, 4.2vw, 92px);
   --f-poster: 'Gasoek One', 'Pretendard', sans-serif;
-  --cream: #f9f8ee;
-  --ivory: #fffef6;
-  --paper-line: #d8dbce;
-  --lav: #9aaefc;
-  --lav-l: #e5eaff;
-  --grape: #1e41d6;
-  --grape-d: #162b94;
-  --butter: #ffdc39;
-  --butter-l: #fff4be;
-  --peach: #ffad81;
-  --peach-l: #ffe1d8;
-  --mint: #49b989;
+  --cream: #F7F7F5;
+  --ivory: #FFFFFF;
+  --paper-line: #D9D9DC;
+  --lav: #9CACFF;
+  --lav-l: #EEF1FF;
+  --grape: #143EFF;
+  --grape-d: #0929BE;
+  --butter: #FF84BA;
+  --butter-l: #FFE4EF;
+  --peach: #FF84BA;
+  --peach-l: #FFE3F0;
+  --mint: #98ACFF;
   --mint-l: #e2f3e7;
-  --sky: #88d4fa;
-  --sky-l: #e1eff6;
-  --pink: #ff99c8;
-  --ink: #111510;
+  --sky: #BBC6FF;
+  --sky-l: #E9EDFF;
+  --pink: #FF84BA;
+  --ink: #000000;
   --red: #D94F4B; /* mascot & brand stamp only */
   --red-d: #B73E3A;
   --red-l: #F6D5D2;
-  --ink-2: #444b46;
-  --ink-3: #72796f;
+  --ink-2: #38383C;
+  --ink-3: #636367;
   --ok: #3f8f5f;
   --warn: #b7791f;
   --bad: #c2484c;
@@ -37,27 +37,27 @@
   --f-deco: var(--f-head);
   --f-body: 'Pretendard', system-ui, sans-serif;
   --f-en: 'Archivo Black', 'Pretendard', sans-serif;
-  --r-sm: 2px;
-  --r: 4px;
-  --r-lg: 6px;
-  --line: #c8cabe;
-  --line-strong: #868d80;
+  --r-sm: 0px;
+  --r: 2px;
+  --r-lg: 3px;
+  --line: #CACACD;
+  --line-strong: #68686C;
   --field-line: var(--ink-3);
   --shadow: 0 0 transparent;
-  --shadow-up: 4px 4px 0 #11151026;
+  --shadow-up: 0 0 transparent;
   --ease-pop: cubic-bezier(.3, 1.2, .5, 1);
   --ease-out: cubic-bezier(.22, 1, .36, 1);
   --header-h: 80px;
   --wrap: 1240px;
   /* Status sets (Phase 08): tint background · border · text. Values lifted from the badges that already used them. */
-  --ok-l: #e2f3e7; --ok-bd: #bfe2ca; --ok-ink: #2f7a4d;
-  --info-l: #e3f1fb; --info-bd: #c4e0f4; --info-ink: #2c6f9e;
+  --ok-l: #e2f3e7; --ok-bd: #bfe2ca; --ok-ink: #20683f;
+  --info-l: #e3f1fb; --info-bd: #c4e0f4; --info-ink: #1a5085;
   --warn-l: #fff1d6; --warn-bd: #f4d79a; --warn-ink: #8a5a00;
   --bad-l: #fde3e2; --bad-bd: #f4c0be; --bad-ink: #a23b3f;
-  --demo-l: #fff3c9; --demo-bd: #f5dc8f; --demo-ink: #8a6510;
+  --demo-l: #fff3c9; --demo-bd: #f5dc8f; --demo-ink: #694909;
   --neutral-l: #f2ece4; --neutral-bd: #e3d8c8; --neutral-ink: var(--ink-2);
   --grape-bd: #bac7f5;
-  --sticker-l: var(--peach-l); --sticker-bd: #ffcdbd; --sticker-ink: #a8472e;
+  --sticker-l: var(--peach-l); --sticker-bd: #ffcdbd; --sticker-ink: #742544;
   /* Type scale (UI text). Headings use .h-display/.h1/.h2/.h3. */
   --fs-12: 12px; --fs-13: 13px; --fs-14: 14px; --fs-16: 16px; --fs-18: 18px; --fs-21: 21px;
   /* Spacing scale */
@@ -156,7 +156,7 @@ h1, h2, h3, .h-display { font-family: var(--f-head); font-weight: 750; letter-sp
 /* Stamp count pill — stamps are currency (grape), stickers are collectibles (peach) */
 .stamp-pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 5px; border-radius: var(--r-sm); background: var(--lav-l); border: 2px solid #d5c7fa; color: var(--grape-d); font-weight: 700; font-size: 14px; text-decoration: none; }
 .stamp-pill .ico { width: 26px; height: 26px; }
-.sticker-pill { background: var(--peach-l); border-color: #ffcdbd; color: #a8472e; }
+.sticker-pill { background: var(--peach-l); border-color: #ffcdbd; color: #742544; }
 
 /* Cards */
 .card { background: var(--ivory); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }

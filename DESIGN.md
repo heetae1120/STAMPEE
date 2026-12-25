@@ -1,44 +1,44 @@
 ---
 # 디자인 토큰 — AI가 읽는 정확한 값
 # 실제 정의: app/styles/base.css (:root), 일러스트 색: app/art/palette.ts
-name: STAMPY 스탬피
+name: STAMPEE 스탬피
 colors:
-  cream: "#f9f8ee"      # --cream  페이지 배경
-  ivory: "#fffef6"      # --ivory  카드·입력·기본 버튼
-  ink: "#111510"        # --ink    본문·제목
-  ink-2: "#444b46"      # --ink-2  보조 글자
-  ink-3: "#72796f"      # --ink-3  비활성·장식 전용 (글자 대비 4.21:1)
-  line: "#c8cabe"       # --line
-  line-strong: "#868d80" # --line-strong
-  grape: "#1e41d6"      # --grape  코발트색 주요 버튼·링크·포커스
-  grape-d: "#162b94"
-  lavender: "#9aaefc"
-  lavender-l: "#e5eaff"
-  butter: "#ffdc39"
-  peach: "#ffad81"      # 수집 스티커
-  mint: "#49b989"
-  sky: "#88d4fa"
-  pink: "#ff99c8"
-  lime: "#c1ea47"
-  press: "#573397"      # 교환용 스탬프 인쇄색
-  coral: "#fc622c"
+  cream: "#F7F7F5"      # --cream  페이지 배경
+  ivory: "#FFFFFF"      # --ivory  카드·입력·기본 버튼
+  ink: "#000000"        # --ink    본문·제목
+  ink-2: "#38383C"      # --ink-2  보조 글자
+  ink-3: "#636367"      # --ink-3  비활성·장식 전용 (오프 화이트 위 글자 대비 5.58:1)
+  line: "#CACACD"       # --line
+  line-strong: "#68686C" # --line-strong
+  grape: "#143EFF"      # --grape  코발트색 주요 버튼·링크·포커스
+  grape-d: "#0929BE"
+  lavender: "#9CACFF"
+  lavender-l: "#EEF1FF"
+  butter: "#FF84BA"
+  peach: "#FF84BA"      # 수집 스티커
+  mint: "#98ACFF"
+  sky: "#BBC6FF"
+  pink: "#FF84BA"
+  lime: "#FF84BA"
+  press: "#143EFF"      # 교환용 스탬프 인쇄색
+  coral: "#FF84BA"
   red: "#D94F4B"        # --red  마스코트·브랜드 도장 전용
   ok: "#3f8f5f"
   warn: "#b7791f"
   bad: "#c2484c"
 status:                 # 상태 토큰 세트 (Phase 08) — 배경 --*-l · 테두리 --*-bd · 글자 --*-ink, 글자 대비 4.5:1 이상
-  ok: { l: "#e2f3e7", bd: "#bfe2ca", ink: "#2f7a4d" }
-  info: { l: "#e3f1fb", bd: "#c4e0f4", ink: "#2c6f9e" }
+  ok: { l: "#e2f3e7", bd: "#bfe2ca", ink: "#20683f" }
+  info: { l: "#e3f1fb", bd: "#c4e0f4", ink: "#1a5085" }
   warn: { l: "#fff1d6", bd: "#f4d79a", ink: "#8a5a00" }
   bad: { l: "#fde3e2", bd: "#f4c0be", ink: "#a23b3f" }
-  demo: { l: "#fff3c9", bd: "#f5dc8f", ink: "#8a6510" }
+  demo: { l: "#fff3c9", bd: "#f5dc8f", ink: "#694909" }
   neutral: { l: "#f2ece4", bd: "#e3d8c8", ink: "var(--ink-2)" }
-  sticker: { l: "var(--peach-l)", bd: "#ffcdbd", ink: "#a8472e" }
-  # --ok·--warn 자체는 글자색으로 쓰지 않는다(크림 위 대비 3.71·3.41:1). 글자는 --ok-ink·--warn-ink.
+  sticker: { l: "var(--peach-l)", bd: "#ffcdbd", ink: "#742544" }
+  # --ok·--warn 자체는 글자색으로 쓰지 않는다. 글자는 --ok-ink·--warn-ink.
 typography:
   font-family: "Pretendard"            # 제목·본문
   font-deco: "Pretendard"
-  font-poster: "Gasoek One"            # 표지와 큰 제목
+  font-poster: "Gasoek One"            # 표지 링크와 대기 화면
   font-number: "Archivo Black"         # 워드마크·번호
   body: { size: 16px, line-height: 1.65, weight: 400 }
   heading: { weight: 750, letter-spacing: -0.035em, line-height: 1.25 }
@@ -47,10 +47,10 @@ spacing: [4, 8, 12, 16, 24, 32, 48]    # px, 이 값만 사용 (--s-1 … --s-7)
 motion: { fast: ".2s", base: ".3s", slow: ".45s" }   # --dur-1/2/3, 이징 --ease-out(기본) · --ease-pop(도장·스티커 등장 전용)
 layers: { header: 30, ribbon: 40, tabbar: 50, menu: 70, modal: 80, toast: 90 }  # --z-*
 components: "app/components/system.tsx + app/styles/system.css (ui-)" # 개발용 미리보기: 로컬 빌드 /styleguide
-radius: { sm: 2px, md: 4px, lg: 6px }   # --r-sm / --r / --r-lg
+radius: { sm: 0px, md: 2px, lg: 3px }   # --r-sm / --r / --r-lg
 shadow:
   sm: "var(--shadow)"     # 0 0 transparent
-  up: "var(--shadow-up)"  # 4px 4px 0 #11151026
+  up: "var(--shadow-up)"  # 0 0 transparent
 ---
 
 # DESIGN.md
@@ -60,13 +60,21 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
 - **적용 범위: 새로 만들거나 고치는 화면부터 이 규칙을 지킨다.** 지금 코드에 남아 있는 위반(반 픽셀 글자 크기, 스케일 밖 간격·모서리 등)은 한꺼번에 고치지 않고, '검사' 모드로 목록을 뽑아 사용자가 고른 것만 정리한다.
   <!-- 2026-11-24 · "3번 적용해줘" -->
 
+## R1 인쇄 스타일
+
+- 레이아웃과 메뉴 순서는 기존 화면을 따른다. 워드마크는 헤더의 같은 자리에 둔다. Archivo Black을 가로 112%로 넓히고, 본문과 한글 제목은 Pretendard Variable로 조판한다. 숫자 열과 가격은 고정폭 숫자를 사용한다.
+- `base.css`의 의미별 변수는 기존 컴포넌트와 호환되게 유지한다. `print.css`에서 표지, 지도, 카드, 배너, 계정과 업무 화면, 수집첩의 표면을 정한다. 입력과 표에는 흰 바탕, 검정 문자, 코발트 선택선을 쓴다. 상태 표시는 기존 의미별 색을 유지한다.
+- 지도는 검정 점선과 X 기호, 분리된 6개 섬, 흰 지명표로 구성한다. 격자 좌표와 선택 영역은 기존 값을 사용한다. 상품과 매장 사진은 해당 레코드의 원본을 사용한다.
+- `app/art/print/`의 WebP는 흑백 망점과 분홍·파랑 인쇄면을 결합한 투명 도판이다. 스티커는 흰 칼선과 동일한 모양의 미획득 실루엣을 사용한다. 도장은 기존 잉크 마스크를 통과한 단색 인쇄다. 6종 인장 문양의 순서는 장식이며 적립 내역의 분류를 뜻하지 않는다.
+- 도장 캐릭터는 빨강과 기존 포즈를 유지한다. 섬, 표지 링크, 마스코트, 수집첩은 버튼·키보드 조작을 그대로 두고 그림만 바꾼다.
+
 ## 개요
 - 누가 쓰나:
   - 체험단 참여자: 블로그·인스타그램을 운영하는 20~40대
   - 사장님·브랜드: 체험단을 운영하는 브랜드 실무진과 자영업자
 - 브랜드 느낌 (3단어): 수집 · 탐험 · 재미
 - 세계관: 보물지도(탐험) × 스티커북(수집). 스탬프는 재화, 스티커는 수집품.
-- 선택한 방향은 [D · Contemporary Graphic Atlas](docs/PHASE_12_D_ROLLOUT.md)다. 코발트색 관광 지도, 지명 번호, 굵은 한글 제목과 종이 바탕을 사용한다.
+- [D의 지도 구성](docs/PHASE_12_D_ROLLOUT.md)을 유지한다. R1의 인쇄 표현과 적용 범위는 [검수 보고서](https://github.com/heetae1120/STAMPEE/blob/e7a22ca63b70a9847777c3d9815dd2ec5b456ea6/docs/STAMPEE_R1.md)에 기록한다.
 
 ## 색
 - **색은 위 토큰(CSS 변수)만 쓴다. 새 hex 값을 직접 쓰지 않는다.**
@@ -77,9 +85,7 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
   Why: 스탬프와 스티커를 섞지 않는다는 요청. 색으로도 둘이 다르게 보여야 한다.
 - **그라데이션 색(linear/radial-gradient로 색이 번지는 배경·글자·버튼)을 쓰지 않는다.**
   Why: "컬러 그라데이션 금지". 종이 질감·사선 패턴처럼 같은 색 계열의 무늬는 예외.
-- **카드·입력칸·패널 배경은 `--ivory`를 쓴다. 순백 `#fff`는 grape·ink·red 같은 진한 면 위의 글자색으로만 쓴다.**
-  Why: 크림 종이 위에 순백 카드가 떠 보이면 종이 질감이 깨진다. 검사에서 28곳이 #fff였다.
-  <!-- 2026-11-24 · 디자인 검사 결과 규칙 후보, "규칙후보 저장해줘" -->
+- 카드·입력칸·패널은 흰색 면과 얇은 구분선을 쓴다. 화면 바탕은 오프 화이트다. 핑크 위의 작은 글자는 검정으로 인쇄한다. 코발트 글자와 핑크의 대비는 2.93:1이므로 둘을 직접 겹치지 않는다.
 - **상태 표시(성공·주의·오류·안내·데모)는 상태별 토큰 세트(연한 배경 · 테두리 · 진한 글자)로만 칠한다. 배지·알림마다 hex를 새로 만들지 않는다.**
   Why: 검사에서 배지·알림 음영이 약 22종 하드코딩돼 있었다. 새로 만들거나 고치는 상태 표시부터 토큰을 쓴다.
   <!-- 2026-11-24 · 디자인 검사 결과 규칙 후보, "규칙후보 저장해줘" -->
@@ -88,7 +94,7 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
   <!-- 2026-11-24 · 디자인 검사 결과 규칙 후보, "규칙후보 저장해줘" -->
 
 ## 글자
-- **기본 제목·본문과 업무 화면에는 Pretendard를 쓴다. 표지에는 Gasoek One, 워드마크와 번호에는 Archivo Black을 쓴다.**
+- **기본 제목·본문과 업무 화면에는 Pretendard를 쓴다. 표지의 지도 링크와 대기 화면에는 Gasoek One, 워드마크와 번호에는 Archivo Black을 쓴다.**
   한글 제목이 바뀌면 `app/art/fonts`의 글꼴에 새 음절이 있는지 확인한다.
 - **본문·UI 글자 크기는 12·13·14·16·18·21px 중에서 고른다. 12.5·13.5·14.5px 같은 반 픽셀 값을 새로 만들지 않는다.**
   Why: 기본값. 지금은 비슷한 크기가 너무 많아 위계가 흐리다.
@@ -102,7 +108,7 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
 ## 간격과 레이아웃
 - **간격(padding·margin·gap)은 4·8·12·16·24·32·48px만 쓴다.**
   Why: 기본값. 지금 코드에는 2~30px 사이 값이 18가지 섞여 있다.
-- **표지·지도와 목록은 직선으로 구분하고 작은 요소·입력칸·패널의 모서리는 각각 2·4·6px로 제한한다.**
+- **표지·지도와 목록은 직선으로 구분하고 작은 요소·입력칸·패널의 모서리는 각각 0·2·3px로 제한한다.**
   번호표와 인쇄물의 윤곽이 주된 형태다. 버튼을 일괄적으로 캡슐 모양으로 만들지 않는다.
 
 ## 컴포넌트
@@ -116,9 +122,9 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
 ## 접근성
 - **글자 대비는 4.5:1 이상(큰 제목은 3:1 이상).**
   Why: 기본값.
-  - 측정값: ink/cream 17.29, ink-2/cream 8.41, 흰 글자/grape 7.55 → 통과
-  - ink-3/cream 4.21 → 글자에는 쓰지 않고 비활성·장식에만 쓴다
-  - 흰 글자/red 4.1 → red 위에 작은 글자를 올리지 않는다
+  - ink/cream 19.58, ink-2/cream 10.88, 흰 글자/grape 6.64, ink/pink 9.26
+  - ink-3/cream 5.58 → 글자에는 쓰지 않고 비활성·장식에만 쓴다
+  - 흰 글자/red 4.06 → red 위에 작은 글자를 올리지 않는다
 - **누를 수 있는 요소는 40×40px 이상.**
   Why: 기본값.
   - 적용 범위: 문장 속에 섞인 인라인 링크는 예외다. 따로 놓인 링크(푸터·경로 표시·"더 보기"), `summary`, 칩, 세그먼트 버튼, 지도 핀은 40px 대상이다.
@@ -129,7 +135,7 @@ UI를 만들거나 고치기 전에 이 파일을 읽는다. 규칙과 다르게
   Why: 현재 코드의 원칙을 유지.
 
 ## 하지 말 것
-- **이모지를 아이콘이나 장식으로 쓰지 않는다. 아이콘은 직접 그린 SVG(`app/art/`)를 쓴다.**
+- **이모지를 아이콘이나 장식으로 쓰지 않는다. 아이콘은 `app/art/`의 SVG와 전용 WebP 도판을 쓴다.**
   Why: "과한 이모지 금지". ✨🎉🚀 같은 장식 이모지는 AI 티의 대표 신호다.
 - **컬러 그라데이션, 글래스모피즘(반투명 블러 카드), 네온 글로우를 쓰지 않는다.**
   Why: "컬러 그라데이션 금지", "너무 AI 티가 나"

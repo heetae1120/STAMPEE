@@ -1,10 +1,10 @@
-// Local preview that behaves like GitHub Pages: the repo is served under /STAMPY/,
+// Local preview that behaves like GitHub Pages: the repo is served under the project path,
 // folders serve index.html and unknown paths get 404.html with a 404 status.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 
-const BASE = process.env.BASE ?? '/STAMPY/';
+import { pagesBase as BASE } from './pages-path.mjs';
 const PORT = Number(process.env.PORT ?? 8080);
 const ROOT = process.cwd();
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };

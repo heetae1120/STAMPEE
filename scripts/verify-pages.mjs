@@ -1,10 +1,11 @@
+import { pagesBase } from './pages-path.mjs';
 import { pagesMapConfig } from './pages-map-config.mjs';
 import { productCampaigns } from '../app/data/pages-products.ts';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const base = new URL('/STAMPY/', process.env.PAGES_ORIGIN || 'https://heetae1120.github.io');
+const base = new URL(pagesBase, process.env.PAGES_ORIGIN || 'https://heetae1120.github.io');
 const routes = (await readdir('experiences', { withFileTypes: true })).filter(f => f.isDirectory());
 assert.deepEqual(routes.map(r => r.name).sort(), [...productCampaigns().map(c => c.slug), 'might-pizza'].sort());
 const retired = [
@@ -38,3 +39,14 @@ for (const path of ['', 'assets/app/main.js', 'assets/app/app.css', 'campaigns.h
   ...routes.map(r => 'experiences/' + r.name + '/')]) await verify(path, 200);
 for (const { image } of productCampaigns()) await verify(image, 200);
 for (const slug of retired) await verify('experiences/' + slug + '/', 404);
+// Verify the remaining route shells and print plates, including lazy-loaded art.
+for (const dir of ['about','admin','brands','explore','faq','how-it-works','login','my','policies','rewards']) {
+  await verify(dir + '/', 200);
+  for (const file of await readdir(dir, {recursive: true})) {
+    if (file.endsWith('/index.html')) await verify(dir + '/' + file.slice(0, -10), 200);
+  }
+}
+const art = (await readdir('assets/app')).filter(name => name.endsWith('.webp') && !name.startsWith('atlas-ink-'));
+assert.equal(art.length, 33);
+for (const file of art) await verify('assets/app/' + file, 200);
+console.log('::notice::Verified 34 STAMPEE routes and 33 R1 graphic files against the release');

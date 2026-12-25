@@ -95,9 +95,10 @@ export async function chromium(t,prepare,existing){
  const click=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').click()');
  const widthFits=()=>evaluate('document.documentElement.scrollWidth <= innerWidth + 1');
  const fill=(selector,value)=>evaluate('document.querySelector('+JSON.stringify(selector)+').value='+JSON.stringify(value));
+ const mount=existing?.mount ?? '/STAMPY';
  const open=async path=>{
-   await cdp('Page.navigate',{url:origin+'/STAMPY'+path});
-   await until(()=>evaluate('location.pathname === '+JSON.stringify('/STAMPY'+path.split('?')[0])+' && document.readyState === "complete"'),path);
+   await cdp('Page.navigate',{url:origin+mount+path});
+   await until(()=>evaluate('location.pathname === '+JSON.stringify(mount+path.split('?')[0])+' && document.readyState === "complete"'),path);
  };
  const api=(path,body)=>evaluate('fetch('+JSON.stringify('/api/v1'+path)+',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify('+JSON.stringify(body)+')}).then(async r=>{if(!r.ok)throw Error(await r.text());return (await r.json()).data})');
  await cdp('Runtime.enable');

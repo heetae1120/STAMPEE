@@ -134,7 +134,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
  return <div className="biz-shell">
    <a className="biz-skip" href="#main">본문으로 건너뛰기</a>
    <aside className="biz-sidebar" onKeyDown={menu.onKeyDown} onClick={menu.onClick}>
-     <Link className="biz-brand" to="/business"><Mascot pose="idle" size={34}/><b>STAMPY <span>사업자 센터</span></b></Link>
+     <Link className="biz-brand" to="/business"><Mascot pose="idle" size={34}/><b>STAMPEE <span>사업자 센터</span></b></Link>
      <button type="button" className="biz-menu-toggle" aria-controls="biz-menu" {...menu.toggle}>{menu.open?'메뉴 닫기':'업무 메뉴'}</button>
      <nav id="biz-menu" data-open={menu.open} aria-label="사업자 업무">{Object.entries(menus).filter(([key])=>!freeRecruitment||!['shop','services','orders'].includes(key)).map(([key,name])=>
        <Link key={key} to={key==='business'?'/business':'/business/'+key} aria-current={group===key?'page':undefined}>{name}</Link>)}
@@ -203,7 +203,7 @@ export default function Portal(){
  const [revision,setRevision]=useState(0), refresh=()=>setRevision(v=>v+1);
  const auth=useBusinessData<Actor>('/me',revision);
  if(auth.error instanceof LocalError&&auth.error.status===401||auth.data&&auth.data.role!=='business')
-   return <main id="main" className="biz-signin"><h1>STAMPY 사업자 센터</h1>{__HOSTED__?<p>로그인 서비스 준비 중이에요.</p>:<><p>사업자 개발 계정으로 이용할 수 있어요.</p>
+   return <main id="main" className="biz-signin"><h1>STAMPEE 사업자 센터</h1>{__HOSTED__?<p>로그인 서비스 준비 중이에요.</p>:<><p>사업자 개발 계정으로 이용할 수 있어요.</p>
      <Link className="biz-primary" to="/campaign-ops">개발 계정 선택</Link></>} <Link to="/brands">서비스 소개</Link></main>;
  return <DataState state={auth} retry={refresh}>{actor=><Workspace actor={actor} path={path} query={query} revision={revision} refresh={refresh}/>}</DataState>;
 }

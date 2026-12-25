@@ -4,7 +4,7 @@ import { C, ink } from './palette';
 
 export type Pose = 'idle' | 'walk' | 'discover' | 'joy' | 'stamp' | 'chest' | 'flag' | 'sleep';
 
-const k = ink(2.6);
+const k = ink(2.9);
 const arm = (d: string) => (
   <g fill="none" strokeLinecap="round"><path d={d} stroke={C.ink} strokeWidth="7.6" /><path d={d} stroke={C.red} strokeWidth="3.4" /></g>
 );
@@ -72,6 +72,7 @@ export function Mascot({ pose = 'idle', size = 120, className = '', label }: { p
         {/* Block body */}
         <path d="M40 50h44q6 0 6.6 6l2.8 42q.4 6.5-6.4 6.5H37q-6.8 0-6.4-6.5l2.8-42Q34 50 40 50z" fill={C.red} {...k} />
         <path d="M38.5 58q-1.6 18-.8 36" fill="none" stroke={C.redH} strokeWidth="3.2" strokeLinecap="round" opacity=".55" />
+        <path d="M78 55h8l3 44H66Z" fill="url(#print-dots) #D94F4B" opacity=".42" />
         <Arms pose={pose} />
         {happy && <><ellipse cx="45" cy="80" rx="3.6" ry="2.2" fill={C.redH} opacity=".55" /><ellipse cx="79" cy="80" rx="3.6" ry="2.2" fill={C.redH} opacity=".55" /></>}
         <Eyes pose={pose} />

@@ -213,7 +213,7 @@ export default function Admin() {
   }
   return (
     <div className="admin">
-      <header className="adm-head"><div className="wrap"><div><p className="eyebrow">STAMPY Ops</p><h1 className="h2">운영 대시보드 <DemoBadge text="데모 콘솔" /></h1></div><Link to="/" className="btn btn-sm btn-ghost">서비스 화면으로</Link></div></header>
+      <header className="adm-head"><div className="wrap"><div><p className="eyebrow">STAMPEE Ops</p><h1 className="h2">운영 대시보드 <DemoBadge text="데모 콘솔" /></h1></div><Link to="/" className="btn btn-sm btn-ghost">서비스 화면으로</Link></div></header>
       <div className="wrap adm-body">
         <nav className="adm-tabs" aria-label="운영 메뉴">{TABS.map(([v, l]) => <button key={v} aria-pressed={tab === v} onClick={() => setTab(v)}>{l}</button>)}</nav>
         <section className="adm-panel" aria-label={TABS.find(t => t[0] === tab)![1]}>

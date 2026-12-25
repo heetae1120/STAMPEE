@@ -1,3 +1,4 @@
+import { pagesBase } from '../scripts/pages-path.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, until } from './helpers/chromium.mjs';
@@ -18,12 +19,12 @@ async function checkPhoto(page, container, slug) {
     }
     return new URL(image.currentSrc).pathname;
   })()`);
-  assert.equal(src, '/STAMPY/' + expected, slug);
+  assert.equal(src, pagesBase + expected, slug);
 }
 
 for (const width of [390, 1440]) test('Pages product cards, routes and missions at ' + width, async t => {
   const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
-  const page = await chromium(t, null, { origin });
+  const page = await chromium(t, null, { origin, mount: pagesBase.slice(0,-1) });
   await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
   const pizzaOpen = Date.now() >= Date.parse('2026-12-23T00:00:00+09:00') && Date.now() <= Date.parse('2026-12-29T23:59:00+09:00');
   for (const path of ['/', '/experiences/']) {
@@ -83,7 +84,7 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
   assert.ok(detail.includes('서울 은평구 증산로21길 8-5 1층') && !detail.includes('위치 추정'));
   assert.ok(await page.evaluate("document.querySelector('.detail-photo img.visit-logo').decode().then(()=>true)"));
   if (surface === 'initialized') await page.waitFor('.visit-map .xmap-store-pin');
-  assert.equal(await page.evaluate('location.pathname'), '/STAMPY/experiences/might-pizza');
+  assert.equal(await page.evaluate('location.pathname'), pagesBase + 'experiences/might-pizza');
   const href = await page.evaluate("document.querySelector('.visit-venue a[target=_blank]').href");
   assert.equal(decodeURI(href), 'https://map.naver.com/p/search/서울 은평구 증산로21길 8-5');
   assert.ok(await page.widthFits());
@@ -92,7 +93,7 @@ for (const width of [390, 1440]) test('Pages product cards, routes and missions 
 
 for (const width of [390, 1440]) test('Unified Seoul visit map at ' + width, async t => {
   const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
-  const page = await chromium(t, null, { origin });
+  const page = await chromium(t, null, { origin, mount: pagesBase.slice(0,-1) });
   await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
   await page.open('/experiences/?view=map' + (width === 390 ? '&samples=1' : ''));
   const expectCount = n => until(async () => await page.evaluate("document.querySelectorAll('.xmap-list [data-venue]').length") === n, n + ' map results');
@@ -144,7 +145,7 @@ for (const width of [390, 1440]) test('Unified Seoul visit map at ' + width, asy
 
 for (const width of [390, 1440]) test('Direct preview from a store pin at ' + width, async t => {
   const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
-  const page = await chromium(t, null, { origin });
+  const page = await chromium(t, null, { origin, mount: pagesBase.slice(0,-1) });
   await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
   const name = width === 390 ? '고수닭갈비' : '스타벅스 연신내역사거리점';
   await page.open('/experiences/?view=map&q=' + encodeURIComponent(name));
@@ -181,7 +182,7 @@ for (const width of [390, 1440]) test('Direct preview from a store pin at ' + wi
 
 for (const width of [390, 1440]) test('All, delivery and visit listings at ' + width, async t => {
   const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
-  const page = await chromium(t, null, { origin });
+  const page = await chromium(t, null, { origin, mount: pagesBase.slice(0,-1) });
   await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
   const count = n => until(() => page.evaluate(`document.querySelector('.result-bar .num')?.textContent === '${n}'`), 'catalog count ' + n);
   const titles = () => page.evaluate("Array.from(document.querySelectorAll('.xcard-title'), el => el.innerText)");
@@ -230,4 +231,28 @@ for (const width of [390, 1440]) test('All, delivery and visit listings at ' + w
   assert.ok(await page.widthFits());
   assert.deepEqual(page.exceptions, []);
   console.log('::notice::Catalog ' + width + 'px verified 257 total, 7 delivery, 250 unique visits and return to list');
+});
+
+for (const width of [390, 1440]) test('R1 wordmark, cover and six interactive islands at ' + width, async t => {
+  const origin = process.env.PAGES_ORIGIN || 'http://127.0.0.1:3124';
+  const page = await chromium(t, null, { origin, mount: pagesBase.slice(0, -1) });
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
+  await page.open('/');
+  await page.waitFor('.atlas-cover .island image');
+  assert.equal(await page.evaluate("document.querySelector('.site-header .brand b').textContent"), 'STAMPEE');
+  assert.equal(await page.evaluate("getComputedStyle(document.querySelector('.atlas-cover')).backgroundColor"), 'rgb(255, 132, 186)');
+  assert.equal(await page.evaluate("document.querySelectorAll('.atlas-cover .island').length"), 2);
+  assert.ok(await page.widthFits());
+  await page.click('.atlas-intro .atlas-link');
+  await page.waitFor('.atlas-open .island image');
+  const count = await page.evaluate(`(async () => {
+    const sources = Array.from(document.querySelectorAll('.atlas-open .island image'), el => el.href.baseVal);
+    await Promise.all(sources.map(src => { const img = new Image(); img.src = src; return img.decode(); }));
+    return new Set(sources).size;
+  })()`);
+  assert.equal(count, 6);
+  await page.click('.atlas-open .atlas-food');
+  await page.waitFor('.atlas-food[aria-pressed=true]');
+  assert.ok(await page.widthFits());
+  assert.deepEqual(page.exceptions, []);
 });
