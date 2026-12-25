@@ -1,4 +1,4 @@
-import { Island } from '../art/Island';
+import { Cafe, Grove } from '../art/Atlas';
 import { Mascot } from '../art/Mascot';
 
 function Neighborhood() {
@@ -22,8 +22,8 @@ function Neighborhood() {
              M625 170C775 337 451 261 482 381C506 476 667 428 617 376C577 335 458 464 338 369" />
         <path strokeWidth="4" d="M32 178l9-9 9 9 9-9 9 9M347 61l8-8 8 8 8-8 8 8M654 336l8-8 8 8 8-8 8 8M433 445l9-9 9 9 9-9 9 9" />
       </g>
-      <g transform="translate(384 0)"><Island cat="living" size={330} /></g>
-      <g transform="translate(0 124)"><Island cat="food" size={446} /></g>
+      <g transform="translate(384 0)"><svg width="330" height="264" viewBox="0 0 400 320"><Grove/></svg></g>
+      <g transform="translate(0 124)"><svg width="446" height="356.8" viewBox="0 0 400 320"><Cafe/></svg></g>
       <g transform="translate(287 237) rotate(7 66 80)"><Mascot pose="flag" size={132} /></g>
       <path className="standby-mark" d="M514 293l45 44m-42 1 41-49" fill="none" strokeWidth="12" />
     </svg>

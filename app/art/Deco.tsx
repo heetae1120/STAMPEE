@@ -24,7 +24,7 @@ export function SvgFlag({ x, y, s = 1, color = C.coral, className = '' }: { x: n
   return (
     <g className={className} transform={`translate(${x} ${y}) scale(${s})`}>
       <path d="M0 0v-40" {...ink(3 / s)} />
-      <path className="flag-cloth" d="M0-40c8-3 14 4 24 0v16c-10 4-16-3-24 0z" fill={color} {...ink(2.4 / s)} />
+      <path className="flag-cloth" d="M0-40H26L19-32 26-23H0Z" fill={color} {...ink(2.4 / s)} />
       <ellipse cx="0" cy="1" rx="5" ry="2" fill={C.ink} opacity=".2" />
     </g>
   );
@@ -47,19 +47,27 @@ export function Star({ size = 26, color = C.butter, className = '' }: { size?: n
   );
 }
 
-/** Round rubber-stamp imprint used on stamp cards. */
-export function StampImprint({ size = 56, label = 'STAMPEE', className = '', color = C.press }: { size?: number; label?: string; className?: string; color?: string }) {
+// Printing dies echo the six islands. The sequence is decorative, independent of the ledger.
+const dies = [
+  'M141 103h23v10q0 12-12 12t-11-12z M164 106h5v9h-5',
+  'M155 96l-15 18h8l-10 9h14v7h6v-7h14l-10-9h8z',
+  'M155 96q-22 29 0 32 22-3 0-32',
+  'M139 110l16-14 16 14v16h-12v-11h-8v11h-12z',
+  'M147 98l-11 9 6 7 4-3v16h18v-16l4 3 6-7-11-9q-8 10-16 0',
+  'M157 96l-17 19h11l-2 15 20-21h-12l5-13z',
+];
+export function StampImprint({ size = 56, label = 'STAMPEE', className = '', color = C.press, die }: { size?: number; label?: string; className?: string; color?: string; die?: number }) {
   return <svg className={'stamp-imprint ' + className} viewBox="0 0 200 165" width={size} height={size} aria-hidden="true">
-    <g mask="url(#atlas-print)">
-    <g fill="none" stroke={color}>
-      <path d="M9 12H191V154H9Z" strokeWidth="10"/>
-      <path d="M18 23h164v119H18zM25 82H175M139 28v104" strokeWidth="3"/>
-      <path d="M36 111h85m-30-18 30 18-30 17" strokeWidth="11"/>
-    </g>
-    <g fill={color} fontFamily="var(--f-en)" textAnchor="middle">
-      <text x="158" y="82" transform="rotate(-90 158 82)" fontSize="16">FIELD 01</text>
-      <text x="79" y="66" fontSize={label.length > 6 ? 19 : 23}>{label}</text>
-    </g>
+    <g mask="url(#atlas-print)" fill={color} transform="rotate(-6 100 82)">
+      <g stroke={color} fill="none">
+        <rect x="10" y="19" width="180" height="127" rx="21" strokeWidth="8"/>
+        <rect x="19" y="28" width="162" height="109" rx="13" strokeWidth="2.5"/>
+        <path d="M20 91H180M131 92V136" strokeWidth="4"/>
+        <path d="M29 39H170M29 126H123" strokeWidth="3" strokeDasharray="2 4"/>
+      </g>
+      <text x="76" y="117" fontSize="18" textAnchor="middle" fontFamily="var(--f-en)">FIELD 01</text>
+      <text x="100" y="79" fontFamily="var(--f-en)" textAnchor="middle" fontSize="31" textLength="146" lengthAdjust="spacingAndGlyphs">{label}</text>
+      {die !== undefined ? <path d={dies[die % dies.length]}/> : <path d="M152 98h7v11h11v7h-11v12h-7v-12h-11v-7h11Z" transform="rotate(45 155 113)"/>}
     </g>
   </svg>;
 }
@@ -101,16 +109,17 @@ export function Chest({ size = 180, open = false, className = '' }: { size?: num
       </g>
       <g className="chest-body">
         <path d="M23 80H177V153H23Z" fill={C.grape} stroke={C.ink} strokeWidth="4"/>
-        <path d="M39 82V151M160 82V151" stroke={C.cream} strokeWidth="14"/>
+        <path d="M39 82V151M160 82V151" stroke="url(#print-check)" strokeWidth="14"/>
+        <path d="M25 127L175 97V150H25Z" fill="url(#print-dots)" />
         <path d="M80 81H120V121H80Z" fill={C.butter} stroke={C.ink} strokeWidth="4"/>
         <circle cx="100" cy="98" r="6" fill={C.ink}/>
         <path d="M100 98V111" stroke={C.ink} strokeWidth="6"/>
       </g>
       <g className="chest-lid">
         <path d="M72 45V27H127V45" stroke={C.ink} strokeWidth="9" fill="none"/>
-        <path d="M20 43H180V80H20Z" fill={C.coral} stroke={C.ink} strokeWidth="4"/>
-        <path d="M39 45V78M160 45V78" stroke={C.cream} strokeWidth="14"/>
-        <path d="M87 60H113" stroke={C.ink} strokeWidth="7"/>
+        <path d="M20 43H180V80H20Z" fill={C.pink} stroke={C.ink} strokeWidth="4"/>
+        <path d="M39 45V78M160 45V78" stroke="url(#print-check)" strokeWidth="14"/>
+        <path d="M77 60H123" stroke={C.ink} strokeWidth="7"/>
       </g>
     </svg>
   );

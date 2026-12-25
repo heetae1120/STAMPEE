@@ -24,8 +24,8 @@
   display: grid;
   align-items: center;
   padding-block: var(--s-6);
-  background: var(--grape);
-  color: var(--cream);
+  background: var(--pink);
+  color: var(--ink);
   border-block: 2px solid var(--ink);
 }
 .standby-cover .standby-wrap { display: grid; grid-template-columns: 46% 54%; align-items: center; }
@@ -34,11 +34,11 @@
   letter-spacing: -.015em;
   color: inherit;
 }
-.standby-copy h1 span { color: var(--lime); }
+.standby-copy h1 span { color: var(--ink); }
 .standby-copy p { margin-top: var(--s-6); font-size: var(--fs-18); font-weight: 550; }
 .standby-map { display: block; width: 100%; height: auto; }
 .standby-chart { opacity: .24; }
-.standby-mark { stroke: var(--butter); }
+.standby-mark { stroke: var(--grape); }
 
 .standby-roles { display: grid; grid-template-columns: 1fr 1fr; }
 .standby-roles section {

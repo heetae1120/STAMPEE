@@ -13,7 +13,7 @@ export function StampCard({ filled, total = 10, title = 'STAMPEE Stamp Card', no
         {Array.from({ length: total }, (_, i) => (
           <li key={i} className={'stamp-slot' + (i < shown ? ' is-filled' : '') + (i >= animateFrom && i < shown ? ' is-pressing' : '')}
             style={{ '--d': (Math.max(0, i - animateFrom) * .32) + 's', '--r': ((i * 37) % 24 - 12) + 'deg' } as CSSProperties}>
-            {i < shown ? <StampImprint size={52} /> : <span className="num">{i + 1}</span>}
+            {i < shown ? <StampImprint size={52} die={i} /> : <span className="num">{i + 1}</span>}
             {i === shown - 1 && shown > animateFrom && <span className="stamp-card-tool" aria-hidden="true"><StampTool size={46} /></span>}
           </li>
         ))}

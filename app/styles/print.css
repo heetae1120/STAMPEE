@@ -1,0 +1,154 @@
+/* STAMPEE R1. Print hierarchy on top of the existing responsive layouts. */
+:root {
+  --rule: 1px solid var(--ink);
+}
+body { font-variant-numeric: tabular-nums; text-rendering:optimizeLegibility }
+.site-header, .tabbar { background:var(--ivory); border-width:1px }
+.brand-word b {
+  display:block; font:clamp(28px,2.7vw,46px)/1 var(--f-en);
+  transform:scaleX(1.12); transform-origin:left;
+  margin-right:.6em; letter-spacing:-.077em; -webkit-text-stroke:.042em;
+}
+.brand-word sup { margin-top:0 }
+.header-right .btn:last-of-type { background:var(--grape); border-color:var(--grape);color:white }
+.btn, .btn:hover, .card, .card:hover, .btn:active, .chip:hover, .chip, .input, .select, .textarea,
+.xcard, .xcard:hover, .rcard, .rcard:hover, .panel, .modal, .seg button, .badge { border-radius:0; box-shadow:none }
+.btn, .chip, .badge, .btn-primary { font-weight:750 }
+.btn-primary { --fg:white }
+.btn:focus-visible, a:focus-visible, button:focus-visible { outline-offset:3px }
+:is(.atlas-intro,.atlas-directory,.page-head,.about-hero,.brands-hero,.shop-head,.login-card,.auth-box) h1,
+.atlas-browse>h1,.rv-workspace>h1,.ac-head h1,.biz-page-heading h1,
+.section-head h2,.featured-head h2,.stamps-grid h2 {
+  font-family:var(--f-body); font-weight:920; letter-spacing:-.058em; line-height:1.13;
+}
+:is(.h1,.h2,.h3,.xcard-title,.rcard-title) { word-break:keep-all; overflow-wrap:anywhere }
+.num, .price { font-variant-numeric:tabular-nums }
+
+/* The two landmark plates and the full spread keep their original anchor coordinates. */
+.atlas-cover { background:var(--pink); border-bottom:var(--rule); min-height:clamp(570px,45vw,865px) }
+.atlas-leaf { border:0; padding-block:clamp(28px,3vw,54px) }
+.atlas-folio,.atlas-index a>span,.hero .atlas-link,.hero .atlas-link.btn-primary { color:var(--ink) }
+.atlas-folio svg { width:clamp(36px,3.6vw,64px) }
+.atlas-intro h1 { font-size:clamp(42px,5.95vw,126px); line-height:1.06; letter-spacing:-.062em }
+.atlas-intro h1 span { color:inherit }
+.atlas-intro p { font-weight:540; margin-block:22px 12px; letter-spacing:-.035em }
+.hero .atlas-link,.hero .atlas-link.btn-primary { font-family:var(--f-poster); font-weight:400; letter-spacing:.012em; background:transparent; gap:16px; border-bottom:2px solid }
+.hero .atlas-link:is(:hover,:focus-visible),.atlas-index a:hover { color:var(--ink); background:white }
+.atlas-paths .btn { border:var(--rule) }
+.atlas-paths .btn-primary { background:var(--grape); color:white }
+.atlas-tools { background:white }
+.atlas-index a { border-color:var(--ink); gap:14px }
+.atlas-map { background:var(--pink); color:var(--ink) }
+.atlas-map::after { mix-blend-mode:multiply; opacity:.036 }
+.atlas-map :focus-visible { outline:3px solid var(--ink) }
+.atlas-map .atlas-label { background:var(--pink); color:var(--ink); gap:6px; font-weight:820; letter-spacing:-.03em }
+.atlas-map .atlas-stop:has(.island) .atlas-label { background:white; border:var(--rule) }
+.atlas-map .atlas-stop[aria-pressed=true] .atlas-label { background:var(--grape); color:white }
+.atlas-label b { font-size:13px }
+.atlas-north { width:8% }
+.atlas-map .atlas-guide { z-index:1 }
+.atlas-stop .island { filter:none }
+.atlas-key { font-weight:770 }
+.atlas-open { border-right:var(--rule) }
+.atlas-open .atlas-stop { min-width:0 }
+.atlas-open .atlas-label { line-height:1.3 }
+.atlas-sea>path:first-child { opacity:.055 }
+.atlas-cover .atlas-map { min-height:0 }
+.atlas-stop:has(.island) .atlas-label { margin-top:-3%; z-index:1 }
+.atlas-cover .atlas-guide { width:12% }
+.atlas-guide .mascot { filter:drop-shadow(1px 1px 0 white) drop-shadow(-1px -1px 0 white) }
+
+/* Campaigns and rewards: open grid with inset, uncropped product packshots. */
+.featured-head,.section-head,.island-grid,.p2-detail-head,.shop-head,.brands-hero,.about-hero { border-width:1px }
+.xcard, .rcard { border:var(--rule); background:var(--ivory); overflow:hidden }
+.xcard-photo,.rcard-photo,.p2-detail-photo,.detail-photo { background:white; border-radius:0 }
+.xcard-photo,.rcard-photo { margin:12px 12px 0; border:0 }
+.xcard-photo img.photo[src*="/products/"], .detail-photo img.photo[src*="/products/"] { background:white }
+.xcard-title,.rcard-title { letter-spacing:-.04em; line-height:1.32; font-weight:820 }
+.xcard:focus-within,.rcard:focus-within,.xcard:hover,.rcard:hover { border-color:var(--grape); outline:1px solid var(--grape) }
+.cat-tag { background:white; color:black; border:var(--rule); border-radius:0 }
+.seg,.filters.card,.xmap-filters { border-radius:0; box-shadow:none; background:white }
+.seg button { min-height:40px }
+.kind-row .kind-filter { border:0; padding:0; gap:20px }
+.kind-row .kind-filter button { padding-inline:8px; box-shadow:inset 0 -3px transparent; background:white; color:var(--ink-2) }
+.kind-row .kind-filter button[aria-pressed=true] { color:black; box-shadow:inset 0 -3px currentColor; font-weight:850 }
+.chip.cat-chip { --c:var(--pink)!important }
+.visit-pin { border-radius:0; box-shadow:none }
+.visit-list-card .xcard-photo { background-color:var(--cream) }
+.xprev, .xmap-list li, .xmap-main { border-radius:0 }
+.nearby-sec,.brands-hero,.shop-sec,.stamps-sec,.final-sec { border-width:1px }
+.nearby-sec,.brands-hero { background:var(--pink) }
+.shop-sec,.stamps-sec { background:white }
+.about-world,.atlas-jacket,.atlas-account { background:var(--pink);color:black }
+.p2-banner {
+  position:relative; isolation:isolate; background:var(--pink);
+  border:var(--rule); border-radius:0; color:black; padding-right:clamp(100px,18%,220px);
+}
+.p2-banner::after {
+  position:absolute; content:""; inset:6% 1% 6% auto; width:17%; z-index:-1;
+  background:url('../art/print/food.webp') center / contain no-repeat;
+}
+.p2-banner :is(.link,a,p,strong) { color:black }
+.island-card:is(:hover,:focus-visible) { background:var(--pink) }
+.island-card .en { color:var(--ink) }
+.island-card .island-count { background:var(--ivory); border:var(--rule) }
+.trail-card,.chapter-art,.book-badge { border-width:1px }
+.trail-node { background:white }
+.auth-box,.login-card,.auth-box.card { box-shadow:none }
+.login-card,.auth-box.card:not(.atlas-account .auth-box) { border:var(--rule); border-top:8px solid var(--grape) }
+.login-card .kind.is-on { background:var(--pink); color:black; border-color:currentColor }
+.login-card .kind.is-on .muted { color:var(--ink) }
+
+/* Bound spreads, perforated stamp paper and contrasting die cuts. */
+.diff-sticker .link { color:var(--ink); text-decoration:underline }
+.stamp-card { background:white; border:var(--rule); box-shadow:none; border-radius:0 }
+.stamp-slot { border-radius:0; background:white }
+.stamp-card-head { border-bottom:1px dashed var(--ink); padding-bottom:12px }
+.my-tabs { background:white; border-block:var(--rule) }
+.my-tabs a { font-size:14px; min-height:40px }
+.my-tabs a[aria-current=page] { color:white; background:var(--grape); box-shadow:none }
+.progress { background:var(--cream); border:var(--rule) }
+.progress i { background:repeating-linear-gradient(45deg,var(--grape) 0 6px,var(--pink) 6px 12px) }
+.sb-spread { filter:none }
+.sb-page,.sbook.is-single .sb-page {
+  background-color:white; border:var(--rule);
+  background-image:radial-gradient(circle, #0002 .75px, transparent 1px);
+  background-size:14px 14px;
+}
+.sb-head { background:white; border-block:var(--rule); padding-block:8px }
+.sb-count,.sb-slot .sb-new { background:black; color:white; border-radius:0 }
+.sbook .sb-spine { width:10px; background:repeating-linear-gradient(to bottom,transparent 0 8px,black 8px 12px,transparent 12px 20px) }
+.sb-cover,.sbook.is-single .sb-cover { background:var(--pink); color:black; border:var(--rule) }
+.sb-cover .en { color:var(--ink); font-weight:850 }
+.sb-slot.is-locked .sticker-btn { background:var(--cream); border:1px dashed var(--line-strong) }
+.sb-slot .sticker-btn:focus-visible { outline-color:var(--ink) }
+.sb-slot .sticker-btn .sticker:not(.is-locked) { filter:drop-shadow(0 1px 1px #0003) }
+.book-sec .section-head,.book-sec .section-head :is(.lead,.h2) { color:white }
+.sb-slot .sb-date { color:var(--ink-2) }
+
+/* Role workspaces keep semantic status inks and neutral table surfaces. */
+:is(.ac-panel,.biz-panel,.ui-panel,.an-panel,.p2-panel,.rv-panel) {
+  border:1px solid var(--line); border-top:var(--rule); box-shadow:none; border-radius:0; background:white;
+}
+:is(.biz-panel,.ac-panel,.an-panel,.ui-panel) th { background:var(--cream); color:var(--ink); font-weight:760 }
+:is(.biz-panel,.ac-panel,.an-panel,.ui-panel) :is(th,td) { font-variant-numeric:tabular-nums; line-height:1.55 }
+:is(.ac-head,.biz-page-heading,.rv-workspace) h1 { line-height:1.25; letter-spacing:-.045em }
+.rv-profile { background:var(--pink) }
+@media(max-width:1060px) {
+  .atlas-open { border-right:0; border-bottom:var(--rule) }
+}
+@media(max-width:760px) {
+  .brand-word b { font-size:clamp(22px,6.9vw,34px) }
+  .atlas-cover { min-height:0 }
+  .atlas-intro h1 { font-size:clamp(42px,12.5vw,78px) }
+  .atlas-intro p { margin-block:14px 6px }
+  .atlas-index { margin-block:12px 22px }
+  .atlas-map .atlas-label,.atlas-label b { font-size:12px; gap:3px }
+  .atlas-tools>* { min-height:52px }
+  .atlas-cover .atlas-guide { width:15% }
+  .atlas-open .atlas-label { letter-spacing:-.06em }
+  .xcard-photo,.rcard-photo { margin:8px 8px 0 }
+  .kind-row .kind-filter { gap:6px }
+  .kind-row .kind-filter button { padding-inline:4px }
+  .p2-banner { padding-right:74px }
+}
