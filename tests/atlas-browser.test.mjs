@@ -35,6 +35,9 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
   await cdp('Emulation.setEmulatedMedia', { features:[{name:'prefers-reduced-motion', value:'reduce'}] });
   await open('/');
   await waitFor('.atlas-cover .atlas-stop');
+  await waitFor('.front-logo svg');
+  assert.equal(await evaluate('document.querySelectorAll("main h1").length'), 1);
+  assert.equal(await evaluate('document.querySelector(".front-banner h1").textContent'), '오늘의 체험단');
   await checkMap('cover');
   assert.equal(await evaluate('document.querySelectorAll(".atlas-cover .island").length'), 2);
   assert(await evaluate('document.fonts.check(\'40px "Gasoek One"\', "취향을 따라")'));

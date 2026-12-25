@@ -1,4 +1,4 @@
-import { FrontHeader } from './FrontPage';
+import { FrontHeader } from './FrontHeader';
 import {managed} from '../auth/managed';
 import {Discovery} from '../Discovery';
 import { AuthNav } from '../auth/navigation';
@@ -97,7 +97,7 @@ export function Layout({ children }: { children: ReactNode }) {
       opener?.focus({ preventScroll: true });
     };
   }, [menu]);
-  const front = __STAMPY_PAGES__ && path === '/';
+  const front = path === '/';
   const isAdmin = path.startsWith('/admin');
 
   return (
@@ -111,7 +111,13 @@ export function Layout({ children }: { children: ReactNode }) {
           <Link to="/faq">자세히</Link>
         </div>
       </div>}
-      {front ? <FrontHeader account={!user ? '/login' : user.role === 'admin' ? '/admin' : '/my'}/> : <header className="site-header">
+      {front ? <FrontHeader staff={staff} business={member?.role==='business'} account={
+        auth ? guest ? <><Link to="/login">로그인</Link>{canJoin && <Link to="/signup">회원가입</Link>}</>
+          : !member ? <Link to="/login">로그인 확인</Link>
+          : <><Link to={centre}>{member.role==='admin'?'관리자':member.role==='business'?'브랜드':'마이'}</Link><Link to="/account">내 계정</Link></>
+        : localCampaignMode ? <><Link to="/my">마이</Link>{!__HOSTED__ && <Link to="/campaign-ops">개발 계정</Link>}</>
+        : !user ? <Link to="/login">로그인</Link> : user.role==='admin' ? <Link to="/admin">운영</Link> : <Link to="/my">마이</Link>
+      }/> : <header className="site-header">
         <div className="wrap">
           <Link to="/" className="brand" aria-label="STAMPEE 스탬피 홈">
             <span className="brand-word" aria-hidden="true"><b>STAMPEE</b><sup>™</sup></span>

@@ -7,8 +7,10 @@ import { useDemo, useSession } from '../api/hooks';
 import { balanceOf, campaignsOf } from '../api/demo';
 import { Link } from '../router';
 import { FrontPage } from '../components/FrontPage';
+import { ServerFront } from '../components/ServerFront';
+import { managed } from '../auth/managed';
 import { HomeHero } from '../components/HomeHero';
-import { ExperienceCard, RewardCard } from '../components/Cards';
+import { RewardCard } from '../components/Cards';
 import { StickerBook, type BookPage, type BookSlot } from '../components/StickerBook';
 import { StampCard } from '../components/StampCard';
 import { Modal, Reveal, StampIcon, StickerIcon, useReveal, useTitle } from '../components/ui';
@@ -218,13 +220,13 @@ export default function Home() {
     const counts: Partial<Record<CategoryId, number>> = {};
     for (const c of list) if (campaignStatus(c) === 'open') counts[c.category] = (counts[c.category] ?? 0) + 1;
     const featured = list.filter(c => campaignStatus(c) === 'open').sort((a, b) => Date.parse(a.recruitEnd) - Date.parse(b.recruitEnd));
-    const applied = Object.fromEntries(list.map(c => [c.id, s.applications.filter(a => a.campaignId === c.id && a.status !== 'cancelled').length]));
     const bal = user ? balanceOf(s, user.id) : null;
-    return { counts, featured, applied, bal };
+    return { counts, featured, bal };
   });
   const [feed,setFeed]=useState('');
-  const local = useBusinessData<ServerCampaign[]>(localCampaignMode ? '/campaigns?state=open&sort=deadline' : '');
-  const filtered=useBusinessData<ServerCampaign[]>(feed?'/campaigns?state=open&window='+feed+(feed==='soon'?'&sort=deadline':''):'');
+  const restricted = !!member?.privateBeta && !member.role;
+  const local = useBusinessData<ServerCampaign[]>(localCampaignMode && !restricted ? '/campaigns?state=open&sort=deadline' : '');
+  const filtered=useBusinessData<ServerCampaign[]>(!restricted && feed?'/campaigns?state=open&window='+feed+(feed==='soon'?'&sort=deadline':''):'');
   // Locally the island counts come from the server; while loading or on error no badge is shown (never 0 by guess).
   const counts = localCampaignMode ? (local.data ? islandCounts(local.data) : {}) : data.counts;
   const balance = data.bal?.available ?? null;
@@ -233,25 +235,24 @@ export default function Home() {
 
   return (
     <>
-      {__STAMPY_PAGES__ && <FrontPage campaigns={data.featured} />}
+      {localCampaignMode ? <ServerFront state={local} restricted={restricted}
+        notice={managed ? undefined : member ? '인증 테스트 환경 · 가상 정보만 입력해 주세요.' : __HOSTED__ ? '로그인 서비스 준비 중이에요.' : '개발 환경 · 로컬 활동 데이터는 개발 DB에 저장돼요. 가상 정보를 사용해 주세요.'}/>
+        : <FrontPage campaigns={data.featured}/>}
       <HomeHero counts={counts} />
       {LocalBanners && <Suspense fallback={null}><div className="wrap home-banners"><LocalBanners audience="all" /></div></Suspense>}
 
-      {!__STAMPY_PAGES__ && <section className="section featured-sec" aria-labelledby="featured-title">
+      {localCampaignMode && !restricted && <section className="section featured-sec" aria-labelledby="featured-title">
         <div className="wrap">
           <div className="featured-head">
             <Reveal>
-              <h2 id="featured-title" className="h2">지금 신청할 수 있는 체험단</h2>
-              <p className="lead">{localCampaignMode ? (feed==='new'?'지난 7일 동안 공개된 모집이에요.':feed==='soon'?'신청 마감까지 72시간 이내인 모집이에요.':'모집 중 체험단을 마감이 가까운 순서로 모았어요.') : '마감이 가까운 순서로 모았어요. 모든 체험단과 상품은 데모 예시예요.'}</p>
+              <h2 id="featured-title" className="h2">모집 일정별 체험단</h2>
+              <p className="lead">{feed==='new'?'지난 7일 동안 공개된 모집이에요.':feed==='soon'?'신청 마감까지 72시간 이내인 모집이에요.':'모집 중 체험단을 마감이 가까운 순서로 모았어요.'}</p>
             </Reveal>
             <Link className="btn btn-sm" to="/experiences">전체 체험단 보기 →</Link>
           </div>
-           {localCampaignMode ? member?.privateBeta&&!member.role?<StateView title="초대 회원 전용 모집" actions={<Link className="btn" to="/login">로그인</Link>}>초대받은 계정으로 로그인하면 모집 중인 체험단을 볼 수 있어요.</StateView>:<>
-            <nav className="atlas-feeds" aria-label="모집 모아 보기">{[['','모집 중'],['soon','마감 임박'],['new','신규 등록']].map(([v,label])=>
-              <button key={v} className="btn btn-sm" aria-pressed={feed===v} onClick={()=>setFeed(v)}>{label}</button>)}</nav>
-            {feed&&filtered.data?.length===0?<StateView title="조건에 맞는 모집이 없어요" actions={<button className="btn" onClick={()=>setFeed('')}>모집 중 전체 보기</button>}>다른 조건의 체험단도 살펴보세요.</StateView>:<LocalFeatured state={feed?filtered:local}/>}</> : <ul className="xgrid xgrid-scroll">
-            {data.featured.map((c, i) => <Reveal as="li" key={c.id} delay={i * 60}><ExperienceCard c={c} applied={data.applied[c.id]} /></Reveal>)}
-          </ul>}
+          <nav className="atlas-feeds" aria-label="모집 모아 보기">{[['','모집 중'],['soon','마감 임박'],['new','신규 등록']].map(([v,label])=>
+            <button key={v} className="btn btn-sm" aria-pressed={feed===v} onClick={()=>setFeed(v)}>{label}</button>)}</nav>
+          {feed&&filtered.data?.length===0?<StateView title="조건에 맞는 모집이 없어요" actions={<button className="btn" onClick={()=>setFeed('')}>모집 중 전체 보기</button>}>다른 조건의 체험단도 살펴보세요.</StateView>:<LocalFeatured state={feed?filtered:local}/>}
         </div>
       </section>}
 
