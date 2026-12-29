@@ -247,6 +247,8 @@ for (const width of [390, 1440]) test('R1 wordmark, cover and six interactive is
   assert.equal(await page.evaluate("document.querySelector('.front-banner h1').textContent"), '오늘의 체험단');
   assert.ok(await page.has('.front-banner:has(.atlas-strip) + .front-tabs'));
   assert.equal(await page.evaluate("document.querySelector('.front-banner').offsetHeight"), width === 390 ? 200 : 288);
+  const titleSize = await page.evaluate("parseFloat(getComputedStyle(document.querySelector('.front-banner h1')).fontSize)");
+  assert.ok(Math.abs(titleSize - (width === 390 ? 43.875 : 72)) < .1);
   assert.equal(await page.evaluate('document.querySelectorAll(".atlas-map").length'), 1);
   await page.evaluate(`Promise.all(Array.from(document.querySelectorAll('.atlas-strip image'), el=>{
     const img = new Image(); img.src=el.href.baseVal; return img.decode();

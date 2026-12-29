@@ -52,10 +52,17 @@
   padding-inline: var(--edge);
   background: var(--pink);
 }
-.front-intro { padding-top: var(--s-4) }
-.front-intro h1 {
-  font: 900 96px/1 var(--f-body);
+/* Keep the map column fixed when scaling the two-line heading. */
+.front-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 96px;
   width: 3.1em;
+  padding-top: var(--s-4);
+}
+.front-intro h1 {
+  font: 900 .75em/1.06 var(--f-body);
   word-break: keep-all;
   letter-spacing: .018em;
   -webkit-text-stroke: .016em;
@@ -244,10 +251,9 @@
   .front-logo { width: clamp(120px, 36vw, 156px) }
   .front-bar nav { gap: var(--s-2); justify-content: space-between }
   .front-banner { height: clamp(200px, 44vw, 264px); gap: var(--s-2) }
-  .front-intro h1 { width: 2.8em; font-size: clamp(48px, 15vw, 80px) }
+  .front-intro { width: 2.8em; font-size: clamp(48px, 15vw, 80px); padding-top: var(--s-2) }
   .front-intro .atlas-link { font-size: var(--fs-14); margin-top: var(--s-3) }
   .atlas-strip { margin-right: -12px }
-  .front-intro { padding-top: var(--s-2) }
   .atlas-trail .atlas-stop .island { width: min(100%, 32vw) }
   .front-end { flex-direction: column-reverse; gap: var(--s-2); padding-block: var(--s-4) }
   .front-end > a { margin-inline: auto }
