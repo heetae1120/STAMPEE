@@ -235,10 +235,11 @@ export default function Home() {
 
   return (
     <>
-      {localCampaignMode ? <ServerFront state={local} restricted={restricted}
-        notice={managed ? undefined : member ? '인증 테스트 환경 · 가상 정보만 입력해 주세요.' : __HOSTED__ ? '로그인 서비스 준비 중이에요.' : '개발 환경 · 로컬 활동 데이터는 개발 DB에 저장돼요. 가상 정보를 사용해 주세요.'}/>
-        : <FrontPage campaigns={data.featured}/>}
-      <HomeHero counts={counts} />
+      <HomeHero counts={counts}>
+        {localCampaignMode ? <ServerFront state={local} restricted={restricted}
+          notice={managed ? undefined : member ? '인증 테스트 환경 · 가상 정보만 입력해 주세요.' : __HOSTED__ ? '로그인 서비스 준비 중이에요.' : '개발 환경 · 로컬 활동 데이터는 개발 DB에 저장돼요. 가상 정보를 사용해 주세요.'}/>
+          : <FrontPage campaigns={data.featured}/>}
+      </HomeHero>
       {LocalBanners && <Suspense fallback={null}><div className="wrap home-banners"><LocalBanners audience="all" /></div></Suspense>}
 
       {localCampaignMode && !restricted && <section className="section featured-sec" aria-labelledby="featured-title">

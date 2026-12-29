@@ -21,7 +21,7 @@ try {
   // Only the static catalog and its existing UI. No checkout, merge or changes to app/api.
   if (!classic) {
     archive(pages,'assets/products','assets/venues');
-    if (!before) archive('940dfedfd48dc81ea4a279cc0286dda07ae1d4ef','app/components/FrontPage.tsx');
+    if (!before) archive('9af13e7431a9ac99e3264a2d7ef1c4ac53257075','app/components/FrontPage.tsx');
     const input=run('git',['diff','-U1',base+'...'+pages,'--','scripts/build-app.mjs','app/api',
       'app/runtime.d.ts','app/data','app/styles','app/components/ui.tsx','app/components/map',
       'app/map/naverSdk.ts','app/pages/Experience*',...(before?['app/pages/Home.tsx']:[]),'app/pages/VisitPreview.tsx']);

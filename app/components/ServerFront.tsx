@@ -4,7 +4,7 @@ import { kinds, label, type Campaign } from '../phase02/model';
 import { Link } from '../router';
 import { DataState } from '../business/model';
 import { StateView } from './system';
-import { FrontBanner, useFrontKind } from './FrontHeader';
+import { useFrontKind } from './FrontHeader';
 
 type Feed = {data?: Campaign[]; error?: unknown};
 
@@ -13,8 +13,7 @@ export function ServerFront({state, restricted, notice}: {
 }) {
   const kind = useFrontKind();
   const more = '/experiences?state=open' + (kind === 'all' ? '' : '&kind=' + kind);
-  return <section className="front" aria-labelledby="front-title">
-    <FrontBanner/>
+  return <>
     {restricted ? <StateView title="초대 회원 전용 모집" actions={<Link className="btn" to="/login">로그인</Link>}>
       초대받은 계정으로 로그인하면 모집 중인 체험단을 볼 수 있어요.
     </StateView> : <DataState state={state}>{rows => {
@@ -37,5 +36,5 @@ export function ServerFront({state, restricted, notice}: {
       {notice && <p role="note">{notice} <Link to="/faq">자세히</Link></p>}
       {!restricted && <Link to={more}>{kind === 'all' ? '전체' : kinds[kind]} 체험단 더 보기 ↗</Link>}
     </div>
-  </section>;
+  </>;
 }

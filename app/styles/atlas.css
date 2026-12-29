@@ -1,4 +1,4 @@
-/* D — the two large landmarks are the cover. The unfolded map indexes all six. */
+/* Navigation, collection tools and the unfolded six-island map. */
 .site-header .wrap { width: auto; margin-inline: var(--atlas-pad); gap: clamp(16px,3vw,60px) }
 .brand { min-height:44px }
 .brand-word { display:flex; align-items:flex-start }
@@ -26,36 +26,20 @@
 .hero-pop h2 { margin-right:40px }
 .hero-pop p { margin:0 }
 
-.atlas-cover,.atlas-spread {
+.atlas-spread {
   display:grid; grid-template-columns:43% 57%; border-bottom:2px solid;
   min-height:clamp(620px, calc(100svh - var(--header-h) - 40px), 1040px);
 }
-.atlas-leaf { display:flex; flex-direction:column; justify-content:space-between; padding:clamp(32px,5vh,76px) var(--atlas-pad); gap:32px; border-right:2px solid }
-.atlas-folio,.atlas-folio span,.atlas-index a,.atlas-tools,.atlas-tools>* { display:flex; align-items:center }
-.atlas-folio { justify-content:space-between; color:var(--grape) }
-.atlas-folio svg { width:clamp(45px,4.3vw,84px) }
-.atlas-folio span { font:18px var(--f-en); gap:14px }
-.atlas-folio i { width:55px; height:2px; background:currentColor }
-.atlas-intro h1,.atlas-directory h1 { font:clamp(44px,5.7vw,127px)/1.12 var(--f-poster); letter-spacing:.006em }
-.atlas-intro h1 span { color:var(--grape) }
-.atlas-intro p { font-size:clamp(16px,1.35vw,23px); line-height:1.6; font-weight:490; margin:28px 0 24px }
-.hero .atlas-link {
-  font-size:clamp(16px,1.4vw,21px); padding:8px 0; gap:24px; min-height:46px;
-  color:var(--grape); background:var(--cream); border:0; border-bottom:2px solid; box-shadow:none; border-radius:0;
-}
-.atlas-index a { gap:16px; min-height:56px; border-top:1px solid; text-decoration:none; font-size:17px }
-.atlas-index a:last-child { border-bottom:1px solid }
-.atlas-index a>span { color:var(--grape); font:bold 14px monospace }
-.atlas-index small { font-size:14px }
-.atlas-index svg,.atlas-tools svg { margin-left:auto; width:19px }
+.atlas-tools,.atlas-tools>* { display:flex; align-items:center }
+.atlas-directory h1 { font:clamp(44px,5.7vw,127px)/1.12 var(--f-poster); letter-spacing:.006em }
+.atlas-tools svg { margin-left:auto; width:19px }
 .atlas-tools { border-bottom:1px solid; justify-content:space-between; padding:0 var(--atlas-pad); gap:16px }
 .atlas-tools>* { gap:16px; border:0; background:none; cursor:pointer; font-weight:670; min-height:64px; text-decoration:none; padding:0 }
-.atlas-tools>*:hover,.atlas-index a:hover { color:var(--grape) }
-.atlas-tools svg,.atlas-index svg,.atlas-link svg { transition:transform .2s var(--ease-out) }
-:is(.atlas-index a,.atlas-link,.atlas-tools>*) :is(path,svg) { pointer-events:none }
-:is(.atlas-index a,.atlas-link,.atlas-tools>*):hover svg { transform:translate(3px,-3px) }
+.atlas-tools>*:hover { color:var(--grape) }
+.atlas-tools svg,.atlas-link svg { transition:transform .2s var(--ease-out) }
+:is(.atlas-link,.atlas-tools>*) :is(path,svg) { pointer-events:none }
+:is(.atlas-link,.atlas-tools>*):hover svg { transform:translate(3px,-3px) }
 
-.hero-stage { display:grid }
 .atlas-map {
   position:relative; isolation:isolate; overflow:hidden; color:var(--cream);
   background-color:var(--grape); min-height:clamp(540px,42vw,830px);
@@ -84,7 +68,6 @@
 .atlas-home { left:12%; top:85% }
 .atlas-fashion { left:36%; top:79% }
 .atlas-tech { left:65%; top:26% }
-.hero-stage .atlas-stop:not(:has(.island)) b { border:1px solid; border-radius:50%; width:30px; line-height:28px; text-align:center }
 .atlas-stop:has(.island) .atlas-label { transform:rotate(-3deg); padding:5px 12px; font-size:clamp(15px,1.26vw,21px); background:var(--cream); color:var(--ink) }
 .atlas-stop:nth-child(odd):has(.island) .atlas-label { transform:rotate(3deg) }
 .atlas-guide { left:48%; top:50%; width:10%; min-width:40px; rotate:8deg }
@@ -127,15 +110,11 @@
   .nav { gap:16px }
   .nav a { font-size:14px }
   .site-header .wrap { margin-inline:2.5vw; gap:24px }
-  .atlas-index a { gap:10px; font-size:16px }
-  .atlas-index small { font-size:13px }
   .atlas-directory ol button { font-size:14px; gap:4px }
   .atlas-directory ol { column-gap:8px }
 }
 @media(max-width:1060px) {
-  .atlas-index small { display:none }
   .atlas-guide { width:12% }
-  .hero-stage .atlas-stop:not(:has(.island)) b { border:none; width:auto }
   .atlas-label { gap:4px; font-size:13px }
   .atlas-spread { display:block }
   .atlas-open { position:relative; top:0; height:74vw; min-height:0 }
@@ -147,15 +126,6 @@
   .header-right { gap:6px }
   .brand-word b { font-size:clamp(23px,7.3vw,32px) }
   .header-right .btn { padding-inline:8px; font-size:13px }
-  .atlas-cover { display:flex; flex-direction:column; min-height:0 }
-  .atlas-leaf { display:contents }
-  .atlas-folio { display:none }
-  .atlas-intro { padding:32px 5vw 24px }
-  .atlas-intro h1 { font-size:clamp(39px,11.8vw,74px) }
-  .atlas-intro p { font-size:clamp(15px,3vw,18px); margin:16px 0 8px; line-height:1.55 }
-  .hero .atlas-link { min-height:40px; padding:4px 0; gap:16px }
-  .atlas-index { order:3; margin:16px 5vw 24px }
-  .atlas-index small { display:block }
   .atlas-map,.atlas-open { min-height:0; height:auto; aspect-ratio:1.02 }
   .atlas-open { aspect-ratio:.91 }
   .atlas-route { display:none }
@@ -184,7 +154,7 @@
   .atlas-open .atlas-stop .island { max-height:29vw }
 }
 @media(max-width:374px) {
-  .atlas-tools svg,.atlas-index small { display:none }
+  .atlas-tools svg { display:none }
   .atlas-directory ol button { font-size:13px }
   .atlas-tools>* { font-size:13px }
   .atlas-open .atlas-stop .atlas-label { font-size:12px; padding-inline:2px }

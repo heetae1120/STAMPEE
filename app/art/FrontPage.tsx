@@ -1,5 +1,3 @@
-import pastry from './print/food.webp';
-
 // The masthead uses the proportions of the approved 2048px-wide cover.
 // Outlines keep the tight spacing identical while the web fonts load.
 export function Masthead() {
@@ -15,32 +13,6 @@ export function Masthead() {
 
 export function StampShape() {
   return <path fill="currentColor" d="M32 0a15 15 0 0 0-12 24c9 12 7 22-2 22H8q-8 0-8 9v7h64v-7q0-9-8-9H46c-9 0-11-10-2-22A15 15 0 0 0 32 0ZM4 66h56v4H4Z"/>;
-}
-
-export function TrailPrint() {
-  return <svg className="front-print" viewBox="0 0 650 252" aria-hidden="true">
-    <defs>
-      <filter id="ink-edge" x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence baseFrequency=".046" numOctaves="3" seed="13" result="grain"/>
-        <feDisplacementMap in="SourceGraphic" in2="grain" scale="23" xChannelSelector="R" yChannelSelector="G"/>
-      </filter>
-      <filter id="pastry-ink" colorInterpolationFilters="sRGB">
-        <feColorMatrix values="1.05 0 0 0 0  .87 0 0 0 0  .21 0 0 0 0  0 0 0 1 0"/>
-      </filter>
-      <clipPath id="pastry-outline">
-        <path d="M58 294Q47 237 85 203Q111 143 173 125Q204 94 249 100Q292 99 320 119Q375 140 392 206Q401 228 375 225Q318 205 285 238Q275 253 256 256Q211 294 165 298L99 350Q62 351 58 294Z"/>
-      </clipPath>
-    </defs>
-    <path filter="url(#ink-edge)" fill="var(--grape)" d="M23 278Q-19 198 41 165L98 113Q138 44 233 37L371 3Q420 -17 509 -18L604 39Q658 82 593 134Q562 200 489 223L374 262Z"/>
-    <g transform="translate(41 -47) scale(.77 .67)">
-      <image href={new URL(pastry, import.meta.url).href} width="480" height="426" clipPath="url(#pastry-outline)" filter="url(#pastry-ink)"/>
-    </g>
-    <g fill="none" stroke="var(--ivory)">
-      <path strokeWidth="9" strokeDasharray="15 14" d="M153 192C247 246 298 224 327 150Q359 59 450 75"/>
-      <path strokeWidth="12" d="M465 54l46 46m0-46-46 46"/>
-    </g>
-    <g color="var(--ivory)" transform="translate(448 132) rotate(24) scale(.8)"><StampShape/></g>
-  </svg>;
 }
 
 export function StampTag() {

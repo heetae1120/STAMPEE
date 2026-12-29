@@ -31,7 +31,7 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
  };
  await size(390);
  await open('/?utm_source=naver&utm_medium=cpc&utm_term=forbidden','#measurement');
- await waitFor('.hero-stage');
+ await waitFor('.front-banner .atlas-strip');
  await wait(3000);
  const perf=await evaluate(`({...measures,load:performance.getEntriesByType('navigation')[0].loadEventEnd,
  fonts:performance.getEntriesByType('resource').filter(x=>x.name.endsWith('.woff2')).reduce((n,x)=>n+x.transferSize,0),images:performance.getEntriesByType('resource').filter(x=>x.initiatorType==='img').reduce((n,x)=>n+x.transferSize,0),
@@ -95,7 +95,7 @@ test('Chromium: discovery, first page view, keyboard, route changes, consent and
    if(cookies[who])await cdp('Network.setCookie',{url:origin,name:'stampy_sid',value:cookies[who].stampy_sid,httpOnly:true});
    for(const path of paths){
      const start=performance.now();
-     await open(path,path==='/'?'.hero-stage.is-ready':path==='/admin/marketing'?'.ac-main .policy-flow h2':path==='/admin/operations'?'.ac-main .policy-flow h1':'#root h1, #root h2, .p2, .auth-box form, .ac-main');
+     await open(path,path==='/'?'.front-banner .atlas-strip':path==='/admin/marketing'?'.ac-main .policy-flow h2':path==='/admin/operations'?'.ac-main .policy-flow h1':'#root h1, #root h2, .p2, .auth-box form, .ac-main');
      if(path==='/admin'||path==='/explore'){
        await waitFor(path==='/admin'?'.ac-main h1':'.atlas-open');
        console.log('READY',path,Math.round(performance.now()-start));
