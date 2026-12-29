@@ -14,11 +14,3 @@ export function Masthead() {
 export function StampShape() {
   return <path fill="currentColor" d="M32 0a15 15 0 0 0-12 24c9 12 7 22-2 22H8q-8 0-8 9v7h64v-7q0-9-8-9H46c-9 0-11-10-2-22A15 15 0 0 0 32 0ZM4 66h56v4H4Z"/>;
 }
-
-export function StampTag() {
-  return <svg className="front-tag" viewBox="0 0 106 135" aria-hidden="true">
-    <rect width="106" height="135" rx="12" fill="var(--ink)"/>
-    <g color="var(--ivory)" transform="translate(18 16) scale(1.1)"><StampShape/></g>
-    <text x="53" y="120" textAnchor="middle" fontSize="12" fontWeight="800" letterSpacing=".2" fill="var(--ivory)">STAMP HERE</text>
-  </svg>;
-}

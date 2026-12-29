@@ -256,17 +256,29 @@ for (const width of [390, 1440]) test('R1 wordmark, cover and six interactive is
   }
   const layout = await page.evaluate(`(()=>{
     const logo = document.querySelector('.front-logo svg').getBoundingClientRect();
-    const [a,b,c] = Array.from(document.querySelectorAll('.front-item'), el => el.getBoundingClientRect());
-    return { logo:logo.width, image:document.querySelector(".front-photo").getBoundingClientRect().top, first:a.width/b.width,
-      row:a.top===b.top, pair:b.top===c.top && Math.abs(b.width-c.width)<1 };
+    const photos = Array.from(document.querySelectorAll('.front-photo'), el => el.getBoundingClientRect());
+    const facts = Array.from(document.querySelectorAll('.front-facts'), el => el.getBoundingClientRect());
+    const row = photos.filter(p => p.top === photos[0].top);
+    return { logo: logo.width, columns: row.length,
+      square: photos.every(p => Math.abs(p.width-p.height)<1 && Math.abs(p.width-photos[0].width)<1),
+      aligned: row.every((_,i) => facts[i].top === facts[0].top) };
   })()`);
   assert.ok(Math.abs(layout.logo - (width === 390 ? 140.4 : 184)) < 1);
-  assert.equal(layout.image, width === 390 ? 253 : 280);
-  assert.ok(layout.pair && Math.abs(layout.first-2)<.02);
-  assert.equal(layout.row, width >= 761);
+  assert.ok(layout.square && layout.aligned);
+  assert.equal(layout.columns, width === 390 ? 2 : 5);
+  const first = await page.evaluate(`(() => {
+    const card = document.querySelector('.front-card[href$="/polo-socks"]');
+    return {text: card.innerText, channels: [...card.querySelectorAll('.front-channel')].map(el=>el.ariaLabel)};
+  })()`);
+  assert.deepEqual(first.channels, ['네이버 블로그','인스타그램']);
+  assert.match(first.text, /49,900원 상당/);
+  assert.match(first.text, /신청 0 \/ 5명/);
+  assert.match(first.text, /스탬프 3개/);
   await page.click('.front-tabs button:nth-child(2)');
   await page.waitFor('.front-card[href*="visit="]');
-  assert.ok(await page.evaluate("Array.from(document.querySelectorAll('.front-caption span')).every(s=>s.textContent.includes('방문형'))"));
+  assert.ok(await page.evaluate("Array.from(document.querySelectorAll('.front-card')).every(s=>s.innerText.includes('방문형'))"));
+  assert.ok(await page.evaluate(`[...document.querySelectorAll('.front-card[href*="visit="]')].every(a=>
+    a.innerText.includes('매장 예시') && !a.innerText.includes('신청') && !a.querySelector('.front-channel'))`));
   await page.click('.front-tabs button:last-child');
   await until(()=>page.evaluate("document.querySelectorAll('.front-card').length===7"),'seven deliveries');
   await page.click('.front-tabs button:first-child');
