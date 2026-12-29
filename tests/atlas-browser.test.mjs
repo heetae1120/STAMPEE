@@ -22,7 +22,11 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
         const logo=document.querySelector('.front-logo svg');
         if (logo) {
           const box=logo.getBoundingClientRect();
-          return box.width>=innerWidth*.89 && box.bottom<=document.querySelector('.front-bar').getBoundingClientRect().top;
+          const menu=document.querySelector('.front-bar nav').getBoundingClientRect();
+          const actions=document.querySelector('.front-bar button').getBoundingClientRect();
+          const expected=innerWidth<360?112:innerWidth<=760?Math.min(156,innerWidth*.36):innerWidth<=1100?156:184;
+          return Math.abs(box.width-expected)<1 && box.right<=actions.left &&
+            (innerWidth<=820 ? box.bottom<=menu.top : box.right<=menu.left && menu.right<=actions.left);
         }
         const brand=document.querySelector('.site-header .brand');
         const next=document.querySelector('.site-header .nav').offsetWidth

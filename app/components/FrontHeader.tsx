@@ -6,8 +6,8 @@ export function FrontHeader({ account, staff, business }: { account: ReactNode; 
   const [search, setSearch] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   return <header className="front-header">
-    <Link to="/" className="front-logo" aria-label="STAMPEE 스탬피 홈"><Masthead /></Link>
     <div className="front-bar">
+      <Link to="/" className="front-logo" aria-label="STAMPEE 스탬피 홈"><Masthead /></Link>
       <nav aria-label="주 메뉴">
         <Link to="/experiences">체험단 찾기</Link>
         <Link to="/explore">탐험지도</Link>
