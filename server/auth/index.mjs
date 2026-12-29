@@ -263,6 +263,7 @@ export async function authentication(db,c,{env=process.env,mock,trial=false}={})
           // Display hint only. The storage adapter and organization checks still guard every operation.
           betaEvidence:(c.privateBeta||c.publicSocial)&&s?.role==='business'&&s.owner&&vault.objects.configured||undefined,
           trialEntry:privateTrial.enabled&&!s&&!await paused(tx,'signup')||undefined,
+          trialExistingOnly:privateTrial.existingOnly||undefined,
           trialCampaigns:boardMember(s)||undefined,
           trialMember:privateTrial.isMember(s)||undefined,kakaoTrial:await privateTrial.status(tx,req,s),
           kakaoTest:oauth.owner.status(req,s),policy:signupEnabled?version:null,docs:signupEnabled?docs:[]};

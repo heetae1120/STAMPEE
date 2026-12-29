@@ -735,3 +735,98 @@ test('Trial board Chromium mobile posts from brand, applies from reviewer and di
   assert(await widthFits());
   assert.deepEqual(exceptions,[]);
 });
+
+async function returningBrandLab(t){
+  const app=await fixture(t,true);
+  const {db,runtime,mock,owner,session}=app;
+  const brand=await trialBoardMember(app,'business');
+  Object.assign(runtime.auth,await authentication(db,runtime,{mock,trial:true,env:{
+    ...process.env,KAKAO_TRIAL_CAMPAIGNS:'true',KAKAO_EXISTING_ONLY:'true'
+  }}));
+  await session('owner',owner);
+  return {...app,brand};
+}
+test('Existing brand entry accepts only a matching active brand and never registers an identity',async t=>{
+  const {db,brand,opts,start,finish,status,request}=await returningBrandLab(t);
+  assert.equal((await status('guest')).trialExistingOnly,true);
+  await request('guest','/auth/signup',enrollment('reviewer'),403);
+  opts.subject='9007199254740992';
+  await finish(await start());
+  assert.deepEqual((await status()).kakaoTrial.existing,[]);
+  for(const role of ['business','reviewer']){
+    assert.equal((await request('owner','/auth/kakao-enroll',{...enrollment(role),existingOnly:false},403)).code,'EXISTING_BRAND_ONLY');
+  }
+  opts.subject=subject;
+  await finish(await start());
+  assert.deepEqual((await status()).kakaoTrial.existing,['business']);
+  await request('owner','/auth/kakao-enroll',enrollment('reviewer'),403);
+  await db.query("UPDATE members SET status='SUSPENDED' WHERE account_id=$1",[brand.user.id]);
+  assert.deepEqual((await status()).kakaoTrial.existing,[]);
+  await request('owner','/auth/kakao-enroll',enrollment('business'),403);
+  await db.query("UPDATE members SET status='ACTIVE' WHERE account_id=$1",[brand.user.id]);
+  await request('owner','/auth/kakao-enroll',enrollment('business'));
+  assert.equal((await status()).user.id,brand.user.id);
+  await request('owner','/admin/reviewer-premier',undefined,403);
+  await request('owner','/reviewer/membership',undefined,403);
+  assert.equal((await db.query('SELECT 1 FROM members')).rowCount,2);
+  assert.equal((await db.query('SELECT 1 FROM social_identities')).rowCount,1);
+});
+
+test('Existing brand entry and Premier review keep their authentication and role boundaries in Chromium',async t=>{
+  const {origin,cookies}=await returningBrandLab(t);
+  const {cdp,click,fill,waitFor,has,evaluate,widthFits,exceptions}=await chromium(t,null,{origin});
+  const go=path=>cdp('Page.navigate',{url:origin+path});
+  const path='/business/campaigns/new?entry=member';
+  await go(path);await waitFor('form[data-action=login]');
+  assert.equal(await evaluate('location.pathname+location.search'),'/admin-login?next='+encodeURIComponent('/account#kakao-signup'));
+  await go('/admin/premier');await waitFor('form[data-action=login]');
+  await until(()=>evaluate('location.search.includes("admin%2Fpremier")'),'admin sign-in gate');
+  await cdp('Network.setCookie',{url:origin,name:'stampy_sid',value:cookies.owner.stampy_sid,httpOnly:true,sameSite:'Lax'});
+  await go('/admin/premier');
+  await until(()=>evaluate('document.body?.textContent.includes("이 상태에 해당하는 채널이 없어요")'),'real Premier queue');
+  await go(path);
+  await waitFor('a[href="/account#kakao-signup"]');
+  await click('a[href="/account#kakao-signup"]');
+  await waitFor('[data-action=kakao-trial] [name=privacy]');
+  await click('[data-action=kakao-trial] [name=privacy]');
+  await click('[data-action=kakao-trial] button[type=submit]');
+  await waitFor('[data-action=kakao-enroll] [name=social]');
+  assert.equal(await has('a[href*="role=reviewer"]'),false);
+  for(const name of ['service','privacy','social'])await click('[data-action=kakao-enroll] [name='+name+']');
+  await click('[data-action=kakao-enroll] button[type=submit]');
+  await until(()=>evaluate('location.pathname==="/business/campaigns/new" && !!document.querySelector(".biz-shell")'),'return to campaign editor');
+  assert(await widthFits());
+  await waitFor('.biz-empty a[href="/business/brands"]');
+  await click('.biz-empty a[href="/business/brands"]');
+  await waitFor('.biz-main form input[name=name]');
+  await fill('.biz-main form input[name=name]','첫 브랜드');
+  await click('.biz-main form button');
+  await until(()=>evaluate('document.querySelector(".biz-main details summary")?.textContent.includes("첫 브랜드")'),'first brand');
+  await go('/business/venues');await waitFor('input[name=latitude]');
+  for(const [key,value] of Object.entries({name:'가상 매장',address:'가상 주소',region:'서울',latitude:'37.5',longitude:'127.0',hours:'11:00–18:00'}))
+    await fill('input[name='+key+']',value);
+  await click('.biz-main form button');
+  await until(()=>evaluate('document.querySelector(".biz-main details summary")?.textContent.includes("가상 매장")'),'first venue');
+  await go(path);await waitFor('.biz-wizard');
+  await fill('select[name=venue_id]',await evaluate('document.querySelector("select[name=venue_id]").options[1].value'));
+  await fill('input[name=title]','프리미어 모집 초안');
+  await fill('select[name=premierChannel]','blog');
+  const next='.biz-actions button.biz-primary[type=button]';
+  await click(next);
+  for(const [key,value] of Object.entries({offer:'테스트 음식 2인분',benefit:'테스트 제공권',menu:'테스트 메뉴'}))
+    await fill('[name='+key+']',value);
+  await click(next);
+  for(const [i,key] of ['recruit_start','recruit_end','announce_at','experience_start','experience_end','review_due'].entries())
+    await fill('input[name='+key+']','2099-01-0'+(i+1)+'T12:00');
+  await click(next);
+  await fill('textarea[name=mission]','제공 사실과 사진을 포함하세요.');
+  await click(next);await waitFor('.biz-preview');
+  assert(await has('.biz-actions button[value=review]:disabled'));
+  await click('.biz-actions button[value=draft]');
+  await until(()=>evaluate('document.querySelector(".biz-main")?.textContent.includes("임시저장했어요.")'),'first draft saved');
+  assert(await evaluate('document.querySelector(".biz-main").textContent.includes("프리미어 전용")'));
+  await go('/admin/premier');
+  await until(()=>evaluate('document.body?.textContent.includes("로그아웃 후 운영자 로그인")'),'switch without leaking admin content');
+  assert.equal(await has('.ac-side'),false);
+  assert.deepEqual(exceptions,[]);
+});
