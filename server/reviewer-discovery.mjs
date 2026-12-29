@@ -57,13 +57,19 @@ export async function recommendations(tx,actor,query,now){
     match(prefs.categories.includes(c.category),'category','관심 카테고리');
     match(prefs.region&&c.details.region&&c.details.region.startsWith(prefs.region),'region','내 활동 지역');
     match(prefs.kinds.includes(c.kind),'kind','선호하는 체험 방식');
-    match(prefs.links.some(link=>c.channels.includes(link.type)),'channel','등록한 채널로 참여 가능');
-    match(!prefs.links.some(link=>c.channels.includes(link.type))&&registered.some(ch=>c.channels.includes(ch)),'channel','선호 콘텐츠 채널');
+    if(c.details.premierChannel){
+      match(registered.includes(c.details.premierChannel),'channel','선호 콘텐츠 채널');
+    }else{
+      match(prefs.links.some(link=>c.channels.includes(link.type)),'channel','등록한 채널로 참여 가능');
+      match(!prefs.links.some(link=>c.channels.includes(link.type))&&registered.some(ch=>c.channels.includes(ch)),'channel','선호 콘텐츠 채널');
+    }
     match(history.has(c.category),'history','완료했던 체험과 같은 카테고리');
     match(interests.has(c.category),'similar','찜한 체험과 비슷한 카테고리');
     match(c.distanceKm!=null&&c.distanceKm<=5,'distance','제공한 위치에서 5km 이내');
     match(Date.parse(c.recruit_end)-Date.parse(now)<=48*3600000,'deadline','48시간 이내 모집 마감');
-    const eligibility=c.details.eligibility.length?'공고의 신청 자격을 직접 확인해 주세요.':null;
+    const eligibility=c.details.premierChannel?
+      ({blog:'네이버 블로그',instagram:'인스타그램',youtube:'유튜브'}[c.details.premierChannel]+' 프리미어 전용'):
+      c.details.eligibility.length?'공고의 신청 자격을 직접 확인해 주세요.':null;
     if(eligibility)score-=2;
     return {...c,score,reasons:reasons.length?reasons:['현재 모집 중'],eligibility};
   }).sort((a,b)=>b.score-a.score||Date.parse(a.recruit_end)-Date.parse(b.recruit_end)||a.id.localeCompare(b.id));

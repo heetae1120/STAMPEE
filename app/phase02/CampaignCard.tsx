@@ -35,6 +35,7 @@ export function ServerCampaignCard({ c, action, headingLevel = 3 }: { c: Campaig
       </div>
       <div className="xcard-body">
         <div className="xcard-meta"><span className={'badge ' + badge(c.state)}>{label(c.state)}</span><span className="badge">{kinds[c.kind]}</span>
+          {c.details.premierChannel && <span className="badge badge-grape">프리미어 전용</span>}
           {c.application && <span className="badge badge-grape">{label(c.application.status)}</span>}</div>
         {status==='open'&&(c.endingSoon||c.newlyListed)&&<p className="p2-window">{c.endingSoon?'마감 임박 · 72시간 이내':'신규 등록 · 최근 7일'}</p>}
         <p className="xcard-brand">{c.details.brand}{c.details.region ? ' · ' + c.details.region : ''}</p>
@@ -42,7 +43,7 @@ export function ServerCampaignCard({ c, action, headingLevel = 3 }: { c: Campaig
         {(c.details.benefit||c.details.offer) && <p className="xcard-benefit"><b>제공</b> {c.details.benefit||c.details.offer}</p>}
         <dl className="xcard-facts">
           <div><dt>모집</dt><dd>{fmtDate(c.recruit_start)} – {fmtDate(c.recruit_end)}</dd></div>
-          <div><dt>채널</dt><dd>{c.channels.map(ch => channels[ch]).join(' · ')}</dd></div>
+          <div><dt>채널</dt><dd>{c.details.premierChannel?channels[c.details.premierChannel]:c.channels.map(ch => channels[ch]).join(' · ')}</dd></div>
           <div><dt>인원</dt><dd>{c.quota}명{c.applicants !== undefined ? ` · 신청 ${c.applicants}` : ''}{c.distanceKm != null ? ` · ${c.distanceKm.toFixed(1)}km` : ''}</dd></div>
         </dl>
         <div className="xcard-foot">

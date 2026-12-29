@@ -245,7 +245,10 @@ export default function Home() {
               <h2 id="featured-title" className="h2">지금 신청할 수 있는 체험단</h2>
               <p className="lead">{localCampaignMode ? (feed==='new'?'지난 7일 동안 공개된 모집이에요.':feed==='soon'?'신청 마감까지 72시간 이내인 모집이에요.':'모집 중 체험단을 마감이 가까운 순서로 모았어요.') : '마감이 가까운 순서로 모았어요. 모든 체험단과 상품은 데모 예시예요.'}</p>
             </Reveal>
-            <Link className="btn btn-sm" to="/experiences">전체 체험단 보기 →</Link>
+            <div className="p2-row">
+              {localCampaignMode&&<Link className="btn btn-sm" to="/experiences?view=premier">프리미어 체험단 →</Link>}
+              <Link className="btn btn-sm" to="/experiences">전체 체험단 보기 →</Link>
+            </div>
           </div>
            {localCampaignMode ? member?.privateBeta&&!member.role?<StateView title="초대 회원 전용 모집" actions={<Link className="btn" to="/login">로그인</Link>}>초대받은 계정으로 로그인하면 모집 중인 체험단을 볼 수 있어요.</StateView>:<>
             <nav className="atlas-feeds" aria-label="모집 모아 보기">{[['','모집 중'],['soon','마감 임박'],['new','신규 등록']].map(([v,label])=>

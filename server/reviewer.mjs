@@ -1,3 +1,4 @@
+import {registerCreatorRoutes} from './creator-membership.mjs';
 import {groupKinds} from '../app/data/notification-groups.ts';
 import {audit} from './records.mjs';
 
@@ -40,6 +41,7 @@ export function runReviewerReminders(db,now=new Date().toISOString()){
 }
 
 export function registerReviewerRoutes(route){
+  registerCreatorRoutes(route);
   const profile=({tx,actor,b,query,req})=>{
     // A member's profile can only be addressed by the signed-in session.
     if(tx.member){

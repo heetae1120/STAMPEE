@@ -62,6 +62,8 @@ const legacy = [
   ['GET', '^/admin/business-inquiries$', 'support.read'],
   ['POST', `^/admin/business-inquiries/${id}/reply$`, 'support.reply'],
   ['POST', '^/admin/reviewer-announcements$', 'announcement.send'],
+  ['GET', '^/admin/reviewer-premier$', 'reviewer.policy'],
+  ['PATCH', `^/admin/reviewer-premier/${id}$`, 'reviewer.policy'],
   ['GET', '^/admin/reviewer-(?:directory|policy)$', 'reviewer.read'],
   ['PATCH', `^/admin/reviewer-policy/${id}/${id}$`, 'reviewer.policy'],
   ['PATCH', `^/admin/reviewers/${id}/restriction$`, 'reviewer.restrict'],

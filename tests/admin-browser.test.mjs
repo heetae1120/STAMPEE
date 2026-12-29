@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium, until } from './helpers/chromium.mjs';
 
-const sections=['/admin','/admin/inbox','/admin/analytics','/admin/campaigns','/admin/reviewers','/admin/business','/admin/rewards','/admin/support',
+const sections=['/admin','/admin/inbox','/admin/analytics','/admin/campaigns','/admin/premier','/admin/reviewers','/admin/business','/admin/rewards','/admin/support',
  '/admin/content','/admin/settings','/admin/permissions','/admin/audit','/admin/automation'];
 // Every page has settled once it shows a heading, a permission notice or a load error.
 const settled='document.querySelector(".ac-main h1, .ac-main [role=alert]") && !document.querySelector(".ac-main [role=status].biz-empty, .ac-main [role=status].ui-skeleton")';

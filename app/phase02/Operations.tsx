@@ -5,6 +5,7 @@ import { BannerList, usePublishedBanners } from '../admin/Published';
 import {useContext,useEffect,useState} from 'react';
 import { AuthNav } from '../auth/navigation';
 import {Link,useLocation} from '../router';
+import PremierExplore from '../reviewer/PremierExplore';
 import ReviewerWorkspace from '../reviewer/Workspace';
 import AdminReviewer from '../reviewer/AdminReviewer';
 import {Recommendations} from '../reviewer/Discovery';
@@ -38,7 +39,8 @@ export default function Operations(){
  const session=useContext(AuthNav);
  const identity=useRemote<Actor>(!__HOSTED__||session?.role?'/me':'',rev);
  const actor=identity.data;
- const browse=path==='/experiences', detail=path.startsWith('/experiences/');
+ const premier=path==='/experiences'&&query.get('view')==='premier';
+ const browse=path==='/experiences'&&!premier, detail=path.startsWith('/experiences/');
  const adminPath=path==='/admin'||path.startsWith('/admin/');
  const admin=adminPath&&actor?.role==='admin';
  const campaignsView=admin&&sectionFor(path,query)==='/admin/campaigns';
@@ -62,7 +64,7 @@ export default function Operations(){
  const managed=useRemote<Management>(campaignsView&&id?'/business/campaigns/'+id+'?'+selectors:'',rev);
  const result=useRemote<Report>(campaignsView&&id?'/manage/campaigns/'+id+'/report':'',rev);
  const overview=useRemote<Overview>(campaignsView&&!id?'/admin/overview':'',rev);
- const saved=useRemote<SavedCampaign[]>(actor?.role==='reviewer'&&(browse||detail)?'/reviewer/bookmarks':'',rev);
+ const saved=useRemote<SavedCampaign[]>(actor?.role==='reviewer'&&(browse||detail||premier)?'/reviewer/bookmarks':'',rev);
  // Unknown until the saved list arrives: a button shown earlier would read “찜하기” for an item that is already saved (Phase 08).
  const bookmarks=actor?.role==='reviewer'&&saved.data?new Set(saved.data.map(item=>item.id)):undefined;
  const change=async(url:string,body:unknown,method?:string)=>{await api(url,body,method);refresh();};
@@ -84,6 +86,7 @@ export default function Operations(){
     </details>}
     {actor&&<ActionForm button="개발 계정 종료" run={()=>change('/dev/logout',{})}>{null}</ActionForm>}
    </section>}
+   {premier&&<PremierExplore query={query} bookmarks={bookmarks} refresh={refresh}/>}
    {visitDetail&&(preview.list?<VisitDetail list={preview.list} query={query}/>:preview.status)}
    {browse&&!visitDetail&&<section className="atlas-browse"><h1 className="h1">체험단 모집</h1>{!__HOSTED__&&query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
     {/* Banners appear with the results, not above the filters, so a late banner does not push the page down. */}
@@ -100,7 +103,7 @@ export default function Operations(){
      reviewers:<AdminReviewer revision={rev} refresh={refresh}/>,
      business:<AdminBusiness revision={rev} refresh={refresh}/>,
    }}/>}
-   {my&&<ReviewerWorkspace path={path} query={query} revision={rev} refresh={refresh} account={actor?.id}/>}
+   {my&&<ReviewerWorkspace key={actor.id} path={path} query={query} revision={rev} refresh={refresh} account={actor?.id}/>}
    {!__HOSTED__&&(adminPath&&!admin||reviewerPath&&!my)&&identity.error&&<p><Link to="/campaign-ops">역할에 맞는 개발 계정을 선택해 주세요</Link></p>}
    {!__HOSTED__&&actor&&(adminPath&&!admin||reviewerPath&&!my)&&<p><Link to="/campaign-ops">이 화면에 접근할 수 있는 개발 계정 선택</Link></p>}
  </div>;
