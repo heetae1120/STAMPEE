@@ -1,13 +1,13 @@
 import { AuthNav } from '../auth/navigation';
-import { useContext, useState } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import type { CategoryId } from '../api/types';
-import { REWARDS, brandById, categoryById } from '../data/catalog';
+import { REWARDS, brandById } from '../data/catalog';
 import { Link } from '../router';
 import { useDemo } from '../api/hooks';
-import { TreasureMap, atlasOrder } from '../art/TreasureMap';
+import { TreasureMap } from '../art/TreasureMap';
 import { Modal, StampIcon } from './ui';
 import { localCampaignMode } from '../phase02/model';
-import { islandHref } from '../phase02/islands';
+import { FrontTabs } from './FrontHeader';
 
 function HeroPop({ kind, onClose }: { kind: 'chest' | 'sticker'; onClose: () => void }) {
   const stock = useDemo(s => s.stock);
@@ -29,6 +29,8 @@ function HeroPop({ kind, onClose }: { kind: 'chest' | 'sticker'; onClose: () => 
         <Link to="/rewards" className="btn btn-sm btn-yellow">리워드샵 둘러보기</Link>
       </> : <>
         <h2 id="atlas-info" className="h3" tabIndex={-1}>경험이 스티커로 남아요</h2>
+        {localCampaignMode ? <p>매장과 제품을 체험하고 리뷰를 남겨요.<br/>승인된 리뷰마다 스탬프와 스티커를 모아요.</p>
+          : <p>새로운 곳을 체험하고 리뷰를 남겨요.<br/>스탬프와 스티커로 나만의 수집첩을 채워요.</p>}
         <p className="small">리뷰 미션이 승인되면 그 브랜드의 스티커가 스티커북에 붙어요. 스티커는 <b>나만의 수집 기록</b>이라 교환할 때 사라지지 않아요.</p>
         <p className="small muted">상품 교환에는 스티커가 아니라 <b>스탬프</b>를 써요.</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -46,38 +48,25 @@ function Arrow() {
   </svg>;
 }
 
-export function HomeHero({ counts }: { counts: Partial<Record<CategoryId, number>> }) {
+export function HomeHero({ counts, children }: { children: ReactNode; counts: Partial<Record<CategoryId, number>> }) {
   const auth=useContext(AuthNav);
   const [pop, setPop] = useState<null | 'chest' | 'sticker'>(null);
   return <>
-    <section className="hero atlas-cover" aria-labelledby="hero-title">
-      <div className="atlas-leaf">
-        <div className="atlas-folio" aria-hidden="true">
-          <svg viewBox="0 0 85 85" fill="none" stroke="currentColor" strokeWidth="11">
-            <path d="M42 1v83M1 42h83M13 13l59 59m0-59L13 72"/>
-          </svg>
-          <span>01 <i/> 06</span>
+    <section className="front" aria-labelledby="front-title">
+      <div className="front-banner atlas-cover">
+        <div className="front-intro" id="hero-title">
+          <h1 id="front-title">오늘의 체험단</h1>
+          <Link className="atlas-link" to="/explore" title="보물지도 펼치기">탐험지도 보기 <Arrow/></Link>
         </div>
-        <div className="atlas-intro">
-          <h2 id="hero-title" className="h1">취향으로 찾는 탐험지도</h2>
-          {localCampaignMode?<><p>매장과 제품을 체험하고 리뷰를 남겨요.<br/>승인된 리뷰마다 스탬프와 스티커를 모아요.</p>
-           <nav className="atlas-paths" aria-label="체험단 시작하기">
-            <Link className="btn btn-primary" to="/experiences?state=open">체험단 찾기 <Arrow/></Link>
-            <Link className="btn" to={auth?.role==='business'?'/business/campaigns/new':auth?.role||!auth?.signupEnabled?'/brands':'/signup?role=business'}>브랜드 모집 등록</Link>
-           </nav></>:<p>새로운 곳을 체험하고 리뷰를 남겨요.<br/>스탬프와 스티커로 나만의 수집첩을 채워요.</p>}
-          <Link className={localCampaignMode?'btn atlas-link':'btn btn-primary atlas-link'} to="/explore">보물지도 펼치기 <Arrow/></Link>
-        </div>
-        <div className="atlas-index">
-          {atlasOrder.slice(0,2).map((cat,i)=><Link key={cat} to={islandHref(cat)}>
-            <span>0{i+1}</span><b>{categoryById(cat).island}</b>
-            <small>{i===0?'골목을 채운 빵 냄새':'나무 그늘 아래의 오후'}</small><Arrow/>
-          </Link>)}
-        </div>
+        <TreasureMap counts={counts} onMascot={()=>setPop('sticker')} title="취향으로 찾는 탐험지도" strip/>
       </div>
-      <div className="hero-stage is-ready">
-        <TreasureMap counts={counts} onMascot={()=>setPop('sticker')}/>
-      </div>
+      <FrontTabs/>
+      {children}
     </section>
+    {localCampaignMode && <nav className="atlas-paths" aria-label="체험단 시작하기">
+      <Link className="btn btn-primary" to="/experiences?state=open">체험단 찾기 <Arrow/></Link>
+      <Link className="btn" to={auth?.role==='business'?'/business/campaigns/new':auth?.role||!auth?.signupEnabled?'/brands':'/signup?role=business'}>브랜드 모집 등록</Link>
+    </nav>}
     <nav className="atlas-tools" aria-label="체험과 수집">
       <Link to="/experiences">체험단 둘러보기 <Arrow/></Link>
       <button className="tray-book" onClick={()=>setPop('sticker')}>스티커북 소개 <Arrow/></button>

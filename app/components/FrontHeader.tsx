@@ -1,13 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Masthead, TrailPrint } from '../art/FrontPage';
+import { Masthead } from '../art/FrontPage';
 import { Link, navigate, useLocation } from '../router';
 
 export function FrontHeader({ account, staff, business }: { account: ReactNode; staff?: boolean; business?: boolean }) {
   const [search, setSearch] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   return <header className="front-header">
-    <Link to="/" className="front-logo" aria-label="STAMPEE 스탬피 홈"><Masthead /></Link>
     <div className="front-bar">
+      <Link to="/" className="front-logo" aria-label="STAMPEE 스탬피 홈"><Masthead /></Link>
       <nav aria-label="주 메뉴">
         <Link to="/experiences">체험단 찾기</Link>
         <Link to="/explore">탐험지도</Link>
@@ -41,17 +41,10 @@ export function useFrontKind() {
   return filters.find(([key]) => key === query.get('kind'))?.[0] ?? 'all';
 }
 
-export function FrontBanner() {
+export function FrontTabs() {
   const kind = useFrontKind();
-  return <>
-    <div className="front-banner">
-      <h1 id="front-title">오늘의 체험단</h1>
-      <Link to="/explore">탐험지도 보기 <span aria-hidden="true">↗</span></Link>
-      <TrailPrint />
-    </div>
-    <div className="front-tabs" role="group" aria-label="체험 방식">
-      {filters.map(([key,label]) => <button key={key} type="button" aria-pressed={key === kind}
-        onClick={() => navigate(key === 'all' ? '/' : '/?kind=' + key, {keepScroll:true, replace:true})}>{label}</button>)}
-    </div>
-  </>;
+  return <div className="front-tabs" role="group" aria-label="체험 방식">
+    {filters.map(([key,label]) => <button key={key} type="button" aria-pressed={key === kind}
+      onClick={() => navigate(key === 'all' ? '/' : '/?kind=' + key, {keepScroll:true, replace:true})}>{label}</button>)}
+  </div>;
 }

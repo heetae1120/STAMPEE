@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { CategoryId } from '../api/types';
 import { categoryById } from '../data/catalog';
 import { islandHref } from '../phase02/islands';
@@ -27,9 +28,48 @@ interface MapProps {
   onSelect?: (cat: IslandCat) => void;
   onMascot?: () => void;
   title?: string;
+  strip?: boolean;
 }
 
-export function TreasureMap({ counts = {}, selected, onSelect, onMascot, title = 'STAMPEE 보물지도' }: MapProps) {
+export function TreasureMap({ counts = {}, selected, onSelect, onMascot, strip, title = 'STAMPEE 보물지도' }: MapProps) {
+  const trail = useRef<HTMLDivElement>(null);
+  function nextIsland() {
+    const row = trail.current;
+    if (!row) return;
+    const atEnd = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+    row.scrollTo({ left: atEnd ? 0 : row.scrollLeft + row.scrollWidth / atlasOrder.length });
+  }
+  const stops = atlasOrder.map((cat, i) => {
+    const name = categoryById(cat).island;
+    const count = counts[cat];
+    const label = name + (count === undefined ? '' : ' · 모집 중 ' + count + '건');
+    const style = 'atlas-stop atlas-' + cat;
+    const content = <>
+      {(strip || i < 2 || onSelect) && <Island cat={cat}/>}
+      <span className="atlas-label"><b>0{i+1}</b>{name}</span>
+    </>;
+    return onSelect
+      ? <button key={cat} className={style} aria-pressed={selected===cat} onClick={()=>onSelect(cat)} aria-label={label}>{content}</button>
+      : <Link key={cat} className={style} to={islandHref(cat)} aria-label={label}
+          title={strip ? [ '골목을 채운 빵 냄새', '나무 그늘 아래의 오후' ][i] : undefined}>{content}</Link>;
+  });
+  const guide = onMascot ? <button className="atlas-guide" type="button" onClick={onMascot} aria-label="스탬피의 스티커북 소개 보기"><Mascot pose="flag"/></button>
+    : <span className="atlas-guide"><Mascot pose="flag"/></span>;
+  if (strip) return <div className="atlas-map atlas-strip" role="group" aria-label={title}>
+    {guide}
+    <div className="atlas-trail" ref={trail}>
+      <svg className="atlas-track" viewBox="0 0 960 144" fill="none" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 85 Q85 8 174 59 T340 72 T492 61 T644 61 T802 64 T960 38"
+          stroke="currentColor" strokeWidth="2.5" strokeDasharray="6 6" vectorEffect="non-scaling-stroke"/>
+      </svg>
+      {stops}
+    </div>
+    <button className="atlas-next" type="button" aria-label="다음 섬 보기" onClick={nextIsland}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="m8 4 8 8-8 8"/>
+      </svg>
+    </button>
+  </div>;
   return <div className={'atlas-map'+(onSelect?' atlas-open':'')} role="group" aria-label={title}>
     <RoutePrint/>
     <svg aria-hidden="true" className="atlas-north" viewBox="0 0 100 108" stroke="currentColor" fill="none" strokeWidth="2">
@@ -40,20 +80,7 @@ export function TreasureMap({ counts = {}, selected, onSelect, onMascot, title =
         <path d="M41 60L50 21L59 60Z" fill="currentColor"/></g>
     </svg>
     <span className="atlas-key">동네 산책도</span>
-    {atlasOrder.map((cat, i) => {
-      const name=categoryById(cat).island;
-      const count=counts[cat];
-      const label=name+(count===undefined?'':' · 모집 중 '+count+'건');
-      const style='atlas-stop atlas-'+cat;
-      const content=<>
-        {(i<2||onSelect)&&<Island cat={cat}/>}
-        <span className="atlas-label"><b>0{i+1}</b>{name}</span>
-      </>;
-      return onSelect
-        ? <button key={cat} className={style} aria-pressed={selected===cat} onClick={()=>onSelect(cat)} aria-label={label}>{content}</button>
-        : <Link key={cat} className={style} to={islandHref(cat)} aria-label={label}>{content}</Link>;
-    })}
-    {onMascot ? <button className="atlas-guide" type="button" onClick={onMascot} aria-label="스탬피의 스티커북 소개 보기"><Mascot pose="flag"/></button>
-      : <span className="atlas-guide"><Mascot pose="flag"/></span>}
+    {stops}
+    {guide}
   </div>;
 }

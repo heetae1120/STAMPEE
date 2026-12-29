@@ -19,12 +19,14 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
       await size(width, height);
       assert(await widthFits(), page + ' @ ' + width);
       const map = await evaluate(`(()=>{
-        const rect = document.querySelector('.atlas-map').getBoundingClientRect();
+        const rect = document.querySelector('.atlas-trail, .atlas-open').getBoundingClientRect();
         const labels = Array.from(document.querySelectorAll('.atlas-label'), el=>el.getBoundingClientRect());
-        const heading = document.querySelector('#hero-title');
+        const strip = document.querySelector('.atlas-trail');
+        const right = strip ? rect.left + strip.scrollWidth : rect.right;
+        const heading = document.querySelector('#hero-title h1');
         return {
           count:labels.length,
-          outside:labels.some(b => b.x<rect.x || b.right>rect.right || b.y<rect.y || b.bottom>rect.bottom),
+          outside:labels.some(b => b.x<rect.x || b.right>right+1 || b.y<rect.y || b.bottom>rect.bottom),
           overlap:labels.some((a,i)=>labels.slice(i+1).some(b=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)),
           wraps:!!heading && heading.offsetHeight > parseFloat(getComputedStyle(heading).lineHeight)*2.1
         };
@@ -38,8 +40,18 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
   await waitFor('.front-logo svg');
   assert.equal(await evaluate('document.querySelectorAll("main h1").length'), 1);
   assert.equal(await evaluate('document.querySelector(".front-banner h1").textContent'), '오늘의 체험단');
+  assert.equal(await evaluate('document.querySelectorAll(".atlas-map").length'), 1);
+  assert(await evaluate('!!document.querySelector(".front-banner:has(.atlas-strip) + .front-tabs")'));
+  await size(390,844);
+  for (let i=1; i<=6; i++) {
+    await click('.atlas-next');
+    await until(()=>evaluate(`(()=>{
+      const row=document.querySelector('.atlas-trail');
+      return Math.abs(row.scrollLeft - row.getBoundingClientRect().width * ${i%6}) < 1;
+    })()`),'next island '+i);
+  }
   await checkMap('cover');
-  assert.equal(await evaluate('document.querySelectorAll(".atlas-cover .island").length'), 2);
+  assert.equal(await evaluate('document.querySelectorAll(".atlas-cover .island").length'), 6);
   assert(await evaluate('document.fonts.check(\'40px "Gasoek One"\', "취향을 따라")'));
   assert.match(await evaluate('document.querySelector(".atlas-food").href'), /category=restaurant,cafe,food$/);
   await click('.atlas-guide');
@@ -94,6 +106,6 @@ test('a cancelled route module offers a manual recovery without submitting anyth
   await waitFor('#root section[role=alert] button');
   await cdp('Network.setBlockedURLs',{urls:[]});
   await click('#root section[role=alert] button');
-  await waitFor('.hero-stage');
+  await waitFor('.front-banner .atlas-strip');
   assert.deepEqual(exceptions,[]);
 });

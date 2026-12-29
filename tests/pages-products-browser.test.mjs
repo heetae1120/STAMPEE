@@ -245,14 +245,23 @@ for (const width of [390, 1440]) test('R1 wordmark, cover and six interactive is
   await page.waitFor('.front-logo svg');
   assert.ok(await page.has('.front-logo[aria-label^="STAMPEE"]'));
   assert.equal(await page.evaluate("document.querySelector('.front-banner h1').textContent"), '오늘의 체험단');
-  await page.evaluate(`(async()=>{const img = new Image(); img.src=document.querySelector('.front-print image').href.baseVal; await img.decode()})()`);
+  assert.ok(await page.has('.front-banner:has(.atlas-strip) + .front-tabs'));
+  assert.equal(await page.evaluate('document.querySelectorAll(".atlas-map").length'), 1);
+  await page.evaluate(`Promise.all(Array.from(document.querySelectorAll('.atlas-strip image'), el=>{
+    const img = new Image(); img.src=el.href.baseVal; return img.decode();
+  })).then(()=>true)`);
+  if (width === 390) {
+    await page.click('.atlas-next');
+    await until(()=>page.evaluate('document.querySelector(".atlas-trail").scrollLeft > 10'), 'mobile island navigation');
+  }
   const layout = await page.evaluate(`(()=>{
     const logo = document.querySelector('.front-logo svg').getBoundingClientRect();
     const [a,b,c] = Array.from(document.querySelectorAll('.front-item'), el => el.getBoundingClientRect());
-    return { logo:logo.width/document.documentElement.clientWidth, first:a.width/b.width,
+    return { logo:logo.width, image:document.querySelector(".front-photo").getBoundingClientRect().top, first:a.width/b.width,
       row:a.top===b.top, pair:b.top===c.top && Math.abs(b.width-c.width)<1 };
   })()`);
-  assert.ok(layout.logo > .9 && layout.logo < .97);
+  assert.ok(Math.abs(layout.logo - (width === 390 ? 140.4 : 184)) < 1);
+  assert.equal(layout.image, width === 390 ? 253 : 280);
   assert.ok(layout.pair && Math.abs(layout.first-2)<.02);
   assert.equal(layout.row, width >= 761);
   await page.click('.front-tabs button:nth-child(2)');
@@ -266,12 +275,12 @@ for (const width of [390, 1440]) test('R1 wordmark, cover and six interactive is
   await page.evaluate("document.querySelector('.front-search input').value='풀리오';document.querySelector('.front-search').requestSubmit()");
   await page.waitFor('.xcard-title a[href$="/pulio-minimax"]');
   await page.open('/');
-  await page.waitFor('.front-banner a');
+  await page.waitFor('.front-intro .atlas-link');
   console.log('::notice::STAMPEE home ' + width + 'px masthead, card layout, filters and search verified');
   assert.equal(await page.evaluate("getComputedStyle(document.querySelector('.atlas-cover')).backgroundColor"), 'rgb(255, 132, 186)');
-  assert.equal(await page.evaluate("document.querySelectorAll('.atlas-cover .island').length"), 2);
+  assert.equal(await page.evaluate("document.querySelectorAll('.atlas-cover .island').length"), 6);
   assert.ok(await page.widthFits());
-  await page.click('.front-banner a');
+  await page.click('.front-intro .atlas-link');
   await page.waitFor('.atlas-open .island image');
   const count = await page.evaluate(`(async () => {
     const sources = Array.from(document.querySelectorAll('.atlas-open .island image'), el => el.href.baseVal);

@@ -1,5 +1,5 @@
 import type { Campaign } from '../api/types';
-import { FrontBanner, useFrontKind } from './FrontHeader';
+import { useFrontKind } from './FrontHeader';
 import { StampTag } from '../art/FrontPage';
 import { KIND_LABEL } from '../data/catalog';
 import { examples, visitUrl } from '../data/seoul-map';
@@ -22,8 +22,7 @@ export function FrontPage({ campaigns }: { campaigns: Campaign[] }) {
   const ordered = [...covers.flatMap(slug => selected.filter(c => c.slug === slug)), ...selected.filter(c => !covers.includes(c.slug))];
   // The visit tab includes the same clearly labelled preview stores as the map.
   const previews = kind === 'visit' ? examples.slice(0, Math.max(0, 9 - ordered.length)) : [];
-  return <section className="front" aria-labelledby="front-title">
-    <FrontBanner/>
+  return <>
     <ul className="front-grid">
       {ordered.map((c,i) => <li className="front-item" key={c.id}>
         <Link className="front-card" to={'/experiences/' + c.slug} aria-label={c.title + ' · ' + KIND_LABEL[c.kind]}>
@@ -44,5 +43,5 @@ export function FrontPage({ campaigns }: { campaigns: Campaign[] }) {
       <p role="note">데모 버전 · 체험단과 상품은 예시입니다. 신청·적립·교환은 이 브라우저에만 저장되며 실제 제공되지 않습니다. <Link to="/faq">자세히</Link></p>
       <Link to={kind === 'all' ? '/experiences' : '/experiences?kind=' + kind}>{kind === 'all' ? '전체' : KIND_LABEL[kind]} 체험단 더 보기 ↗</Link>
     </div>
-  </section>;
+  </>;
 }
