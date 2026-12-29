@@ -25,8 +25,20 @@ export async function standby(env){
     const type={'css':'text/css','svg':'image/svg+xml','woff2':'font/woff2','txt':'text/plain'}[file.split('.')[1]];
     paths.set('/'+file,[type,await readFile(new URL('../dist/standby/'+file,import.meta.url))]);
   }
+  // Leave all cookies, MFA and Kakao callbacks on the original account host.
+  // No request header, query string, or user-provided destination is forwarded.
+  const memberDestinations=new Map([
+    ['/members/brand','https://stampy-staging.onrender.com/business/campaigns/new?entry=member'],
+    ['/members/premier','https://stampy-staging.onrender.com/admin/premier']
+  ]);
   return createServer((req,res)=>{
     const path=req.url.split('?')[0],asset=paths.get(path);
+    const destination=memberDestinations.get(path);
+    if(destination&&['GET','HEAD'].includes(req.method)){
+      res.writeHead(303,{Location:destination+'#','Cache-Control':'no-store','Referrer-Policy':'no-referrer',
+        'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'",'X-Robots-Tag':'noindex, nofollow'});
+      return res.end();
+    }
     const status=!['GET','HEAD'].includes(req.method)?405:asset?200:404;
     res.writeHead(status,{'Content-Type':status===200?asset[0]:'text/plain',
       'Content-Security-Policy':"default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

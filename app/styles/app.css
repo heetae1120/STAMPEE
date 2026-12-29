@@ -9,3 +9,6 @@
 @import "./compliance.css";
 @import "./atlas.css";
 @import "./editorial.css";
+@import "../reviewer/membership.css";
+@import "../reviewer/media-connect.css";
+@import "../reviewer/premier-explore.css";

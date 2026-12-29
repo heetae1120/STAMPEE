@@ -1,3 +1,4 @@
+import { membershipTiers, scoreLimit, mediaNames } from '../data/creator-tiers';
 import { Island } from '../art/Island';
 import { Mascot } from '../art/Mascot';
 
@@ -47,7 +48,12 @@ export function Standby({ email }: { email: string }) {
         <div className="standby-wrap">
           <div className="standby-copy">
             <h1 id="standby-title">취향을 따라<br />동네 한 바퀴<span>.</span></h1>
-            <p>스탬피는 동네 브랜드와 체험단을 연결해요.<br />회원가입과 체험단 모집은 아직 열리지 않았어요.</p>
+            <p>스탬피는 동네 브랜드와 체험단을 연결해요.<br />신규 가입과 공개 모집은 준비 중이에요.</p>
+            <nav className="standby-entry" aria-label="기존 회원 전용">
+              <a href="/members/brand" rel="noreferrer" className="btn btn-yellow">카카오 브랜드 로그인 <span aria-hidden="true">↗</span></a>
+              <a href="/members/premier" rel="noreferrer" className="btn">관리자 프리미어 심사 <span aria-hidden="true">↗</span></a>
+            </nav>
+            <p className="standby-hint">기존 계정은 전용 시험 서버에서 로그인해요.<br/>브랜드는 관리자 인증 후 카카오로 전환해 주세요.</p>
           </div>
           <Neighborhood />
         </div>
@@ -65,7 +71,7 @@ export function Standby({ email }: { email: string }) {
           </svg>
           <div>
             <h2 className="h2">브랜드</h2>
-            <p>사업자 인증 후 모집 글을 작성해요. 검수를 거쳐 공고를 공개하고 신청자 중에서 체험단을 선정해요.</p>
+            <p>브랜드를 등록하고 모집 글을 임시저장할 수 있어요. 공고 공개에는 사업자 인증과 검수가 필요해요.</p>
           </div>
         </section>
         <section>
@@ -81,6 +87,29 @@ export function Standby({ email }: { email: string }) {
           </div>
         </section>
       </div>
+
+      <section id="membership" className="standby-guide standby-wrap" aria-labelledby="guide-title">
+        <div>
+          <h2 id="guide-title" className="h2">체험단 멤버십</h2>
+          <p>매월 1일, 지난달 체험을 마치고 리뷰를 승인받은 건수로 등급을 정해요. 한 건당 1점씩 최대 {scoreLimit}점까지 쌓여요.</p>
+          <ol aria-label="월간 참여 점수별 등급">
+            {membershipTiers.map(({name,min},i)=>{
+              const max=(membershipTiers[i+1]?.min??scoreLimit+1)-1;
+              return <li key={name}><b>{name}</b><span>{min}{min!==max?'–'+max:''}점</span></li>;
+            })}
+          </ol>
+        </div>
+        <div className="standby-explain">
+          <details>
+            <summary>미디어 연결</summary>
+            <p>{Object.values(mediaNames).join(' · ')} 중 활동하는 채널의 아이디나 프로필 주소를 등록해 두면 신청할 때 바로 선택할 수 있어요.</p>
+          </details>
+          <details>
+            <summary>프리미어 전용 체험단</summary>
+            <p>월간 등급과 별도로 채널마다 심사를 받아요. 소개란에 확인 문구를 넣고 운영자 승인을 받으면 해당 채널의 전용 모집에 신청할 수 있어요.</p>
+          </details>
+        </div>
+      </section>
 
       <footer className="standby-foot">
         <div className="standby-wrap">

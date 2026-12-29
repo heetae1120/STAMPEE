@@ -1,7 +1,7 @@
 import {freeRecruitment} from '../auth/managed';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, asKst, categories, channels, kinds, lines, localTime, timing, timeKeys, type Kind, type Meta } from '../phase02/model';
-import { Area, Field, Select } from '../phase02/forms';
+import { Area, CampaignChannels, Field, Select } from '../phase02/forms';
 import { Link, navigate } from '../router';
 import { errorText, type BusinessCampaign, type DirectoryRecord } from './model';
 
@@ -115,8 +115,8 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
       <small>사진은 저장할 때 축소돼요. 증빙 서류와 개인 연락처는 올리지 마세요.</small>
      </div>
    </div>
-   <div className="biz-checks" role="group" aria-label="콘텐츠 채널">{Object.entries(channels).map(([key,n])=><label key={key}>
-     <input type="checkbox" name="channels" value={key} defaultChecked={campaign?.channels.includes(key as keyof typeof channels)??from?.get('channels')?.split(',').includes(key)??key==='blog'}/> {n}</label>)}</div></fieldset>
+   <CampaignChannels initial={d?.premierChannel} defaults={campaign?.channels??from?.get('channels')?.split(',')} business/>
+   </fieldset>
    <fieldset data-step hidden={step!==1}><legend className="biz-sr">체험 혜택</legend><div className="biz-fields">
      <Area label="제공 상품·서비스와 수량" name="offer" value={d?.offer} required/>
      <Area label="제공 혜택 및 추가 비용 안내" name="benefit" value={d?.benefit} required/>
@@ -150,7 +150,7 @@ export default function Wizard({campaign,brands,venues,meta,verified}:{verified?
      {(photo.startsWith('https://')||photo.startsWith('data:image/'))&&<img className="biz-preview-photo" src={photo} referrerPolicy="no-referrer" alt="모집 대표 사진"/>}
      <h3>{String(preview.get('title'))}</h3>
      <p>{brands.find(b=>b.id===brand)?.profile.name} · {kinds[kind]} · {String(preview.get('quota'))}명</p>
-     <p>{preview.getAll('channels').map(c=>channels[c as keyof typeof channels]).join(', ')}</p>
+     <p>{preview.getAll('channels').map(c=>channels[c as keyof typeof channels]).join(', ')}{preview.get('premierChannel')?' 프리미어 전용':''}</p>
      <p>{String(preview.get('offer'))} · {String(preview.get('benefit'))}</p><p>{String(preview.get('mission'))}</p>
      <dl className="biz-values">{timeKeys.map(key=><div key={key}><dt>{timing[key]}</dt><dd>{String(preview.get(key)).replace('T',' ')} KST</dd></div>)}</dl>
      <p>광고·제공 사실과 비용 부담을 표시하고 솔직하게 작성해 주세요. 리뷰 승인 시 스탬프 {campaign?.stamps??1}개와 {meta.stickers.find(s=>s.id===(campaign?.sticker_id??meta.stickers[0]?.id))?.name} 스티커를 지급해요. 같은 스티커는 한 번만 수집해요.</p>

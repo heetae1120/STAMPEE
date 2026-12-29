@@ -1,6 +1,7 @@
 import {Disclosure} from '../compliance/Campaign';
 
 import type { ReviewerProfile } from '../reviewer/model';
+import { DataState, useBusinessData } from '../business/model';
 import { BookmarkButton } from '../reviewer/Discovery';
 import { useEffect,useMemo,useState } from 'react';
 import { Link,useLocation,navigate } from '../router';
@@ -13,7 +14,7 @@ import { ISLAND_SERVER } from './islands';
 import { NaverExperienceMap } from '../components/map/NaverExperienceMap';
 import type { MapItem } from '../api/demo';
 import { ActionForm,Area,Field,Select } from './forms';
-import { api, label, channels, kinds, categories, timing, timeKeys, displayTime, type Actor,type Campaign,type ChannelKey } from './model';
+import { api, label, channels, premierNames, kinds, categories, timing, timeKeys, displayTime, type Actor,type Campaign,type ChannelKey } from './model';
 
 // Why the application form is or is not shown. Every date comes from the campaign record.
 function StateNote({c}:{c:Campaign}){
@@ -36,7 +37,7 @@ function ApplyJump(){
  return <div className="p2-apply" hidden={hidden}><button type="button" className="btn btn-primary btn-block" onClick={()=>{
    const form=document.getElementById('application-form');
    form?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-   form?.querySelector<HTMLElement>('select,input,textarea,a')?.focus({preventScroll:true});
+   form?.querySelector<HTMLElement>('select,input:not([type=hidden]),textarea,a')?.focus({preventScroll:true});
  }}>체험단 신청하기</button></div>;
 }
 
@@ -70,17 +71,52 @@ function ApplicationChannels({options}:{options:ChannelKey[]}){
  </>;
 }
 
+function ReviewerApplication({c,reload}:{c:Campaign;reload:()=>void}){
+ const premier=c.details.premierChannel;
+ const [revision,retry]=useState(0);
+ const state=useBusinessData<{premier:{channel:string;status:string;url:string}[]}>(premier?'/reviewer/membership':'',revision);
+ function form(approvedUrl?:string){
+   return <>
+    <ApplyJump/>
+    <section id="application-form" className="card p2-panel">
+    <h2>체험단 신청</h2>
+    <ActionForm button="신청 제출" onDone={reload} run={f=>api('/campaigns/'+c.id+'/applications',{...Object.fromEntries(f),agree:f.has('agree'),share:f.has('share')})}>
+     {premier&&approvedUrl?<><input type="hidden" name="channel" value={premier}/>
+       <label>{premierNames[premier]} 승인 채널<input type="url" name="channelUrl" readOnly value={approvedUrl}/></label>
+       <p>최종 선정되면 이 채널 주소와 신청 메시지, 제작 계획이 담당 브랜드에 전달돼요.</p></>:<ApplicationChannels options={c.channels}/>}
+     <Area label="신청 메시지" name="message" required/><Area label="콘텐츠 제작 계획" name="plan" required/>
+     {c.kind==='visit'&&<Field label="방문 가능 일정" name="availability" required/>}
+     {c.sharing&&<section aria-label="신청 정보 제공 안내">
+      <h3>신청 정보를 받는 브랜드 · {c.sharing.recipient}</h3>
+      <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{c.sharing.body}</p>
+      <input type="hidden" name="sharingReceipt" value={c.sharing.receipt}/>
+      <label><input type="checkbox" name="share" required/> [필수] {c.sharing.recipient}에 신청 정보를 제공하는 데 동의해요.</label>
+     </section>}
+     <label><input type="checkbox" name="agree" required/> 신청 조건과 운영 안내를 확인했어요</label>
+    </ActionForm>
+    </section>
+   </>;
+ }
+ if(!premier)return form();
+ return <DataState state={state} retry={()=>retry(n=>n+1)} rows={1}>{data=>{
+   const approved=data.premier.find(p=>p.channel===premier&&p.status==='approved');
+   return approved?.url?form(approved.url):<p className="notice info"><span>{premierNames[premier]} 승인 후 신청할 수 있어요.{' '}
+    <Link to="/my/membership">내 프리미어 자격 확인</Link></span></p>;
+ }}</DataState>;
+}
+
 export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:Actor;reload:()=>void;bookmarked?:boolean}){
  const d=c.details, visit=d.visit, delivery=d.delivery;
  const sticker=STICKERS.find(s=>s.id===c.sticker_id);
  const checks=[...d.eligibility,...d.conditions,...d.notices];
  const canApply=c.state==='open'&&!c.application&&!c.applicationBlock;
  return <article className="p2-detail">
-  <Link to="/experiences">← 체험단 목록</Link>
+  {d.premierChannel?<Link to="/experiences?view=premier">← 프리미어 캠페인</Link>:<Link to="/experiences">← 체험단 목록</Link>}
   <header className="p2-detail-head">
    <div className="p2-detail-photo"><CampaignPhoto c={c} alt={c.title} size={96}/></div>
    <div>
     <p className="eyebrow">{d.brand} · {kinds[c.kind]}</p><h1 className="h1">{c.title}</h1>
+    {d.premierChannel&&<p><span className="badge badge-grape">{premierNames[d.premierChannel]} 전용</span></p>}
     <p>{label(c.state)} · 신청 {c.applicants??0}명 / 모집 {c.quota}명{c.application?' · '+label(c.application.status):''}</p>
     <p className="p2-offer"><strong>{d.offer||d.benefit}</strong><span>신청 마감 · {displayTime(c.recruit_end)}</span></p>
     <StateNote c={c}/>
@@ -99,26 +135,18 @@ export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:A
     {visit.naverUrl&&<a href={visit.naverUrl} target="_blank" rel="noreferrer">네이버 지도 열기<span className="sr-only"> (새 창)</span></a>}</section>}
     {delivery&&<section className="card p2-panel"><h2>배송 안내</h2><p>{delivery.method} · 예정 {displayTime(delivery.expectedAt)}</p><p>배송비 부담 {delivery.feePayer==='brand'?'브랜드':'리뷰어'}</p>{delivery.options.length>0&&<p>{delivery.options.join(' · ')}</p>}</section>}
     <section className="card p2-panel"><h2>리뷰 미션</h2><Disclosure item={c}/>{d.mission.length>0&&<ul>{d.mission.map(m=><li key={m}>{m}</li>)}</ul>}
-      <p>채널 {c.channels.map(x=>channels[x]).join(' · ')}</p>{d.keywords.length>0&&<p>필수 키워드 {d.keywords.join(' · ')}</p>}</section>
+      <p>채널 {d.premierChannel?channels[d.premierChannel]:c.channels.map(x=>channels[x]).join(' · ')}</p>{d.keywords.length>0&&<p>필수 키워드 {d.keywords.join(' · ')}</p>}</section>
     {checks.length>0&&<section className="card p2-panel"><h2>신청 전 확인</h2><ul>{checks.map((s,i)=><li key={i}>{s}</li>)}</ul></section>}
   </div>
   {d.gallery.length>0&&<div className="p2-grid">{d.gallery.map(src=><img className="p2-image" key={src} src={src} alt={c.title+' 상세'} loading="lazy" referrerPolicy="no-referrer"/>)}</div>}
-  {canApply&&<ApplyJump/>}
-  {c.application?<Link className="btn" to={c.application.id?"/my/experiences/"+c.application.id:"/my/experiences"}>내 신청 확인</Link>:canApply&&<section id="application-form" className="card p2-panel">
-   <h2>체험단 신청</h2>
-   {actor?.role==='reviewer'?<ActionForm key={actor.id+':'+c.id+':'+(c.sharing?.receipt??'')} button="신청 제출" onDone={reload} run={f=>api('/campaigns/'+c.id+'/applications',{...Object.fromEntries(f),agree:f.has('agree'),share:f.has('share')})}>
-    <ApplicationChannels options={c.channels}/>
-    <Area label="신청 메시지" name="message" required/><Area label="콘텐츠 제작 계획" name="plan" required/>
-    {c.kind==='visit'&&<Field label="방문 가능 일정" name="availability" required/>}
-    {c.sharing&&<section aria-label="신청 정보 제공 안내">
-     <h3>신청 정보를 받는 브랜드 · {c.sharing.recipient}</h3>
-     <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{c.sharing.body}</p>
-     <input type="hidden" name="sharingReceipt" value={c.sharing.receipt}/>
-     <label><input type="checkbox" name="share" required/> [필수] {c.sharing.recipient}에 신청 정보를 제공하는 데 동의해요.</label>
-    </section>}
-    <label><input type="checkbox" name="agree" required/> 신청 조건과 운영 안내를 확인했어요</label>
-   </ActionForm>:__HOSTED__&&actor?<p>체험단 계정에서만 신청할 수 있어요. 해당 계정으로 로그인해 주세요.</p>:__HOSTED__?(document.querySelector('meta[name="stampy-auth"]')?<a className="btn" href={'/login?next='+encodeURIComponent(location.pathname)}>로그인 후 신청</a>:<p>로그인 서비스 준비 중이에요.</p>):<Link to="/campaign-ops">신청에 사용할 개발 리뷰어를 선택해 주세요</Link>}
-  </section>}
+  {c.application?<Link className="btn" to={c.application.id?"/my/experiences/"+c.application.id:"/my/experiences"}>내 신청 확인</Link>:
+   canApply&&(actor?.role==='reviewer'?<ReviewerApplication key={actor.id+':'+c.id+':'+(c.sharing?.receipt??'')} c={c} reload={reload}/>:<>
+    <ApplyJump/>
+    <section id="application-form" className="card p2-panel">
+      <h2>체험단 신청</h2>
+      {__HOSTED__&&actor?<p>체험단 계정에서만 신청할 수 있어요. 해당 계정으로 로그인해 주세요.</p>:__HOSTED__?(document.querySelector('meta[name="stampy-auth"]')?<a className="btn" href={'/login?next='+encodeURIComponent(location.pathname)}>로그인 후 신청</a>:<p>로그인 서비스 준비 중이에요.</p>):<Link to="/campaign-ops">신청에 사용할 개발 리뷰어를 선택해 주세요</Link>}
+    </section>
+   </>)}
  </article>;
 }
 
@@ -129,7 +157,8 @@ const eligibilityNames:Record<string,string>={newcomer:'별도 자격 제한 없
 const sortNames:Record<string,string>={latest:'최신 등록순',deadline:'마감 임박순',popular:'신청자 많은 순',stamps:'스탬프 많은 순',distance:'거리순',start:'모집 시작일순'};
 const dayNames='일월화수목금토';
 // Fields behind "상세 필터". Search, category, kind and sort stay in view.
-const advanced=['state','window','minStamps','eligibility','day','sticker'];
+const advanced=['state','window','minStamps','eligibility','day','sticker','premier'];
+const premierOptions:Record<string,string>={all:'프리미어 전체',...premierNames};
 
 /** A category value is one server key or an island's comma list; show the island name for the list. */
 function categoryText(value:string){
@@ -139,7 +168,7 @@ function categoryText(value:string){
 function chipText(key:string,value:string){
  const text={q:'검색 “'+value+'”',kind:kindNames[value],channel:channelNames[value],category:categoryText(value),state:stateNames[value],window:windowNames[value],
   region:'지역 '+value,minStamps:'스탬프 '+value+'개 이상',eligibility:eligibilityNames[value],day:dayNames[Number(value)]+'요일 방문',
-  sticker:STICKERS.find(x=>x.id===value)?.name+' 스티커',sort:sortNames[value],lat:'',lng:''}[key];
+  sticker:STICKERS.find(x=>x.id===value)?.name+' 스티커',sort:sortNames[value],premier:premierOptions[value],lat:'',lng:''}[key];
  return text??value;
 }
 
@@ -147,7 +176,7 @@ export function CampaignFilters({query}:{query:URLSearchParams}){
  const {path}=useLocation();
  const [geoError,setGeoError]=useState('');
  const update=(params:URLSearchParams)=>navigate(path+(params.size?'?'+params:''),{keepScroll:true});
- const shortcuts=[['전체',''],['모집 중','state=open'],['맞춤 추천','view=recommended'],['내 주변','view=map&sort=distance'],['오늘 마감','window=today'],['마감 임박','window=soon'],['신규 등록','window=new'],['모집 예정','state=scheduled'],['신규 참여 가능','eligibility=newcomer']];
+ const shortcuts=[['전체',''],['모집 중','state=open'],['프리미어','view=premier'],['맞춤 추천','view=recommended'],['내 주변','view=map&sort=distance'],['오늘 마감','window=today'],['마감 임박','window=soon'],['신규 등록','window=new'],['모집 예정','state=scheduled'],['신규 참여 가능','eligibility=newcomer']];
  const current=query.toString();
  const active=[...query].filter(([k])=>!['view','lat','lng'].includes(k));
  const openAdvanced=advanced.some(k=>query.has(k));
@@ -177,6 +206,7 @@ export function CampaignFilters({query}:{query:URLSearchParams}){
     <Select label="기획 필터" name="window" options={{'':'전체',...windowNames}} value={query.get('window')??''}/>
     <Field label="최소 스탬프" name="minStamps" type="number" value={query.get('minStamps')??''}/>
     <Select label="신청 자격" name="eligibility" options={{'':'모두',...eligibilityNames}} value={query.get('eligibility')??''}/>
+    <Select label="프리미어 자격" name="premier" options={{'':'일반·프리미어 전체',...premierOptions}} value={query.get('premier')??''}/>
     <Select label="방문 가능 요일" name="day" options={{'':'모두',...Object.fromEntries(Array.from(dayNames,(v,i)=>[i,v]))}} value={query.get('day')??''}/>
     <Select label="획득 스티커" name="sticker" options={{'':'모두',...Object.fromEntries(STICKERS.map(s=>[s.id,s.name+(s.category==='special'?' · 특별':'')]))}} value={query.get('sticker')??''}/>
    </div>

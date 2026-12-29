@@ -1,3 +1,4 @@
+import {retainMembership} from './creator-membership.mjs';
 import { reviewer } from './campaigns.mjs';
 import { one } from './records.mjs';
 import { text, https, list, choice, integer, yes, invalid, requireThat, uuid } from './validation.mjs';
@@ -11,7 +12,8 @@ export async function ownProfile(tx,actor){
   reviewer(actor);
   const row=await one(tx,`SELECT a.nickname,p.preferences,p.muted_groups,p.activity_restricted,p.revision
     FROM accounts a LEFT JOIN reviewer_profiles p ON p.account_id=a.id WHERE a.id=$1`,[actor.id]);
-  return {...defaultProfile,...row.preferences,nickname:row.nickname,revision:row.revision,
+  const {_creator,...visible}=row.preferences??{};
+  return {...defaultProfile,...visible,nickname:row.nickname,revision:row.revision,
     muted:row.muted_groups??[],restricted:row.activity_restricted??false};
 }
 export async function saveProfile(tx,actor,b){
@@ -28,13 +30,14 @@ export async function saveProfile(tx,actor,b){
     links,share:yes(b.share,'share')};
   // Creating a profile and editing a known revision are different operations.
   // Never interpret a stale update as an insert on the currently signed-in member.
+  const stored={...preferences,...await retainMembership(tx,actor.id,links)};
   const saved=b.revision!=null
     ? await tx.query(`UPDATE reviewer_profiles SET preferences=$2, revision=gen_random_uuid()
-        WHERE account_id=$1 AND revision=$3 RETURNING revision`,[actor.id,preferences,uuid(b.revision,'revision')])
+        WHERE account_id=$1 AND revision=$3 RETURNING revision`,[actor.id,stored,uuid(b.revision,'revision')])
     // An operator may have created a restriction-only row before onboarding.
     : await tx.query(`INSERT INTO reviewer_profiles(account_id,preferences) VALUES($1,$2)
         ON CONFLICT(account_id) DO UPDATE SET preferences=excluded.preferences, revision=gen_random_uuid()
-        WHERE reviewer_profiles.preferences='{}'::jsonb RETURNING revision`,[actor.id,preferences]);
+        WHERE reviewer_profiles.preferences='{}'::jsonb RETURNING revision`,[actor.id,stored]);
   requireThat(saved.rows.length,'다른 화면에서 프로필을 수정했어요. 새로고침한 뒤 다시 편집해 주세요.',409,'PROFILE_CHANGED');
   await tx.query('UPDATE accounts SET nickname=$2 WHERE id=$1',[actor.id,nickname]);
   return {...preferences,nickname,revision:saved.rows[0].revision};
