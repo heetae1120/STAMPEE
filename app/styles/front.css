@@ -48,19 +48,22 @@
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   gap: var(--s-7);
-  height: 144px;
+  height: 288px;
   padding-inline: var(--edge);
   background: var(--pink);
 }
 .front-intro { padding-top: var(--s-4) }
 .front-intro h1 {
-  font: 900 48px/1.08 var(--f-body);
+  font: 900 96px/1 var(--f-body);
+  width: 3.1em;
+  word-break: keep-all;
   letter-spacing: .018em;
   -webkit-text-stroke: .016em;
 }
 .front-intro .atlas-link {
   gap: var(--s-1);
-  margin-top: var(--s-2);
+  margin-top: var(--s-4);
+  font-size: var(--fs-18);
   align-items: start;
   line-height: 1.5;
   text-decoration: underline;
@@ -80,7 +83,7 @@
 .atlas-strip::after { content: none }
 .atlas-strip .atlas-guide {
   position: relative; inset: auto; translate: none;
-  width: clamp(40px, 6cqw, 60px); flex: none; rotate: -6deg;
+  width: clamp(40px, 9cqw, 88px); flex: none; rotate: -6deg;
 }
 .atlas-strip .atlas-next {
   display: none; width: var(--tap); height: var(--tap); flex: none;
@@ -88,6 +91,7 @@
 }
 .atlas-trail {
   --shown: 6;
+  --rise: 84px;
   position: relative;
   display: flex;
   flex: 1;
@@ -102,9 +106,12 @@
   flex: 0 0 calc(100% / var(--shown)); min-width: 0; gap: 0;
   height: 100%; text-decoration: none; scroll-snap-align: start;
 }
-.atlas-trail .atlas-stop .island { width: min(92%, 128px); max-height: none }
+/* Stagger the artwork along the route without shrinking the link targets. */
+.atlas-trail .atlas-stop:nth-of-type(odd) { padding-bottom: var(--rise) }
+.atlas-trail .atlas-stop:nth-of-type(even) { padding-top: var(--rise) }
+.atlas-trail .atlas-stop .island { width: min(100%, 176px); max-height: none }
 .atlas-trail .atlas-stop:has(.island) .atlas-label {
-  margin-top: -8px; padding: 0 var(--s-2); font-size: var(--fs-13);
+  margin-top: -8px; padding: 2px var(--s-2); font-size: var(--fs-14);
   gap: var(--s-1); line-height: 1.6;
 }
 .atlas-trail .atlas-label b { font-size: var(--fs-12) }
@@ -120,7 +127,7 @@
 @container (width < 572px) { .atlas-trail { --shown: 4 } }
 @container (width < 472px) { .atlas-trail { --shown: 3 } }
 @container (width < 374px) { .atlas-trail { --shown: 2 } }
-@container (width < 276px) { .atlas-trail { --shown: 1 } }
+@container (width < 306px) { .atlas-trail { --shown: 1; --rise: 0px } }
 @media (prefers-reduced-motion: no-preference) {
   .atlas-trail { scroll-behavior: smooth }
 }
@@ -236,18 +243,17 @@
   .front-bar { font-size: var(--fs-14); column-gap: var(--s-2) }
   .front-logo { width: clamp(120px, 36vw, 156px) }
   .front-bar nav { gap: var(--s-2); justify-content: space-between }
-  .front-banner { height: clamp(100px, 22vw, 132px) }
-  .front-intro h1 { font-size: clamp(24px, 7.5vw, 40px) }
-  .front-intro a { font-size: var(--fs-14) }
-  .front-banner { gap: var(--s-2) }
+  .front-banner { height: clamp(200px, 44vw, 264px); gap: var(--s-2) }
+  .front-intro h1 { width: 2.8em; font-size: clamp(48px, 15vw, 80px) }
+  .front-intro .atlas-link { font-size: var(--fs-14); margin-top: var(--s-3) }
   .atlas-strip { margin-right: -12px }
   .front-intro { padding-top: var(--s-2) }
-  .atlas-trail .atlas-stop .island { width: min(100%, 88px) }
+  .atlas-trail .atlas-stop .island { width: min(100%, 32vw) }
   .front-end { flex-direction: column-reverse; gap: var(--s-2); padding-block: var(--s-4) }
   .front-end > a { margin-inline: auto }
 }
 @media (max-width: 359px) {
-  .front-banner { gap: var(--s-1) }
+  .front-banner { gap: 0 }
   .front-logo { width: 112px }
   .front-bar { font-size: var(--fs-13); column-gap: var(--s-1) }
   .front-bar nav { gap: var(--s-1) }

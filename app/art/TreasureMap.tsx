@@ -59,7 +59,7 @@ export function TreasureMap({ counts = {}, selected, onSelect, onMascot, strip, 
     {guide}
     <div className="atlas-trail" ref={trail}>
       <svg className="atlas-track" viewBox="0 0 960 144" fill="none" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 85 Q85 8 174 59 T340 72 T492 61 T644 61 T802 64 T960 38"
+        <path d="M0 72 Q80 18 160 66 T320 66 T480 66 T640 66 T800 66 T960 66"
           stroke="currentColor" strokeWidth="2.5" strokeDasharray="6 6" vectorEffect="non-scaling-stroke"/>
       </svg>
       {stops}
