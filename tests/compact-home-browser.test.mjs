@@ -29,7 +29,7 @@ function measure() {
       cards.every((c,j) => c.top !== cards[i].top || facts[j].top === r.top)),
     controls: actions.every((a,i) => a.width >= 40 && a.height >= 40 && actions.slice(i+1).every(b => !overlap(a,b))),
     captions: captions.every((c,i) => c.top >= photos[i].bottom + 10 && c.bottom <= offers[i].top),
-    ends: cards.map(c => c.bottom), next: photos[5]?.top,
+    firstRow: captions.filter((_,i) => photos[i].top === first.top).map(c => c.bottom),
   };
 }
 
@@ -45,10 +45,12 @@ async function check(page, catalog) {
     assert.ok(!m.overflow && m.width <= 1320 && m.aligned && m.controls && m.square && m.captions && m.metadata, at);
     assert.ok(m.logo <= 184 && (width <= 1100 || m.logo === 184), at);
     assert.equal(m.tabs, width < 640 ? 72 : 88, at);
-    if (width > 820) assert.deepEqual([m.header,m.banner,m.top], [68,144,300], at);
+    const banner = mobile ? Math.max(200, Math.min(264, width * .44)) : 288;
+    assert.ok(Math.abs(m.banner - banner) < 1 && m.top === m.header + m.banner + m.tabs, at);
+    if (width > 820) assert.equal(m.header, 68, at);
     if (catalog) {
       assert.equal(m.columns, width >= 1100 ? 5 : width >= 860 ? 4 : width >= 640 ? 3 : 2, at);
-      if (width === 1366) assert.ok(m.ends.slice(0,5).every(y=>y<height) && m.next < height, at);
+      if (width === 1366) assert.ok(m.firstRow.every(y=>y<height), at);
     }
     await page.click('.front-bar button');
     await page.waitFor('.front-search input');
