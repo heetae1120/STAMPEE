@@ -800,12 +800,12 @@ test('Existing brand entry and Premier review keep their authentication and role
   await click('.biz-empty a[href="/business/brands"]');
   await waitFor('.biz-main form input[name=name]');
   await fill('.biz-main form input[name=name]','첫 브랜드');
-  await click('.biz-main form button');
+  await click('.biz-main form > button.btn-primary');
   await until(()=>evaluate('document.querySelector(".biz-main details summary")?.textContent.includes("첫 브랜드")'),'first brand');
   await go('/business/venues');await waitFor('input[name=latitude]');
   for(const [key,value] of Object.entries({name:'가상 매장',address:'가상 주소',region:'서울',latitude:'37.5',longitude:'127.0',hours:'11:00–18:00'}))
     await fill('input[name='+key+']',value);
-  await click('.biz-main form button');
+  await click('.biz-main form > button.btn-primary');
   await until(()=>evaluate('document.querySelector(".biz-main details summary")?.textContent.includes("가상 매장")'),'first venue');
   await go(path);await waitFor('.biz-wizard');
   await fill('select[name=venue_id]',await evaluate('document.querySelector("select[name=venue_id]").options[1].value'));
