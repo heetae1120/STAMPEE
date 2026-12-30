@@ -140,7 +140,7 @@ export function EditionHeader({account}:{account:ReactNode}) {
           <button aria-label="체험단 검색"><Icon name="search"/></button>
         </form>
         <div className="ed-tools">
-          <Link to="/experiences?view=map" aria-label="내 주변"><Icon name="pin"/><span>내 주변</span></Link>
+          <Link to="/experiences?view=map&region=near" aria-label="내 주변"><Icon name="pin"/><span>내 주변</span></Link>
           <button type="button" className="ed-saved" onClick={()=>setShowSaved(true)} aria-label={'찜한 체험단 '+saved.length+'개'}>
             <Icon name="heart"/>{!!saved.length&&<b>{saved.length}</b>}
           </button>

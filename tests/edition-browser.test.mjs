@@ -23,8 +23,23 @@ for(const width of [1440,390,320])test('Development home · editorial discovery 
   const origin='http://127.0.0.1:'+server.address().port;
   const {cdp,open,evaluate,click,waitFor,has,widthFits,exceptions}=await chromium(t,null,{origin,mount:''});
   await cdp('Emulation.setDeviceMetricsOverride',{width,height:width<600?844:1000,deviceScaleFactor:1,mobile:width<600});
-  // Exercise both map routes offline without requesting a third-party SDK.
-  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:'window.STAMPY_MAP_CONFIG = {}'});
+  // Exercise the SDK-unavailable path and browser location consent entirely offline.
+  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
+    window.STAMPY_MAP_CONFIG = {};
+    window.testGeo = {calls:0, mode:'denied'};
+    Object.defineProperty(navigator,'permissions',{value:{query:async()=>({state:'prompt'})}});
+    Object.defineProperty(navigator,'geolocation',{value:{
+      getCurrentPosition(success,failure){
+        window.testGeo.calls++;
+        const mode=window.testGeo.mode;
+        queueMicrotask(()=>{
+          if(mode==='denied')return failure({code:1,PERMISSION_DENIED:1});
+          const [latitude,longitude]=mode==='busan'?[35.1595,129.0604]:[37.54811,127.0456544];
+          success({coords:{latitude,longitude,accuracy:50},timestamp:Date.now()});
+        });
+      }
+    }});
+  `});
   await open('/');
   await waitFor('.ed-hero .ed-slide');
   await waitFor('.front-card');
@@ -40,35 +55,33 @@ for(const width of [1440,390,320])test('Development home · editorial discovery 
   await click('.ed-prev');
   await until(async()=>await slide()===first,'return to the initial editorial');
 
-  const pins=()=>evaluate('document.querySelectorAll(".ed-local .ed-place[data-id]").length');
-  assert.equal(await pins(),8);
-  const targets=await evaluate(`Array.from(document.querySelectorAll('.ed-place'),pin=>{
-    const rect=pin.getBoundingClientRect();
-    return {x:rect.left+rect.width/2,y:rect.top+rect.height/2,id:pin.dataset.id,name:pin.title};
-  })`);
-  for(const {x,y,id,name} of targets){
-    for(const type of ['mousePressed','mouseReleased'])
-      await cdp('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
-    await waitFor('.ed-place[data-id="'+id+'"][aria-pressed="true"]');
-    assert.equal(await evaluate('document.querySelector(".ed-local-detail strong").textContent'),name);
-  }
+  const venues=()=>evaluate('document.querySelectorAll(".ed-map-list button[data-id]").length');
+  const mapUrl=async()=>new URL(await evaluate('document.querySelector(".ed-local-all").href'));
+  const selectedName=()=>evaluate('document.querySelector(".ed-local-detail strong")?.textContent');
+  await waitFor('.ed-map-list');
+  await until(async()=>await venues()===10,'Seongdong listings remain available without the SDK');
+  assert.equal(await evaluate('window.testGeo.calls'),0,'do not prompt on arrival');
   for(const type of ['restaurant','all','cafe']){
     await click('.ed-local-filter button[data-type="'+type+'"]');
-    await until(async()=>await pins()===(type==='all'?8:4),'show '+type+' map pins');
-    const map=new URL(await evaluate('document.querySelector(".ed-local-all").href'));
+    await until(async()=>await venues()===(type==='all'?10:5),'show '+type+' listings');
+    const map=await mapUrl();
     assert.equal(map.searchParams.get('district'),'성동구');
     assert.equal(map.searchParams.get('view'),'map');
     assert.equal(map.searchParams.get('type')??'all',type);
     assert(await widthFits(),'filtered map fits the viewport');
   }
+  const before=await selectedName();
   const {id,label}=await evaluate(`(() => {
-    const pin=document.querySelector('.ed-place[aria-pressed="false"]');
-    return {id:pin.dataset.id,label:pin.getAttribute('aria-label')};
+    const previous=document.querySelector('.ed-local-detail strong').textContent;
+    const row=Array.from(document.querySelectorAll('.ed-map-list button[data-id]'))
+      .find(button=>!button.getAttribute('aria-label').includes(previous));
+    return {id:row.dataset.id,label:row.getAttribute('aria-label')};
   })()`);
-  await click('.ed-place[aria-pressed="false"]');
-  await waitFor('.ed-place[data-id="'+id+'"][aria-pressed="true"]');
+  await click('.ed-map-list button[data-id="'+id+'"]');
+  await until(async()=>await selectedName()!==before,'switch the selected venue');
   const name=new URL(await evaluate('document.querySelector(".ed-local-detail").href')).searchParams.get('visit');
-  assert(name&&label.includes(name),'detail link matches the selected map pin');
+  assert.equal(name,await selectedName());
+  assert(name&&label.includes(name),'detail link matches the selected venue');
   await click('.ed-local-detail');
   await waitFor('.visit-preview h1');
   assert.equal(await evaluate('new URLSearchParams(location.search).get("visit")'),name);
@@ -81,6 +94,39 @@ for(const width of [1440,390,320])test('Development home · editorial discovery 
   await evaluate('history.back()');
   await waitFor('.ed-local');
   assert.equal(await evaluate('location.pathname'),'/');
+
+  await click('.ed-locate');
+  await until(()=>evaluate('window.testGeo.calls===1 && /권한|허용|차단/.test(document.querySelector(".ed-local").innerText)'),'explain location denial');
+  await evaluate(`(() => {
+    const district=document.querySelector('select.ed-district, .ed-district select');
+    district.value='마포구';
+    district.dispatchEvent(new Event('change',{bubbles:true}));
+  })()`);
+  await until(async()=>(await mapUrl()).searchParams.get('district')==='마포구' && await venues()===10,'switch districts manually after denial');
+  assert.equal(await evaluate('window.testGeo.calls'),1,'switching districts must not ask for location');
+
+  for(const mode of ['busan','seongsu']){
+    await cdp('Page.reload');
+    await until(()=>evaluate('window.testGeo?.calls===0 && !!document.querySelector(".ed-locate")'),'fresh location session');
+    await evaluate('window.testGeo.mode='+JSON.stringify(mode));
+    await click('.ed-locate');
+    if(mode==='busan'){
+      await waitFor('.ed-local-empty');
+      assert.equal(await venues(),0,'no Seoul venues presented as nearby in Busan');
+      assert.equal(await has('.ed-local-detail'),false);
+    }else{
+      await until(async()=>(await mapUrl()).searchParams.get('region')==='near' && await selectedName()==='블루보틀 성수 카페','nearest venue becomes the selected detail');
+      assert.equal((await mapUrl()).searchParams.has('district'),false);
+      const urls=await evaluate('Array.from(document.querySelectorAll(".ed-local a[href]"),a=>a.href).concat(location.href)');
+      for(const url of urls)assert.doesNotMatch(decodeURIComponent(url),/37\.548|127\.04[56]|[?&](lat|lng|latitude|longitude)=/i);
+      await click('.ed-local-all');
+      await waitFor('.xmap-page');
+      await until(()=>evaluate('document.querySelector(".xmap-list li .xprev-name")?.textContent==="블루보틀 성수 카페"'),'full map starts with closest venue');
+      await evaluate('history.back()');
+      await waitFor('.ed-local');
+    }
+    assert(await widthFits(),mode+' location result fits the viewport');
+  }
 
   const count=()=>evaluate('document.querySelectorAll(".ed-grid > li").length');
   assert.equal(await count(),5);

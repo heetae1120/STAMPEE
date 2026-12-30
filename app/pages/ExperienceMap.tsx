@@ -23,6 +23,7 @@ export default function ExperienceMap() {
   const district = pages ? query.get('district') ?? '' : '';
   const reviewedOnly = pages && status === 'all' && query.get('reviews') === '5000';
   const region = query.get('region') ?? 'all';
+  const nearbyEntry = __STAMPEE_EDITORIAL__ && region === 'near';
   const vcat = (query.get('type') ?? 'all') as VenueCategory | 'all';
   const demo = pages || query.get('demo') === '1';
   const [text, setText] = useState(q);
@@ -53,8 +54,8 @@ export default function ExperienceMap() {
 
   const params: MapQuery = useMemo(() => ({
     q, status, district, reviewedOnly, examples: pages ? examples : undefined, category: vcat, demo, near: near ?? undefined,
-    region: region === 'near' && !near ? 'all' : region, bounds: bounds ?? undefined,
-  }), [q, status, district, reviewedOnly, vcat, demo, near, region, bounds]);
+    region: !nearbyEntry && region === 'near' && !near ? 'all' : region, bounds: bounds ?? undefined,
+  }), [q, status, district, reviewedOnly, vcat, demo, near, region, bounds, nearbyEntry]);
   // Keep the fit key with its results while the next query is pending.
   const res = useAsync(async () => ({
     ...await listMapExperiences(params),
@@ -89,20 +90,35 @@ export default function ExperienceMap() {
     else mapRef.current?.scrollIntoView({ block: 'center' });
   };
 
-  const locate = () => {
-    if (!('geolocation' in navigator)) { toast('이 브라우저는 위치 확인을 지원하지 않아요'); return; }
+  const locate = (active = () => true) => {
+    const fail = (message: string) => {
+      if (!active()) return;
+      setLocating(false);
+      toast(message);
+      if (nearbyEntry && !near) set({region:'all'});
+    };
+    if (!navigator.geolocation) { fail('이 브라우저는 위치 확인을 지원하지 않아요'); return; }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       pos => {
+        if (!active()) return;
         setLocating(false);
         // Rounded and kept only in memory for this screen.
         setNear({ lat: Math.round(pos.coords.latitude * 1000) / 1000, lng: Math.round(pos.coords.longitude * 1000) / 1000 });
-        set({ region: 'near' });
+        if (!nearbyEntry) set(__STAMPEE_EDITORIAL__ ? {region:'near', district:''} : { region: 'near' });
       },
-      err => { setLocating(false); toast(err.code === 1 ? '위치 권한이 없어 내 주변 검색을 할 수 없어요. 지역을 직접 골라 주세요.' : '현재 위치를 확인하지 못했어요'); },
+      err => fail(err.code === 1 ? '위치 권한이 없어 내 주변 검색을 할 수 없어요. 지역을 직접 골라 주세요.' : '현재 위치를 확인하지 못했어요'),
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
     );
   };
+
+  // The homepage passes only the search mode. Never transmit coordinates in a URL.
+  useEffect(() => {
+    if (!nearbyEntry || near) return;
+    let active = true;
+    locate(() => active);
+    return () => { active = false; setLocating(false); };
+  }, [nearbyEntry, near]);
 
   const ref = bounds ?? baseline.current;
   const moved = !!viewBounds && !!ref && viewBounds.some((v, i) => Math.abs(v - ref[i]) > 1e-4);
@@ -118,7 +134,7 @@ export default function ExperienceMap() {
             <input className="input" type="search" value={text} onChange={e => setText(e.target.value)} placeholder="매장명, 지역, 브랜드, 체험단" />
           </label>
           <div className="xmap-row">
-            <button className="btn btn-sm" onClick={locate} disabled={locating} aria-pressed={region === 'near'}>{locating ? '위치 확인 중…' : '내 주변'}</button>
+            <button className="btn btn-sm" onClick={() => locate()} disabled={locating} aria-pressed={region === 'near'}>{locating ? '위치 확인 중…' : '내 주변'}</button>
             <label className="sr-only" htmlFor="xmap-region">지역</label>
             <select id="xmap-region" className="select select-sm" value={region} onChange={e => { if (e.target.value === 'near') locate(); else set({ region: e.target.value }); }}>
               <option value="all">전체 지역</option>

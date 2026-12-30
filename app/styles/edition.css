@@ -195,60 +195,74 @@
   .ed-copy small { font-size:var(--fs-12) }
 }
 
-/* Seongsu walk. Labels and hit areas stay at reading size on narrow screens. */
-.ed-local { display:grid; min-width:0; grid-template-rows:1fr auto; height:clamp(308px,25.9vw,391px); container-type:inline-size }
-.ed-geography { position:relative; min-height:0; isolation:isolate; background:var(--cream); overflow:hidden }
-.ed-plan,.ed-locations { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
-.ed-locations g { pointer-events:visiblePainted; cursor:pointer }
-.ed-labels span { position:absolute; transform:translate(-50%,-50%); font-size:var(--fs-13); font-weight:760; color:var(--ink-2); white-space:nowrap; text-shadow:1px 1px 0 white,-1px -1px 0 white,1px -1px 0 white,-1px 1px 0 white }
-.ed-labels span:nth-child(4) { color:var(--ok-ink) }
-.ed-labels span:last-child { font-size:var(--fs-16); color:var(--ink-3); letter-spacing:.15em }
-.ed-mapbar { position:absolute; inset:var(--s-3) var(--s-3) auto; display:flex; gap:var(--s-2); align-items:center; z-index:1 }
-.ed-mapbar h2,.ed-local-filter,.ed-local-all { min-height:var(--tap); display:flex; align-items:center; background:var(--ivory); color:var(--ink) }
-.ed-mapbar h2 { font-size:var(--fs-18); font-weight:820; letter-spacing:-.05em; color:var(--ivory); background:var(--ink); padding-inline:var(--s-4) }
-.ed-local-filter { font-size:var(--fs-14); font-weight:680 }
-.ed-local-filter button { min-width:var(--s-7); position:relative }
-.ed-local-filter button[aria-pressed=true] { font-weight:850; color:var(--grape-d) }
+/* NAVER Dynamic Map on the development cover. Controls live outside the SDK canvas. */
+.ed-local { display:flex; flex-direction:column; height:clamp(326px,26.4vw,400px); min-width:0; container-type:inline-size }
+.ed-mapbar { display:flex; align-items:center; gap:var(--s-2); margin-bottom:var(--s-2); white-space:nowrap }
+.ed-mapbar .ed-locate,.ed-mapbar .ed-district,.ed-local-all { display:flex; align-items:center; justify-content:center; min-height:var(--tap); font-size:var(--fs-14); font-weight:690; gap:var(--s-1) }
+.ed-mapbar .ed-locate { background:var(--ink); color:white; padding-inline:var(--s-3) }
+.ed-mapbar .ed-locate[aria-pressed=true] { background:var(--grape) }
+.ed-mapbar .ed-district { padding-inline:var(--s-2); border:1px solid var(--field-line); border-radius:0; color:var(--ink); background:white; cursor:pointer; width:108px }
+.ed-local-filter { display:flex; font-size:var(--fs-14); font-weight:680 }
+.ed-local-filter button { min-width:48px; position:relative }
+.ed-local-filter button[aria-pressed=true] { font-weight:820; color:var(--grape-d) }
 .ed-local-filter button[aria-pressed=true]::after { content:""; position:absolute; inset:auto 24% 4px; height:2px; background:currentColor }
-.ed-local-all { margin-left:auto; padding-inline:var(--s-3); justify-content:center; gap:var(--s-1); font-size:var(--fs-14); font-weight:710 }
+.ed-local-all { margin-left:auto; min-width:var(--tap) }
 .ed-local-all:hover,.ed-local-filter button:hover { background:var(--lav-l) }
-.ed-home button.ed-place { position:absolute; display:grid; place-items:center; transform:translate(-50%,-50%); color:white; isolation:isolate; width:44px; height:44px; border-radius:50% }
-.ed-place::before { content:""; position:absolute; inset:var(--s-1); background:var(--ink); border-radius:50%; border:2px solid white; z-index:-1; transition:transform var(--dur-1) var(--ease-out) }
-.ed-place[aria-pressed=true]::before { background:var(--grape); inset:0; outline:5px solid rgb(20 62 255 / .15) }
-.ed-place:hover::before { transform:scale(1.08) }
-.ed-attribution { position:absolute; left:0; bottom:0; background:rgb(255 255 255 / .9); color:var(--ink-2); font-size:var(--fs-12); padding:0 var(--s-1) }
-.ed-local-detail { display:flex; align-items:center; gap:var(--s-3); padding:var(--s-3) var(--s-1) 0; color:var(--ink); min-width:0 }
+.ed-location-message { color:var(--warn-ink); background:var(--warn-l); padding:var(--s-1) var(--s-2); font-size:var(--fs-13) }
+.ed-geography { position:relative; flex:1; min-height:0; isolation:isolate; background:var(--cream); overflow:hidden }
+.ed-live-map,.ed-map-canvas,.ed-live-map>[role=status],.ed-map-list { position:absolute; inset:0; width:100%; height:100% }
+.ed-live-map { isolation:isolate }
+.ed-live-map>[role=status] { display:grid; place-items:center; font-size:var(--fs-14); color:var(--ink-2) }
+.ed-map-canvas img { max-width:none; max-height:none }
+.ed-home button.ed-nav-pin { display:grid; place-items:center; width:40px; height:40px; position:relative; isolation:isolate; padding-bottom:var(--s-1); color:white; font:760 14px var(--f-body) }
+.ed-nav-pin::before { content:""; position:absolute; z-index:-1; bottom:7px; width:31px; height:31px; background:var(--ink); border-radius:50% 50% 1px 50%; border:2px solid white; transform:rotate(45deg) }
+.ed-nav-pin[aria-pressed=true]::before,.ed-nav-pin:hover::before { background:var(--grape); width:35px; height:35px }
+.ed-me { display:block; width:18px; height:18px; border-radius:50%; border:3px solid white; background:var(--grape); box-shadow:0 0 0 7px rgb(20 62 255 / .22) }
+.ed-geography button.ed-view-list { position:absolute; top:var(--s-2); left:var(--s-2); font-size:var(--fs-13); font-weight:720; padding:0 var(--s-3); background:white; border:1px solid var(--line) }
+.ed-map-list { background:var(--cream); overflow:auto; scrollbar-width:thin }
+.ed-map-hint,.ed-map-list button[data-id] { display:flex; align-items:center; gap:var(--s-2); padding-inline:var(--s-3); font-size:var(--fs-14); font-weight:680; min-height:40px; width:100%; text-align:left; border-bottom:1px solid var(--paper-line) }
+.ed-map-hint { position:sticky; top:0; justify-content:space-between; background:var(--cream); color:var(--ink-3); font-size:var(--fs-13); font-weight:540 }
+.ed-map-hint a,.ed-map-hint button { white-space:nowrap; color:var(--grape-d); font-weight:720; display:flex; align-items:center; min-height:var(--tap) }
+.ed-map-list button[data-id] { background:white; min-height:44px }
+.ed-map-list button[data-id]:hover,.ed-map-list button[data-id][aria-pressed=true] { background:var(--lav-l); color:var(--grape-d) }
+.ed-map-list button b { display:grid; place-items:center; width:24px; height:24px; flex:none; color:white; background:var(--ink); border-radius:50%; font-size:var(--fs-12) }
+.ed-map-list button[aria-pressed=true] b { background:var(--grape) }
+.ed-map-list button span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.ed-map-list button small { margin-left:auto; white-space:nowrap; font-weight:540; font-size:var(--fs-13) }
+.ed-chosen,.ed-local-detail,.ed-venue,.ed-map-steps { display:flex; align-items:center; min-width:0; gap:var(--s-2) }
+.ed-chosen { padding-top:var(--s-3); gap:var(--s-4) }
+.ed-local-detail { flex:1; color:var(--ink) }
 .ed-local-detail>span:first-child { min-width:0 }
-.ed-venue { display:flex; gap:var(--s-2); align-items:center }
 .ed-local-detail strong,.ed-local-detail small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
-.ed-local-detail strong { font-size:clamp(19px,1.75vw,26px); font-weight:830; letter-spacing:-.045em; line-height:1.22 }
+.ed-local-detail strong { font-size:clamp(19px,1.6vw,24px); font-weight:830; letter-spacing:-.045em; line-height:1.22 }
 .ed-local-detail small { margin-top:var(--s-1); color:var(--ink-2); font-size:var(--fs-14) }
-.ed-local-detail b { margin-left:auto; display:flex; align-items:center; gap:var(--s-2); min-height:var(--tap); font-size:var(--fs-16); white-space:nowrap }
-.ed-local-detail b span { font-size:var(--fs-21) }
-.ed-local-detail:hover b { color:var(--grape-d) }
+.ed-local-detail>b { margin-left:auto; display:flex; align-items:center; gap:var(--s-2); min-height:var(--tap); font-size:var(--fs-14); white-space:nowrap }
+.ed-local-detail>b span { font-size:var(--fs-21) }
+.ed-local-detail:hover>b,.ed-local-detail small b { color:var(--grape-d) }
 .ed-example { font-size:var(--fs-12); font-weight:620; color:var(--ink-3); padding:0 var(--s-1); border:1px solid var(--line); white-space:nowrap }
-@media (max-width:799px) {
-  .ed-local { height:clamp(304px,53vw,368px) }
-}
-@container (max-width:490px) {
-  .ed-mapbar { inset:var(--s-2) var(--s-2) auto; gap:var(--s-1) }
-  .ed-mapbar h2 { font-size:var(--fs-16); padding:0 var(--s-2) }
-  .ed-local-filter,.ed-local-all { font-size:var(--fs-13) }
+.ed-map-steps { flex:none; gap:0; font-size:var(--fs-13); font-weight:650; font-variant-numeric:tabular-nums }
+.ed-map-steps button { font-size:26px; line-height:1; padding-bottom:4px }
+.ed-map-steps button:hover { background:var(--cream) }
+.ed-local-empty { padding:var(--s-3) var(--s-1); font-size:var(--fs-14); font-weight:640 }
+@media(max-width:799px) { .ed-local { height:clamp(330px,56vw,380px) } }
+@container (max-width:505px) {
+  .ed-mapbar { gap:var(--s-1) }
+  .ed-mapbar .ed-locate,.ed-mapbar .ed-district,.ed-local-filter { font-size:var(--fs-13) }
+  .ed-mapbar .ed-district { width:90px; padding-inline:var(--s-1) }
+  .ed-mapbar .ed-locate { padding-inline:var(--s-2) }
   .ed-local-filter button { min-width:var(--tap) }
-  .ed-local-all { padding-inline:var(--s-2); min-width:var(--tap) }
-  .ed-labels span { font-size:var(--fs-12) }
-  .ed-labels span:nth-child(4) { margin-left:var(--s-2) }
-  .ed-labels span:last-child { font-size:var(--fs-13); letter-spacing:0 }
-  .ed-home button.ed-place { width:40px; height:40px }
-  .ed-place svg { width:17px }
-  .ed-local-detail { gap:var(--s-2); padding-inline:0 }
+  .ed-local-all span,.ed-local-detail>b { display:none }
   .ed-local-detail strong { font-size:var(--fs-18) }
   .ed-local-detail small { font-size:var(--fs-13) }
-  .ed-local-detail b { gap:var(--s-1); font-size:var(--fs-14) }
+  .ed-chosen { gap:var(--s-1) }
+  .ed-venue::after { content:"›"; font-size:var(--fs-18) }
+  .ed-map-steps span { display:none }
+  .ed-map-hint { font-size:var(--fs-12); gap:var(--s-1); padding-inline:var(--s-2) }
 }
-@container (max-width:346px) {
-  .ed-local-all span { display:none }
-  .ed-mapbar h2 { font-size:var(--fs-14) }
+@container (max-width:345px) {
+  .ed-mapbar { gap:0 }
+  .ed-mapbar .ed-district { width:79px; font-size:var(--fs-12); padding-inline:0 }
+  .ed-mapbar .ed-locate svg { display:none }
   .ed-local-detail strong { font-size:var(--fs-16) }
-  .ed-local-detail b { font-size:var(--fs-13) }
+  .ed-local-filter { font-size:var(--fs-12) }
 }
