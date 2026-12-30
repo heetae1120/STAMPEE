@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { Related } from '../components/Related';
+import { RelatedPlaces } from '../components/map/RelatedPlaces';
 import { examples, visitUrl } from '../data/seoul-map';
 import { venueCategoryLabel } from '../data/catalog';
 import { NaverExperienceMap } from '../components/map/NaverExperienceMap';
@@ -50,6 +52,7 @@ export default function VisitPreview() {
         <h1 className="h2" ref={title} tabIndex={-1}>{venue.name} 방문 체험단</h1>
         <p className="notice small"><span><b>테스트용 공고</b> · 실제 매장과 제휴하거나 신청을 받지 않습니다.</span></p>
         <dl className="facts">
+          <div><dt>모집 일정</dt><dd>미정</dd></div>
           <div><dt>모집 인원</dt><dd><b>{example.quota}명</b> (예시)</dd></div>
           <div><dt>매장 주소</dt><dd>{venue.address}</dd></div>
           <div><dt>리뷰 채널</dt><dd>블로그 또는 인스타그램</dd></div>
@@ -59,5 +62,8 @@ export default function VisitPreview() {
         <Link className="btn btn-primary" to={fromList ? '/experiences/?view=map&q=' + encodeURIComponent(venue.name) : back}>{fromList ? '지도에서 매장 보기' : '지도에서 더 찾아보기'}</Link>
       </aside>
     </div>
+    <Related key={venue.id} items={{posts:[],campaigns:[]}} places={<RelatedPlaces venue={venue}/>}
+      guides={[{title:venue.name+' 방문 전에 확인할 것',mark:<VisitMark venue={venue}/>,
+        text:venue.address+'의 영업시간과 휴무일을 지도에서 확인하세요. '+(cafe?'디저트가 나오는 시간과 포장 가능 여부':'주문 마감 시간과 예약 여부')+'도 확인해 두세요. 이 매장은 예시이며 실제 모집은 진행하지 않습니다.'}]}/>
   </div>;
 }

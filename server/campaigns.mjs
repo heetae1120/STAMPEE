@@ -1,3 +1,4 @@
+import {relatedFor} from './related.mjs';
 import {conversion,paused} from './measurement.mjs';
 import {freeEnabled,canOpenFree,canApplyFree} from './free-recruitment.mjs';
 import {permit,canApply} from './commerce/publication.mjs';
@@ -211,5 +212,5 @@ export async function publicDetail(tx,id,actor) {
     else if((await tx.query('SELECT activity_restricted FROM reviewer_profiles WHERE account_id=$1',[actor.id])).rows[0]?.activity_restricted)
       applicationBlock='현재 새 체험단 신청이 제한돼 있어요. 운영자에게 문의해 주세요.';
   }
-  return {...c,applicants,application,applicationBlock,...(tx.vault?await disclosure(tx,c):{})};
+  return {...c,related:await relatedFor(tx,c,publicStates),applicants,application,applicationBlock,...(tx.vault?await disclosure(tx,c):{})};
 }

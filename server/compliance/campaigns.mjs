@@ -1,3 +1,5 @@
+import {linkScope} from '../related.mjs';
+import {publicPost} from '../../app/data/related.ts';
 import {trading} from '../commerce/gateway.mjs';
 import {choice,text,uuid,yes,requireThat} from '../validation.mjs';
 import {one} from '../records.mjs';
@@ -56,6 +58,12 @@ export async function usage({tx,actor,b,m}){
     JOIN review_submissions s ON s.review_id=r.id AND s.revision=r.revision
     WHERE r.id=$1 AND a.reviewer_id=$2 AND r.status='approved' FOR UPDATE OF r`,[uuid(m[1]),actor.id]);
   const grant=yes(b.allowed,'allowed');
+  if (grant && b.scope==='campaign-link') {
+    requireThat(b.agree===true && publicPost(row.content.url),'공개 게시물 링크와 공개 동의를 확인하세요.',422);
+    b={...b,...linkScope};
+  } else if (grant) {
+    requireThat(String(b.purpose??'').trim()!==linkScope.purpose,'리뷰 공개 전용 동의를 이용하세요.',422);
+  }
   if(grant)forbidden(!tx.member.pending.length);
   if(grant)requireThat(typeof b.expires==='string'&&Date.parse(b.expires)>Date.now(),'미래 종료일을 선택하세요.',422);
   await tx.query(`INSERT INTO usage_events(review_id,revision,author_id,campaign_id,allowed,purpose,channel,expires_at,conditions)

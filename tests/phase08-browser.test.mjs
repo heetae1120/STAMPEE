@@ -46,6 +46,11 @@ test('home, discovery, detail and stamp feedback use server data', async t => {
   await until(async () => (await frontIds())[0] === opened[1].id, 'delivery filter');
   await click('.front-card');
   await waitFor('.p2-detail .notice');
+  await waitFor('.p2-detail .campaign-calendar');
+  await click('.cal-key [aria-label^="체험 기간"]');
+  await waitFor('.cal-marks .cal-visit');
+  await waitFor('.related [aria-label="연관 캠페인"]');
+  assert(await widthFits());
   assert.equal(await evaluate('location.pathname.split("/").pop()'), opened[1].id);
 
   // Discovery: the food island's comma list reads as one chip with the island name; other categories are excluded.

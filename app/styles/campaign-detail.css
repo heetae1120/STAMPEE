@@ -1,0 +1,76 @@
+.campaign-calendar {
+  --cal-rule: 1px solid var(--paper-line);
+  color: var(--ink); background: var(--ivory);
+  border-top: var(--cal-rule); font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums; min-width: 0;
+  container-type: inline-size;
+}
+.campaign-calendar button {
+  border: 0; background: none; color: inherit; cursor: pointer; padding: 0;
+  min-height: var(--tap); min-width: var(--tap); font: inherit;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.campaign-calendar button:hover { color: var(--grape); text-decoration: underline }
+.campaign-calendar .cal-toggle { display:flex; width:100%; font-weight:650; margin-top:4px }
+.cal-toggle span { width:7px; height:7px; border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(45deg); margin:-3px 0 0 3px }
+.cal-toggle[aria-expanded=true] span { transform:rotate(225deg); margin-top:4px }
+.cal-nav { display:flex; align-items:center; justify-content:center; gap:10px; font-size:19px }
+.cal-nav strong { font-weight:780; min-width:76px; text-align:center }
+.cal-nav button { font-size:24px }
+.campaign-calendar table { table-layout:fixed; width:100%; border-collapse:collapse; margin:4px 0 }
+.campaign-calendar :is(th,td) { padding:0; border:none; text-align:center; vertical-align:top; background:none }
+.campaign-calendar th { font-size:12px; color:var(--ink-3); font-weight:500; height:24px }
+.campaign-calendar td { height:38px; font-size:13px; font-weight:520 }
+.campaign-calendar td:first-child { color:#bc2544 }
+.campaign-calendar time { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50% }
+.campaign-calendar .cal-other { opacity:.45 }
+.cal-close { background:var(--grape); color:white; font-weight:760 }
+.cal-marks { display:grid; gap:2px; padding-bottom:4px }
+.cal-marks span { height:5px; margin:0 -0.25px }
+.cal-marks span[data-first=true] { margin-left:5px; border-radius:4px 0 0 4px }
+.cal-marks span[data-last=true] { margin-right:5px; border-top-right-radius:4px; border-bottom-right-radius:4px }
+.cal-apply { background:var(--grape) }
+.cal-announce { background:var(--pink) }
+.cal-visit { background:#15947c }
+.cal-due { background:var(--ink) }
+.cal-key { display:flex; justify-content:space-evenly; gap:4px; border-top:var(--cal-rule) }
+.cal-key button { font-size:12px; font-weight:600; gap:4px; white-space:nowrap }
+.cal-key i { width:8px; height:8px; flex:none; border-radius:2px }
+@container (width < 265px) { .cal-key { display:grid; grid-template-columns:1fr 1fr; gap:0 } }
+.detail .apply-panel:has(.campaign-calendar) { position:static; min-width:0 }
+.detail .apply-panel:has(.campaign-calendar) .h2 { font-size:clamp(21px,2vw,25px); line-height:1.3 }
+.p2-detail .campaign-calendar { max-width:440px; margin:12px auto 0 }
+.related { padding:24px 0 48px; text-align:left; font-size:14px; color:var(--ink) }
+.related section { padding:28px 0; border-top:1px solid var(--paper-line) }
+.related header { display:flex; gap:12px; align-items:center; margin:0 0 18px }
+.related h2 { font:740 21px/1.3 var(--f-body); margin:0; letter-spacing:-.04em }
+.related header :is(span,a), .related p { color:var(--ink-3) }
+.related header a { margin-left:auto; display:flex; align-items:center; min-height:40px }
+.related ul { display:grid; list-style:none; grid-template-columns:repeat(4,minmax(0,1fr)); gap:24px 16px; padding:0; margin:0 }
+.related .rel-campaigns { grid-template-columns:repeat(6,minmax(0,1fr)) }
+.related li > :is(a,button) { display:block; text-decoration:none; text-align:left; background:transparent; border:0; font:inherit; color:inherit; width:100%; padding:0; cursor:pointer }
+.related li :is(a,button):hover strong { color:var(--grape); text-decoration:underline }
+.rel-media { display:grid; grid-template:minmax(0,1fr)/minmax(0,1fr); place-items:center; aspect-ratio:1; overflow:hidden; border-radius:10px; background:#f5f5f6; margin-bottom:12px; color:var(--ink-3) }
+.rel-posts .rel-media { aspect-ratio:16/9 }
+.rel-media > img { width:100%; height:100%; object-fit:contain; background:white; mix-blend-mode:multiply }
+.rel-media > img:is([src*="polo-socks"],[src*="granhand-sachet"],[src*="reqm-acone"]) { object-fit:cover }
+.rel-media > img[src*="might-pizza"] { background:black }
+.rel-media .visit-mark { width:auto; height:70%; aspect-ratio:1; font-size:clamp(24px,3vw,38px) }
+.related li :is(strong,small) { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; line-height:1.5; word-break:keep-all }
+.related li strong { font-weight:680; font-size:15px }
+.related small { font-size:13px; color:var(--ink-3); margin-top:4px }
+.related em { display:inline-block; font-style:normal; font-size:12px; margin-top:8px; color:var(--grape-d) }
+@media(max-width:960px) {
+  .related .rel-campaigns { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .related ul { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:600px) {
+  .related .rel-campaigns { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .related ul { column-gap:12px }
+  .related li strong { font-size:14px }
+}
+.detail .apply-panel:has(.campaign-calendar) { gap:6px; padding:clamp(14px,1.4vw,20px) }
+.detail .apply-panel:has(.campaign-calendar) .facts { gap:4px }
+.detail .apply-panel:has(.campaign-calendar) .apply-action {
+  position:static; z-index:auto; padding:0; background:none; border:none; backdrop-filter:none; margin-bottom:8px;
+}

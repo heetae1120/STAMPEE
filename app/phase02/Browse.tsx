@@ -1,4 +1,6 @@
 import { buildingAddress } from '../map/address';
+import { CampaignCalendar } from '../components/CampaignCalendar';
+import { Related } from '../components/Related';
 import {Disclosure} from '../compliance/Campaign';
 
 import type { ReviewerProfile } from '../reviewer/model';
@@ -14,7 +16,7 @@ import { ISLAND_SERVER } from './islands';
 import { NaverExperienceMap } from '../components/map/NaverExperienceMap';
 import type { MapItem } from '../api/demo';
 import { ActionForm,Area,Field,Select } from './forms';
-import { api, label, channels, kinds, categories, timing, timeKeys, displayTime, type Actor,type Campaign,type ChannelKey } from './model';
+import { api, label, channels, kinds, categories, timing, timeKeys, localTime, displayTime, type Actor,type Campaign,type ChannelKey } from './model';
 
 // Why the application form is or is not shown. Every date comes from the campaign record.
 function StateNote({c}:{c:Campaign}){
@@ -92,7 +94,14 @@ export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:A
   <div className="p2-grid">
     <section className="card p2-panel"><h2>제공 상품과 혜택</h2>{d.offer&&<p>{d.offer}</p>}{d.benefit&&<p>{d.benefit}</p>}
     <p className="p2-reward"><StampIcon size={20}/> 스탬프 <b className="num">{c.stamps}</b>개 {sticker&&<>· {sticker.name} 스티커 <Sticker art={sticker.art} size={32}/></>}</p></section>
-    <section className="card p2-panel"><h2>진행 일정</h2><dl className="p2-facts">{timeKeys.map(k=><div key={k}><dt>{timing[k]}</dt><dd>{displayTime(c[k])}</dd></div>)}</dl></section>
+    <section className="card p2-panel"><h2>진행 일정</h2><dl className="p2-facts">{timeKeys.map(k=><div key={k}><dt>{timing[k]}</dt><dd>{displayTime(c[k])}</dd></div>)}</dl>
+      <CampaignCalendar key={c.id} schedule={{
+        start:localTime(c.recruit_start).slice(0,10), end:localTime(c.recruit_end).slice(0,10),
+        announce:localTime(c.announce_at).slice(0,10), due:localTime(c.review_due).slice(0,10),
+        visitStart:localTime(c.experience_start).slice(0,10), visitEnd:localTime(c.experience_end).slice(0,10),
+        excluded:visit?.excludedDays,
+      }}/>
+    </section>
     {visit&&<section className="card p2-panel"><h2>방문 안내</h2><p>{d.venue} · {visit.address}</p>
     <p>{visit.hours} · {visit.reservation?'예약 필요':'예약 불필요'} · 동반 {visit.companions}명까지</p>
     {visit.excludedDays.length>0&&<p>방문 불가 요일 {visit.excludedDays.map(i=>'일월화수목금토'[i]).join(', ')}</p>}
@@ -114,6 +123,7 @@ export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:A
     <label><input type="checkbox" name="agree" required/> 신청 조건과 운영 안내를 확인했어요</label>
    </ActionForm>:__HOSTED__&&actor?<p>체험단 계정에서만 신청할 수 있어요. 해당 계정으로 로그인해 주세요.</p>:__HOSTED__?(document.querySelector('meta[name="stampy-auth"]')?<a className="btn" href={'/login?next='+encodeURIComponent(location.pathname)}>로그인 후 신청</a>:<p>로그인 서비스 준비 중이에요.</p>):<Link to="/campaign-ops">신청에 사용할 개발 리뷰어를 선택해 주세요</Link>}
   </section>}
+  {c.related && <Related key={c.id} items={c.related}/>}
  </article>;
 }
 

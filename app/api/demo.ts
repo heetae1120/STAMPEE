@@ -322,6 +322,16 @@ function submitIn(s: DemoState, user: User, app: Application, form: ReviewForm, 
   return review;
 }
 
+export function showReviewLink(id: string, visible: boolean) {
+  return tx(s => {
+    const user = me(s);
+    const review = s.reviews.find(r => r.id === id && r.userId === user.id && r.status === 'approved');
+    if (!review) throw new ApiError('NOT_FOUND', '승인한 리뷰를 찾을 수 없어요.');
+    review.showLink = visible;
+    return visible;
+  });
+}
+
 export function submitReview(applicationId: string, form: ReviewForm) {
   return tx(s => {
     const user = me(s);
