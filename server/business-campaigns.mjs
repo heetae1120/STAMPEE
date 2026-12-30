@@ -117,7 +117,7 @@ export async function contentCsv(tx,actor,id,query) {
   const rows=applicants.filter(a=>a.content&&a.status==='selected').flatMap(a=>[a.content.url,...a.content.additional].map(url=>
     [campaign.title,tx.vault?'':a.nickname,a.channel,a.review_status,a.submitted_at,a.content.missions.length,campaign.details.mission.length,url]));
   const header=['캠페인','리뷰어','채널','검수 상태','제출일','수행 미션','필수 미션','콘텐츠 URL'];
-  return {filename:'stampy-content-'+id+'.csv',csv:'\uFEFF'+[header,...rows].map(csvRow).join('\r\n')};
+  return {filename:'stampee-content-'+id+'.csv',csv:'\uFEFF'+[header,...rows].map(csvRow).join('\r\n')};
 }
 export async function businessReport(tx,actor,id,format) {
   if(actor.role!=='admin')business(actor);
@@ -135,5 +135,5 @@ export async function businessReport(tx,actor,id,format) {
   const base=[summary.title,campaign.details.brand,campaign.details.venue,summary.state,summary.period.start,summary.period.end,
     summary.publishedAt,summary.completedAt,summary.quota,summary.total,summary.selected,summary.experienced,summary.submitted,summary.approved,metrics.missionRate];
   const rows=summary.content.length?summary.content.map(({channel,url})=>[...base,channel,url]):[[...base,'','']];
-  return {filename:'stampy-'+id+'.csv',csv:'\uFEFF'+[header,...rows].map(csvRow).join('\r\n')};
+  return {filename:'stampee-'+id+'.csv',csv:'\uFEFF'+[header,...rows].map(csvRow).join('\r\n')};
 }

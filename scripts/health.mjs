@@ -17,6 +17,7 @@ export async function healthy(e){
       raw+=chunk;
     }
     const {data}=JSON.parse(raw);
+    if(e.STAMPEE_STANDBY==='true')return data?.status==='ok'&&data.mode==='standby'&&data.database===0;
     return data?.status==='ok'&&data.database===1&&data.mode===e.APP_ENV;
   }catch{return false}
 }

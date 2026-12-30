@@ -110,3 +110,15 @@ test('KR9 · Render 두 프로세스는 같은 격리 설정과 버전에서 수
     if(!value)assert(blueprint.includes('envVarKey: '+key+'\n'),key);
   }
 });
+
+test('custom dev domain still needs the approved staging project, develop branch and exact Render service',async()=>{
+  const host='beta-testing.onrender.com';
+  const e={...target(),APP_BASE_URL:'https://dev.stampee.co.kr',RENDER_GIT_BRANCH:'develop',
+    STAMPEE_DEV_RENDER_HOST:host,RENDER_EXTERNAL_HOSTNAME:host};
+  const check=async patch=>(await inspectRelease({...e,...patch},'web',sha)).issues;
+  assert.deepEqual(await check({}),['INVITATION_RELEASE','EVIDENCE_STORAGE']);
+  assert((await check({APP_BASE_URL:'https://stampee.co.kr'})).includes('BETA_ORIGIN'));
+  assert((await check({RENDER_GIT_BRANCH:'main'})).includes('BRANCH'));
+  assert((await check({STAMPEE_DEV_RENDER_HOST:'other.onrender.com'})).includes('WEB_TARGET'));
+  assert((await check({RENDER_EXTERNAL_HOSTNAME:'other.onrender.com'})).includes('WEB_TARGET'));
+});

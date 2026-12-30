@@ -160,7 +160,8 @@ test('five responsive Korean authentication messages have task, expiry, one-use 
   for(const [template,expiry] of Object.entries({verify:'30분',reset:'15분',change:'30분',admin:'24시간',team:'24시간'})){
     const link='https://site.invalid/confirm#'+template+'='+randomUUID();
     const message=authMessage(template,link);
-    assert(message.subject.startsWith('[STAMPY]'));
+    assert(message.subject.startsWith('[STAMPEE]'));
+    assert(message.html.includes('STAMPEE™'));
     assert(message.html.includes('width=device-width'));
     for(const content of [message.text,message.html]){
       for(const part of [link,expiry,'한 번만'])assert(content.includes(part));

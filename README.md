@@ -1,4 +1,11 @@
-# STAMPY 스탬피
+# STAMPEE 스탬피
+
+## 국내 12단계 · 무료 공개 베타 준비
+
+[실행 및 검증](docs/KR_STAGE_12.md) · [인증 메일과 DNS](docs/KR_STAGE_12_MAIL.md) · [키츠노드 운영 문안](docs/KR_STAGE_12_POLICY_DRAFTS.md) · [소셜 검수 준비](docs/KR_STAGE_12_SOCIAL_REVIEW.md)
+
+공식 주소 https://stampee.co.kr 에는 회원 DB와 분리된 안내 화면이 열립니다. 일반 가입 및 실결제는 꺼져 있습니다. 기존 시험 프로젝트 식별자는 유지합니다.
+
 
 [국내 8.5~11단계 통합 검증](docs/KR_MAIN_INTEGRATION.md) · 무료 모집, 서버 전환 준비, 카카오·네이버 가입, 사업자 인증 및 정책 관리를 `main`에 통합했습니다. 외부 서비스와 운영 배포는 보류 중입니다.
 

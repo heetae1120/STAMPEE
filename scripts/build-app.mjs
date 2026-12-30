@@ -11,10 +11,12 @@ import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 const hosted = process.argv.includes('--production');
 const local = process.argv.includes('--phase02');
-const BASE = hosted ? '/' : local ? (process.env.BASE ?? '/STAMPY/') : pagesBase;
+const catalog = process.argv.includes('--catalog');
+if (catalog && (hosted || local)) throw Error('Select exactly one build mode');
+const BASE = catalog ? '/' : hosted ? '/' : local ? (process.env.BASE ?? '/STAMPY/') : pagesBase;
 const OUT = 'assets/app';
 const lab = process.argv.find(a => a.startsWith('--journey='))?.slice('--journey='.length);
-const target = hosted ? (lab ? journeyTarget(lab).dir + '/web' : 'dist') : local ? '.stampy-local/web' : '.';
+const target = catalog ? '.stampy-local/catalog' : hosted ? (lab ? journeyTarget(lab).dir + '/web' : 'dist') : local ? '.stampy-local/web' : '.';
 const outputDir = join(target, OUT);
 rmSync(outputDir, { recursive: true, force: true });
 

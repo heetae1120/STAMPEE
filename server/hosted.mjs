@@ -1,7 +1,7 @@
 import {assertBetaRuntime,assertBetaDatabase} from './beta-boundary.mjs';
 import {attachAuth} from './providers.mjs';
 import {config} from './config.mjs';
-import {connect} from './postgres.mjs';
+import {connectWeb} from './staging-cutover.mjs';
 import {createAppServer} from './http.mjs';
 import {log} from './security.mjs';
 import {access} from 'node:fs/promises';
@@ -17,7 +17,7 @@ async function main(){
   phase='bundle';
   await access('dist/index.html');
   phase='database';
-  const db=await connect(runtime);
+  const db=await connectWeb(runtime);
   phase='auth';
   try{
     await assertBetaDatabase(db,runtime);

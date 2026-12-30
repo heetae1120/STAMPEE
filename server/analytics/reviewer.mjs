@@ -11,7 +11,7 @@ import { csvText, recordExport } from './exports.mjs';
 const reviewerMetrics = () => METRICS.filter(m => m.visibility.includes('reviewer'));
 const NOTES = [
   '내 신청·체험·리뷰·스탬프 기록만으로 계산했어요. 다른 리뷰어와 비교하지 않아요.',
-  '스탬프는 STAMPY 안에서 리워드로 교환하는 활동 보상이에요. 현금으로 바꿀 수 없어요.',
+  '스탬프는 STAMPEE 안에서 리워드로 교환하는 활동 보상이에요. 현금으로 바꿀 수 없어요.',
   '분모가 0이면 "계산 불가"로 표시해요.',
 ];
 
@@ -100,7 +100,7 @@ export async function reviewerExport(tx, actor, query, now) {
     rows = (await ledgerRows(tx, actor.id)).map(l => [new Date(l.created_at).toISOString(), SOURCE_LABELS[l.source], l.amount, l.reason]);
   } else invalid('type', 'activity, contents, stamps 중 하나를 골라 주세요.');
   await recordExport(tx, actor, 'reviewer', null, type, { type }, rows.length);
-  return { filename: 'stampy-my-' + type + '.csv', csv: csvText(header, rows), rows: rows.length };
+  return { filename: 'stampee-my-' + type + '.csv', csv: csvText(header, rows), rows: rows.length };
 }
 export function registerReviewerAnalyticsRoutes(route) {
   route('GET', /^\/reviewer\/analytics$/, ({ tx, actor, query, now }) => reviewerAnalytics(tx, actor, query, now));

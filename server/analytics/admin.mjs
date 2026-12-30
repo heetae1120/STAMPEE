@@ -266,7 +266,7 @@ export async function adminAnalyticsExport(tx, actor, query, now) {
     case 'stamps': header = ['월', ...Object.keys(d.stamps.all).map(k => SOURCE_LABELS[k])]; rows = d.stamps.monthly.map(m => [m.month, ...Object.keys(d.stamps.all).map(k => m[k])]); break;
     case 'rewards': header = ['상품', '요청', '지급', '취소', '반려', '사용 스탬프', ...(d.canCost ? ['교환 원가 합계', '단가 미등록'] : [])];
       rows = d.rewards.items.map(i => [i.name, i.requested, i.fulfilled, i.cancelled, i.rejected, i.stamps, ...(d.canCost ? [i.unitCost, i.missingCost] : [])]); break;
-    case 'costs': header = ['월', '예산', '리워드 교환 원가', 'STAMPY 운영 비용', '미배분', '추정 금액', '합계', '예산 사용률(%)'];
+    case 'costs': header = ['월', '예산', '리워드 교환 원가', 'STAMPEE 운영 비용', '미배분', '추정 금액', '합계', '예산 사용률(%)'];
       rows = d.costs.monthly.map(m => [m.month, m.budget, m.redemptionCost, m.operational.stampy, m.unattributed, m.estimated, m.actual, fixed(m.usage)]); break;
     case 'operations': header = ['항목', '값'];
       rows = [['검수 평균(시간)', fixed(d.operations.moderation.averageHours)], ['검수 대기', d.operations.moderation.waiting], ['미답변 리뷰어 문의', d.operations.support.openReviewerCases],
@@ -274,7 +274,7 @@ export async function adminAnalyticsExport(tx, actor, query, now) {
     case 'quality': header = ['점검', '심각도', '건수', '예시 ID']; rows = d.quality.checks.map(c => [c.label, c.severity, c.count, c.samples.slice(0, 5).map(s => s.id).join(' ')]); break;
   }
   await recordExport(tx, actor, 'admin', null, d.section, { section: d.section, period: d.period.preset, from: query.get('from'), to: query.get('to') }, rows.length);
-  return { filename: 'stampy-admin-' + d.section + '.csv', csv: csvText(header, rows), rows: rows.length };
+  return { filename: 'stampee-admin-' + d.section + '.csv', csv: csvText(header, rows), rows: rows.length };
 }
 
 // Internal operating cost record. Append-only; corrections are negative rows.

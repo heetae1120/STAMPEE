@@ -38,6 +38,9 @@ test('anonymous HTML, canonical inventory and conditional structured data follow
    assert.match(html,/<a href="\//);
    const graph=JSON.parse(html.match(/application\/ld\+json">(.+?)<\/script>/)[1])['@graph'];
    assert(!graph.some(v=>v['@type']==='Product'));
+   assert(title.includes('STAMPEE 스탬피'));
+   assert.equal(graph.find(v=>v['@type']==='BreadcrumbList').itemListElement[0].name,'STAMPEE');
+   if(href==='/')assert.equal(graph.find(v=>v['@type']==='WebSite').name,'STAMPEE');
    if(href==='/faq'){
      const faq=graph.find(v=>v['@type']==='FAQPage');
      assert(faq.mainEntity.length>=13);

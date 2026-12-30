@@ -120,7 +120,7 @@ async function recordDownload(tx, actor, r, format) {
   await audit(tx, actor.id, r.campaign_ids.length === 1 ? r.campaign_ids[0] : null, 'report.download', r.id, r.snapshot.title + ' ' + format.toUpperCase(),
     { format, kind: r.kind });
 }
-const fileName = (r, ext) => `stampy-report-${r.kind}-${new Date(r.data_as_of).toISOString().slice(0, 10)}-${r.id.slice(0, 8)}.${ext}`;
+const fileName = (r, ext) => `stampee-report-${r.kind}-${new Date(r.data_as_of).toISOString().slice(0, 10)}-${r.id.slice(0, 8)}.${ext}`;
 
 // PDF: served from the stored render when there is one; otherwise rendered after the transaction commits
 // (the browser can take seconds) and stored in a second transaction together with the download record.
@@ -145,7 +145,7 @@ export async function reportPdf(tx, actor, id) {
   return new AfterCommit(async db => {
     let bytes;
     try {
-      bytes = db.native ? await db.transaction(t=>renderStored(t,r.id,actor.id)) : await renderPdf(reportHtml(r.snapshot, r.id), { footer: `STAMPY · ${r.snapshot.organization} · ${r.id.slice(0, 8)}` });
+      bytes = db.native ? await db.transaction(t=>renderStored(t,r.id,actor.id)) : await renderPdf(reportHtml(r.snapshot, r.id), { footer: `STAMPEE · ${r.snapshot.organization} · ${r.id.slice(0, 8)}` });
     } catch (error) {
       await db.transaction(t => t.query(`INSERT INTO report_renders(report_id,format,status,error,created_by) VALUES($1,'pdf','failed',$2,$3)`,
         [r.id, String(error.message).slice(0, 500), actor.id]));

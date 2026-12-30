@@ -1,6 +1,7 @@
 import {useEffect,useState,type ReactNode} from 'react';
 import {useLocation} from './router';
 import {Loader} from './components/ui';
+import {SupportContact} from './components/SupportContact';
 
 type Page={robots:string;title:string;description:string;path:string;url:string;card:string;modified?:string;paragraphs:string[];
  links:{path:string;label:string}[];questions?:{q:string;a:string}[]};
@@ -51,6 +52,7 @@ function Article({page:p}:{page:Page}){
  return <article className="wrap discovery">
   <h1 className="h1">{p.title}</h1>
   <p className="lead">{p.description}</p>
+  {p.path==='/faq'&&<SupportContact faq/>}
   {p.modified&&<time dateTime={p.modified}>게시 {new Date(p.modified).toLocaleDateString('ko-KR')}</time>}
   {p.paragraphs.map((v,i)=><p key={i}>{v}</p>)}
   {questions&&<><label>질문 검색<input className="input" type="search" value={term} onChange={e=>search(e.target.value)}/></label>

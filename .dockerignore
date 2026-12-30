@@ -2,6 +2,7 @@
 !package*.json
 !scripts/
 !scripts/build-app.mjs
+!scripts/pages-path.mjs
 !scripts/health.mjs
 !scripts/pdf-check.mjs
 !scripts/migrate.mjs
@@ -11,6 +12,8 @@
 !scripts/kr-preflight.mjs
 !scripts/kr-beta-preflight.mjs
 !scripts/kr9-deploy.mjs
+!scripts/kr12-*.mjs
+!scripts/build-standby.mjs
 !scripts/identity-grants.sql
 !scripts/diagnose.mjs
 !server/

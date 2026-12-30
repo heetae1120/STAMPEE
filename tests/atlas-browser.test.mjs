@@ -18,6 +18,22 @@ test('Atlas cover, category map, filters and collection dialogs on the service',
     for (const [width, height] of sizes) {
       await size(width, height);
       assert(await widthFits(), page + ' @ ' + width);
+      assert(await evaluate(`(()=>{
+        const logo=document.querySelector('.front-logo svg');
+        if (logo) {
+          const box=logo.getBoundingClientRect();
+          const menu=document.querySelector('.front-bar nav').getBoundingClientRect();
+          const actions=document.querySelector('.front-bar button').getBoundingClientRect();
+          const expected=innerWidth<360?112:innerWidth<=760?Math.min(156,innerWidth*.36):innerWidth<=1100?156:184;
+          return Math.abs(box.width-expected)<1 && box.right<=actions.left &&
+            (innerWidth<=820 ? box.bottom<=menu.top : box.right<=menu.left && menu.right<=actions.left);
+        }
+        const brand=document.querySelector('.site-header .brand');
+        const next=document.querySelector('.site-header .nav').offsetWidth
+          ? document.querySelector('.site-header .nav') : document.querySelector('.header-right');
+        return brand.querySelector('b').textContent==='STAMPEE' &&
+          brand.getBoundingClientRect().right<=next.getBoundingClientRect().left;
+      })()`), 'wordmark @ '+width);
       const map = await evaluate(`(()=>{
         const rect = document.querySelector('.atlas-trail, .atlas-open').getBoundingClientRect();
         const labels = Array.from(document.querySelectorAll('.atlas-label'), el=>el.getBoundingClientRect());

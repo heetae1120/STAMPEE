@@ -1,0 +1,28 @@
+# Optional static preview only when no existing development service can be reused.
+# Check the workspace's free custom domain allowance before attaching the domain.
+previews:
+  generation: "off"
+services:
+  - type: web
+    runtime: static
+    name: stampee-dev
+    repo: https://github.com/heetae1120/STAMPEE
+    branch: develop
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build:catalog
+    staticPublishPath: ./.stampy-local/catalog
+    domains:
+      - dev.stampee.co.kr
+    envVars:
+      - key: NODE_VERSION
+        value: "24.22.3"
+    headers:
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY

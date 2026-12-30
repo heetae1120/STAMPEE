@@ -29,15 +29,22 @@ export async function inspectRelease(e,role,imageCommit){
   for(const [key,value] of Object.entries(required))need(e[key]===value,key);
   need(!e.PUBLIC_SOCIAL_SIGNUP_ENABLED||e.PUBLIC_SOCIAL_SIGNUP_ENABLED==='false','SOCIAL_ISOLATION');
   need(!Object.keys(e).some(key=>e[key]&&/^(TOSS_|KAKAO_CLIENT|NAVER_|STAMPY_JOURNEY|SUPABASE_AUTH_URL|ADMIN_INVITE_EMAIL|APPROVE_|STAGING_SOCIAL_INVITE)/.test(key)),'ISOLATED_SECRETS');
-  need(/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(e.APP_BASE_URL)&&
+  const custom=e.APP_BASE_URL==='https://dev.stampee.co.kr';
+  need(custom||/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(e.APP_BASE_URL)&&
        e.APP_BASE_URL!=='https://stampy-staging.onrender.com','BETA_ORIGIN');
   need(/^[a-f0-9]{40}$/.test(e.STAMPY_RELEASE_SHA),'STAMPY_RELEASE_SHA');
   if(role){
     need(e.RENDER==='true'&&e.NODE_ENV==='production'&&e.IS_PULL_REQUEST!=='true','RENDER');
     need(['web','worker'].includes(role)&&e.RENDER_SERVICE_TYPE===role,'SERVICE_ROLE');
-    need(e.RENDER_GIT_BRANCH===releaseBranch,'BRANCH');
+    need(e.RENDER_GIT_BRANCH===(custom?'develop':releaseBranch),'BRANCH');
     need(imageCommit===e.STAMPY_RELEASE_SHA&&imageCommit===e.RENDER_GIT_COMMIT,'IMAGE_REVISION');
-    if(role==='web')need(e.RENDER_EXTERNAL_URL===e.APP_BASE_URL,'WEB_TARGET');
+    if(role==='web'){
+      // Render exposes its original hostname even when requests use a custom domain.
+      const host=e.STAMPEE_DEV_RENDER_HOST;
+      need(custom ? /^[a-z0-9-]+\.onrender\.com$/.test(host)&&host!=='stampy-staging.onrender.com'&&
+        host===e.RENDER_EXTERNAL_HOSTNAME&&e.RENDER_EXTERNAL_URL==='https://'+host :
+        e.RENDER_EXTERNAL_URL===e.APP_BASE_URL,'WEB_TARGET');
+    }
     if(role==='worker')need(e.STAMPY_PDF_ENGINE==='weasyprint','PDF_ENGINE');
   }
   return {status:issues.length?'BLOCKED':'CONFIGURED_ONLY',issues,missing:result.missing,

@@ -130,7 +130,7 @@ function reviewedStage(c,review){
   return c.mode==='staging'&&reviewedAuth(c,'signup',review)&&c.origin===c.target.origin&&
     c.ssl==='verify-full'&&c.schema==='stampy'&&c.selected?.AUTH==='supabase'&&
     c.selected.EMAIL==='resend'&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(c.target.project)&&
-    /^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(c.origin)&&
+    (/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(c.origin)||(c.privateBeta===true&&c.origin==='https://dev.stampee.co.kr'))&&
     (c.privateBeta===true||c.target.sender==='onboarding@resend.dev');
 }
 export function privateBetaApproved(c){

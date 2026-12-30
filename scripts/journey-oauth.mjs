@@ -48,7 +48,7 @@ async function form(req){
 function screen(css,nonce,provider,id){
   const name=routes[provider].name;
   return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${name} 로그인 실습 · STAMPY</title>
+<title>${name} 로그인 실습 · STAMPEE</title>
 <style nonce="${nonce}">${css}
 main{margin:auto;max-width:32rem;padding:var(--s-6) var(--s-4)}
 strong{display:inline-block;background:var(--demo-l);color:var(--demo-ink);border:1px solid var(--demo-bd);padding:var(--s-1) var(--s-2);font-size:var(--fs-14)}
