@@ -173,6 +173,8 @@ export function Layout({ children }: { children: ReactNode }) {
               <Link to="/" className="brand"><Mascot pose="joy" size={46} /><span className="brand-word"><b>STAMPEE</b><small>리뷰하고 스탬프 모으는 체험단</small></span></Link>
               <p className="footer-note">스탬피는 브랜드 체험 · 솔직한 리뷰 · 스탬프 적립 · 상품 교환을 잇는 체험단 플랫폼이에요. 리뷰 보상은 평가 내용이 아니라 체험과 미션 수행에 대해서만 지급돼요.</p>
               {__HOSTED__ && <SupportContact />}
+              {!__HOSTED__ && document.querySelector('meta[name="stampee-catalog"]') &&
+                <p className="footer-note"><a className="link" href="/members/">기존 회원 로그인 · 멤버십 안내</a></p>}
               <p className="footer-note">{managed?<Link to="/policies">약관 및 개인정보 처리방침</Link>:'운영 사업자 정보 확정 전'} · {__HOSTED__?<a href="/guides">가이드</a>:<Link to="/classic.html">이전 사이트 보기</Link>}</p>
             </div>
             <div className="footer-cols">

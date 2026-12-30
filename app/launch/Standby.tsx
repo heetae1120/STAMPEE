@@ -32,10 +32,11 @@ function Neighborhood() {
   );
 }
 
-export function Standby({ email }: { email: string }) {
+export function Standby({ email, catalog = false }: { email: string; catalog?: boolean }) {
   return (
     <main className="standby">
       <header className="standby-head standby-wrap">
+        {catalog && <a className="btn" href="/">← 체험단 목록</a>}
         <div className="standby-name" role="img" aria-label="STAMPEE"><Masthead/></div>
         <span className="standby-status">
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
@@ -51,8 +52,8 @@ export function Standby({ email }: { email: string }) {
             <h1 id="standby-title">취향을 따라<br />동네 한 바퀴<span>.</span></h1>
             <p>스탬피는 동네 브랜드와 체험단을 연결해요.<br />신규 가입과 공개 모집은 준비 중이에요.</p>
             <nav className="standby-entry" aria-label="기존 회원 전용">
-              <a href="/members/brand" rel="noreferrer" className="btn btn-yellow">카카오 브랜드 로그인 <span aria-hidden="true">↗</span></a>
-              <a href="/members/premier" rel="noreferrer" className="btn">관리자 프리미어 심사 <span aria-hidden="true">↗</span></a>
+              <a href={catalog ? "https://stampy-staging.onrender.com/business/campaigns/new?entry=member#" : "/members/brand"} rel="noreferrer" className="btn btn-yellow">카카오 브랜드 로그인 <span aria-hidden="true">↗</span></a>
+              <a href={catalog ? "https://stampy-staging.onrender.com/admin/premier#" : "/members/premier"} rel="noreferrer" className="btn">관리자 프리미어 심사 <span aria-hidden="true">↗</span></a>
             </nav>
             <p className="standby-hint">기존 계정은 전용 시험 서버에서 로그인해요.<br/>브랜드는 관리자 인증 후 카카오로 전환해 주세요.</p>
           </div>
@@ -115,13 +116,13 @@ export function Standby({ email }: { email: string }) {
       <footer className="standby-foot">
         <div className="standby-wrap">
           <span>운영 · 키츠노드</span>
-          <a href={`mailto:${email}`}>
+          {email && <a href={`mailto:${email}`}>
             <span>서비스·제휴 문의</span>
             <strong>{email}</strong>
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <path d="M2 16 16 2H3m13 0v13" stroke="currentColor" strokeWidth="2" />
             </svg>
-          </a>
+          </a>}
         </div>
       </footer>
     </main>

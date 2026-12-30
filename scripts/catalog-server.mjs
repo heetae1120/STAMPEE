@@ -21,6 +21,10 @@ export function assertCatalog(env) {
 export async function catalogServer(env) {
   assertCatalog(env);
   const id=publicMapId(env.NAVER_MAP_CLIENT_ID);
+  const legacy=new Map([
+    ['/members/brand','https://stampy-staging.onrender.com/business/campaigns/new?entry=member#'],
+    ['/members/premier','https://stampy-staging.onrender.com/admin/premier#']
+  ]);
   const files=new Map();
   for (const path of await readdir(root,{recursive:true})) {
     const file=join(root,path);
@@ -35,6 +39,10 @@ export async function catalogServer(env) {
     res.setHeader('Cache-Control','no-cache');
     if (!['GET','HEAD'].includes(req.method)){res.writeHead(405);return res.end()}
     const path=req.url.split('?')[0];
+    if(legacy.has(path)){
+      res.writeHead(303,{Location:legacy.get(path),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+      return res.end();
+    }
     if (path==='/api/v1/health'){
       res.writeHead(200,{'Content-Type':'application/json'});
       return res.end(JSON.stringify({data:{status:'ok',mode:'catalog',database:0}}));

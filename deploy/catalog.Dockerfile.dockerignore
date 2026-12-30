@@ -4,8 +4,10 @@
 !app/**
 !server/
 !server/journey.mjs
+!server/support-contact.mjs
 !scripts/
 !scripts/build-app.mjs
+!scripts/build-standby.mjs
 !scripts/pages-path.mjs
 !scripts/build-catalog.mjs
 !scripts/pages-map-config.mjs
@@ -13,7 +15,6 @@
 !assets/
 !assets/**
 assets/app/
-assets/map-config.js
 !vendor/
 !vendor/**
 !styles.css

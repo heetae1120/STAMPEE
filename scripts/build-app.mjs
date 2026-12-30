@@ -63,7 +63,7 @@ const shell = (title, description) => `<!doctype html>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<base href="${BASE}">
+<base href="${BASE}">${catalog ? '<meta name="stampee-catalog" content="yes">' : ''}
 <title>${title.includes('STAMPEE') ? title : title + ' | STAMPEE 스탬피'}</title>
 <meta name="description" content="${description}">
 <meta name="theme-color" content="#F7F7F5">

@@ -44,3 +44,23 @@ for(const env of [prod,dev]) test('standalone catalog at root on '+env.APP_BASE_
   assert.equal((await (await get('/release.json')).json()).mode,'catalog');
   assert.deepEqual((await (await get('/api/v1/health')).json()).data,{status:'ok',mode:'catalog',database:0});
 });
+
+test('root catalog preserves membership guidance, fixed account destinations and contact isolation',async t=>{
+  const app=await catalogServer(prod);
+  await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>app.close(resolve)));
+  const get=path=>fetch('http://127.0.0.1:'+app.address().port+path,{redirect:'manual'});
+  const page=await (await get('/members/')).text();
+  assert.match(page,/프리미어 전용 체험단/);
+  assert.doesNotMatch(page,/<script|<form|<input/);
+  assert.equal((await get('/members/page.mjs')).status,404);
+  assert.equal((await get('/members/standby.css')).status,200);
+  for(const [route,target] of [['brand','/business/campaigns/new?entry=member'],['premier','/admin/premier']]){
+    const res=await get('/members/'+route+'?next=other');
+    assert.equal(res.status,303);
+    const url='https://stampy-staging.onrender.com'+target+'#';
+    assert.equal(res.headers.get('location'),url);
+    assert(page.includes(url));
+    assert.equal(res.headers.get('referrer-policy'),'no-referrer');
+  }
+});

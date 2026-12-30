@@ -34,6 +34,7 @@ export default function Login() {
       <div className="login-card card">
         <Mascot pose={KINDS.find(k => k.kind === kind)!.pose} size={104} />
         <h1 className="h1">탐험 시작하기</h1>
+        {document.querySelector('meta[name="stampee-catalog"]') && <p><a className="link" href="/members/">기존 브랜드 로그인 · 관리자 프리미어 심사 ↗</a></p>}
         <p className="notice small"><span><b>데모 로그인</b> · 실제 계정이나 비밀번호를 만들지 않아요. 닉네임과 활동은 이 브라우저에만 저장돼요. 실제 서비스에서는 이메일 인증과 서버 세션을 사용해요.</span></p>
         <form className="form" onSubmit={submit} noValidate>
           <fieldset className="login-kinds">

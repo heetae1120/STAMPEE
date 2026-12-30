@@ -46,3 +46,9 @@ BASE=/ PAGES_ORIGIN="$SITE" STAMPY_CHROME=/usr/bin/chromium node --test tests/pa
 
 3. **실제 회원 사이트에는 위 데모 테스트를 실행하지 않는다.** 해당 환경 전용 계정으로 로그인, 역할 분리, 신청 내역과 다른 호스트에서 세션이 공유되지 않는지 확인한다. 개발 환경의 데이터가 운영에 나타나거나 다른 서비스로 이동하면 전환을 중단한다.
 4. 문제가 있으면 해당 서비스에서 직전 성공 배포와 기존 설정으로 되돌리고 변경한 DNS만 복구한다. 두 사이트 모두 확인한 후 기존 주소의 안내 또는 리디렉션을 결정한다.
+
+## 기존 계정 경로 보존
+
+공개 화면에서 로그인 페이지 또는 하단의 기존 회원 안내를 누르면 `/members/`가 열린다. 여기서 기존 계정 시험 서버의 브랜드 로그인과 관리자 프리미어 심사로 이동한다. 공개 화면은 시험 계정의 세션과 DB를 읽지 않는다. 기존 운영 주소의 `/members/brand`, `/members/premier`는 고정 목적지로만 이동한다. 운영 문의 메일은 빌드 시 유효한 SUPPORT_EMAIL이 있을 때만 노출한다. NAVER_MAP_CLIENT_ID가 없으면 저장소에 있던 공개 지도 ID만 형식 검증 후 사용한다.
+
+배포 후 기존 계정 안내는 `PAGES_ORIGIN=https://stampee.co.kr STAMPY_CHROME=/usr/bin/chromium node --test tests/catalog-entry-browser.test.mjs`로 확인할 수 있다. 개발 주소에서도 동일하게 실행한다. 인증이나 데이터 제출은 진행하지 않는다.

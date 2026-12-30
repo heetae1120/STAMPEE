@@ -6,6 +6,8 @@ RUN --mount=type=secret,id=proxy_ca if [ -f /run/secrets/proxy_ca ]; then export
 COPY . .
 ARG RENDER_GIT_COMMIT
 ARG RENDER_GIT_BRANCH
+ARG NAVER_MAP_CLIENT_ID
+ARG SUPPORT_EMAIL
 RUN npm run build:catalog && chmod -R a+rX .stampy-local/catalog scripts
 
 FROM node:24-bookworm-slim

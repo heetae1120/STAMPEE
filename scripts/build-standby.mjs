@@ -2,7 +2,7 @@
 import {build} from 'esbuild';
 import {readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';
 
-const out='dist/standby/';
+const out=process.argv.includes('--catalog')?'.stampy-local/catalog-guide/':'dist/standby/';
 await mkdir(out,{recursive:true});
 await build({entryPoints:['app/launch/Standby.tsx'],outfile:out+'page.mjs',platform:'node',
   jsx:'automatic',format:'esm',bundle:true,packages:'external',loader:{'.webp':'dataurl'}});
