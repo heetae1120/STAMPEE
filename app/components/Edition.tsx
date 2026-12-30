@@ -59,6 +59,7 @@ const paths = {
   menu:'M2 5h20M2 12h20M2 19h20', search:'M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Z',
   heart:'M12 21C9 18 2 14 2 8a5.3 5.3 0 0 1 10-2 5.3 5.3 0 0 1 10 2c0 6-7 10-10 13Z',
   pin:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+  picks:'M3 5h14v14H3zM21 7v10M3 15l5-5 4 4 2-2 3 3',
 };
 function Icon({name}:{name:keyof typeof paths}) {
   return <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" stroke="currentColor"
@@ -200,6 +201,59 @@ function Cover() {
   </section>;
 }
 
+const coverTabs = [
+  {id:'picks',label:'오늘의 추천',icon:'picks'},
+  {id:'near',label:'내 주변',icon:'pin'},
+] as const;
+type CoverTab = typeof coverTabs[number]['id'];
+
+function EditionCover() {
+  const [compact,setCompact] = useState(()=>matchMedia('(max-width:799px)').matches);
+  const [tab,setTab] = useState<CoverTab>(()=>history.state?.editionTab==='near'?'near':'picks');
+
+  function select(next:CoverTab) {
+    setTab(next);
+    // Returning from a venue detail restores the tab without adding a history step.
+    history.replaceState({...history.state,editionTab:next},'');
+  }
+
+  useEffect(()=>{
+    const screen = matchMedia('(max-width:799px)');
+    function resize() {
+      // Keep keyboard focus in a visible panel when rotating a device.
+      const panel = document.activeElement?.closest('.ed-panel');
+      if(screen.matches && panel) select(panel.id==='ed-panel-near'?'near':'picks');
+      setCompact(screen.matches);
+    }
+    screen.addEventListener('change',resize);
+    return ()=>screen.removeEventListener('change',resize);
+  },[]);
+
+  function panelProps(id:CoverTab) {
+    return {
+      id:'ed-panel-'+id, className:'ed-panel', hidden:compact && tab!==id,
+      role:compact?'tabpanel':undefined, 'aria-labelledby':compact?'ed-tab-'+id:undefined,
+    };
+  }
+  return <div className="ed-cover">
+    {compact && <div className="ed-tabs" role="tablist" aria-label="체험단 탐색">
+      {coverTabs.map(({id,label,icon},i)=><button key={id} type="button" className="btn" role="tab"
+        id={'ed-tab-'+id} aria-controls={'ed-panel-'+id} aria-selected={tab===id} tabIndex={tab===id?0:-1}
+        onClick={()=>select(id)} onKeyDown={e=>{
+          if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+          e.preventDefault();
+          const next = e.key==='Home' ? 'picks' : e.key==='End' ? 'near' : coverTabs[1-i].id;
+          select(next);
+          document.getElementById('ed-tab-'+next)?.focus();
+        }}>
+        <Icon name={icon}/>{label}
+      </button>)}
+    </div>}
+    <div {...panelProps('picks')}><Cover/></div>
+    <div {...panelProps('near')}><EditionMap active={!compact || tab==='near'}/></div>
+  </div>;
+}
+
 export function Edition({children}:{children:ReactNode}) {
   const {saved,toggle}=useFavorites();
   const [pick,setPick]=useState<Pick|null>(null);
@@ -225,7 +279,7 @@ export function Edition({children}:{children:ReactNode}) {
   }
   return <div className="ed-home">
     <div className="ed-wrap">
-      <div className="ed-cover"><Cover/><EditionMap/></div>
+      <EditionCover/>
       <Categories/>
       <section aria-labelledby="ed-title">
         <div className="ed-heading">

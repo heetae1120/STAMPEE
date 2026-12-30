@@ -55,6 +55,41 @@ for(const width of [1440,390,320])test('Development home · editorial discovery 
   await click('.ed-prev');
   await until(async()=>await slide()===first,'return to the initial editorial');
 
+  const mobile=width<=799;
+  const checkTab=async (name,focused=false)=>{
+    const tab='#ed-tab-'+name;
+    await waitFor(tab+'[aria-selected=true]');
+    const state=await evaluate(`Array.from(document.querySelectorAll('.ed-tabs [role=tab]'),tab=>{
+      const panel=document.getElementById(tab.getAttribute('aria-controls'));
+      return [tab.textContent.trim(),tab.getAttribute('aria-selected'),tab.tabIndex,panel?.getAttribute('role'),
+        panel?.getAttribute('aria-labelledby')===tab.id,!!panel?.getClientRects().length];
+    })`);
+    assert.deepEqual(state,['오늘의 추천','내 주변'].map((title,i)=>{
+      const active=(i===0)===(name==='picks');
+      return [title,String(active),active?0:-1,'tabpanel',true,active];
+    }));
+    if(focused)assert.equal(await evaluate('document.activeElement.id'),tab.slice(1));
+    assert(await widthFits(),name+' panel fits the viewport');
+  };
+  if(mobile){
+    await waitFor('.ed-tabs[role=tablist]');
+    await checkTab('picks');
+    assert.equal(await has('.ed-map-canvas,.ed-map-list'),false,'do not load maps in the hidden panel');
+    assert(await evaluate('document.querySelector(".ed-grid .ed-photo").getBoundingClientRect().top < innerHeight'),
+      'first campaign photo starts in the initial mobile viewport');
+    await evaluate('document.querySelector("#ed-tab-picks").focus()');
+    for(const [key,code,name] of [['ArrowRight',39,'near'],['ArrowRight',39,'picks'],['ArrowLeft',37,'near'],['Home',36,'picks'],['End',35,'near']]){
+      for(const type of ['keyDown','keyUp'])await cdp('Input.dispatchKeyEvent',{type,key,code:key,windowsVirtualKeyCode:code});
+      await checkTab(name,true);
+    }
+  }else{
+    assert.equal(await has('.ed-tabs [role=tab]'),false);
+    const [banner,map]=await evaluate(`['.ed-hero','.ed-local'].map(selector=>{
+      const {left,right,height}=document.querySelector(selector).getBoundingClientRect();
+      return {left,right,height};
+    })`);
+    assert(banner.height>0 && map.height>0 && banner.right<=map.left,'desktop shows the banner and map side by side');
+  }
   const venues=()=>evaluate('document.querySelectorAll(".ed-map-list button[data-id]").length');
   const mapUrl=async()=>new URL(await evaluate('document.querySelector(".ed-local-all").href'));
   const selectedName=()=>evaluate('document.querySelector(".ed-local-detail strong")?.textContent');
@@ -79,6 +114,15 @@ for(const width of [1440,390,320])test('Development home · editorial discovery 
   })()`);
   await click('.ed-map-list button[data-id="'+id+'"]');
   await until(async()=>await selectedName()!==before,'switch the selected venue');
+  if(mobile){
+    await click('#ed-tab-picks');
+    await checkTab('picks');
+    await click('#ed-tab-near');
+    await checkTab('near');
+    assert.equal((await mapUrl()).searchParams.get('type'),'cafe','retain the filter across tab changes');
+    assert.equal(await selectedName(),label.replace(/ 선택$/,''));
+    assert.equal(await evaluate('window.testGeo.calls'),0,'switching tabs does not prompt for location');
+  }
   const name=new URL(await evaluate('document.querySelector(".ed-local-detail").href')).searchParams.get('visit');
   assert.equal(name,await selectedName());
   assert(name&&label.includes(name),'detail link matches the selected venue');
@@ -88,11 +132,13 @@ for(const width of [1440,390,320])test('Development home · editorial discovery 
   assert.equal(await has('.ed-local'),false);
   await evaluate('history.back()');
   await waitFor('.ed-local-all');
+  if(mobile)await checkTab('near');
   await click('.ed-local-all');
   await waitFor('.xmap-page');
   assert.equal(await evaluate('new URLSearchParams(location.search).get("district")'),'성동구');
   await evaluate('history.back()');
   await waitFor('.ed-local');
+  if(mobile)await checkTab('near');
   assert.equal(await evaluate('location.pathname'),'/');
 
   await click('.ed-locate');
@@ -104,10 +150,15 @@ for(const width of [1440,390,320])test('Development home · editorial discovery 
   })()`);
   await until(async()=>(await mapUrl()).searchParams.get('district')==='마포구' && await venues()===10,'switch districts manually after denial');
   assert.equal(await evaluate('window.testGeo.calls'),1,'switching districts must not ask for location');
+  await click('.ed-map-hint button[aria-label="네이버 지도 다시 시도"]');
+  await until(()=>evaluate('window.testGeo?.calls===0 && !!document.querySelector(".ed-map-list")'),'recover in a fresh document');
+  if(mobile)await checkTab('near');
+  assert.equal((await mapUrl()).searchParams.get('district'),'마포구','retry keeps the manual district');
 
   for(const mode of ['busan','seongsu']){
     await cdp('Page.reload');
     await until(()=>evaluate('window.testGeo?.calls===0 && !!document.querySelector(".ed-locate")'),'fresh location session');
+    if(mobile)await checkTab('near');
     await evaluate('window.testGeo.mode='+JSON.stringify(mode));
     await click('.ed-locate');
     if(mode==='busan'){
@@ -124,6 +175,7 @@ for(const width of [1440,390,320])test('Development home · editorial discovery 
       await until(()=>evaluate('document.querySelector(".xmap-list li .xprev-name")?.textContent==="블루보틀 성수 카페"'),'full map starts with closest venue');
       await evaluate('history.back()');
       await waitFor('.ed-local');
+      if(mobile)await checkTab('near');
     }
     assert(await widthFits(),mode+' location result fits the viewport');
   }

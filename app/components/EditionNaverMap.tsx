@@ -21,6 +21,7 @@ export function EditionNaverMap({items,near,selected,onSelect,onProblem}: Props)
   useEffect(() => {
     let active = true;
     let map: NaverMaps;
+    let pending: ResizeObserver | undefined;
 
     const fail = (reason: MapProblem) => {
       if (active) onProblem(reason);
@@ -30,17 +31,28 @@ export function EditionNaverMap({items,near,selected,onSelect,onProblem}: Props)
     if (active) loadNaverMaps().then(maps => {
       const box = container.current;
       if (!active || !box) return;
-      map = new maps.Map(box, {
-        center: new maps.LatLng(37.545, 127.05), zoom: 14,
-        draggable:true, pinchZoom:true, scrollWheel:false, zoomControl:true,
-        zoomControlOptions:{position:maps.Position.TOP_RIGHT, style:maps.ZoomControlStyle?.SMALL},
-        logoControl:true, scaleControl:true,
-      });
-      if (!active) return;
-      setLayer({maps,map});
+      // Loading the SDK can outlast a tab switch. Never construct the
+      // provider map in an element that has lost its layout box.
+      function mount() {
+        if (!active || !box || !box.clientWidth || !box.clientHeight || map) return;
+        pending?.disconnect();
+        try {
+          map = new maps.Map(box, {
+            center: new maps.LatLng(37.545, 127.05), zoom: 14,
+            draggable:true, pinchZoom:true, scrollWheel:false, zoomControl:true,
+            zoomControlOptions:{position:maps.Position.TOP_RIGHT, style:maps.ZoomControlStyle?.SMALL},
+            logoControl:true, scaleControl:true,
+          });
+          if (active) setLayer({maps,map});
+        } catch { fail('load-failed'); }
+      }
+      pending = new ResizeObserver(mount);
+      pending.observe(box);
+      mount();
     }).catch(error => fail(error instanceof MapLoadError ? error.problem : 'load-failed'));
     return () => {
       active = false;
+      pending?.disconnect();
       unsubscribe();
       try { map?.destroy?.(); } catch { /* NAVER may have already detached it on auth failure. */ }
     };

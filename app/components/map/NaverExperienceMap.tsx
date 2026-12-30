@@ -230,6 +230,7 @@ export function NaverExperienceMap({ items, selectedId, onSelect, onIdle, near, 
         <div className="xmap-fallback" role="status">
           <b>{store.address} · {store.name}</b>
           <p>지도를 불러올 수 없어요. {items.length > 1 ? '목록에서 매장을 선택하면 네이버 지도 링크를 볼 수 있어요.' : '네이버 지도에서 매장 위치를 확인해 주세요.'}</p>
+          {__STAMPEE_EDITORIAL__ && <button type="button" className="btn btn-sm btn-secondary" onClick={()=>location.reload()}>지도 다시 시도</button>}
           <a className="btn btn-primary btn-sm" href={naverMapLink(store)} target="_blank" rel="noopener noreferrer">네이버 지도에서 찾기 ↗</a>
         </div>
       ) : <MapFallback problem={problem} />)}

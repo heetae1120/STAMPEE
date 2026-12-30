@@ -10,19 +10,26 @@ import { EditionNaverMap, type Point } from './EditionNaverMap';
 const filters = { all: '전체', cafe: '카페', restaurant: '맛집' };
 type Filter = keyof typeof filters;
 const fallback = {
-  'auth-failed':'네이버 지도 인증을 확인해 주세요.',
-  'load-failed':'네이버 지도를 불러오지 못했어요.',
-  'no-key':'네이버 지도 설정을 확인해 주세요.',
+  'auth-failed':'지도 연결 실패',
+  'load-failed':'지도 로딩 실패',
+  'no-key':'지도 준비 중',
 };
 const label = (item: MapItem) => {
   if (item.distanceKm === undefined) return item.venue.region.sigungu;
   return item.distanceKm < .1 ? '100m 이내' : item.distanceKm.toFixed(1) + 'km';
 };
 
-export function EditionMap() {
+export function EditionMap({active}: {active: boolean}) {
   const state = useDemoState();
-  const [type,setType] = useState<Filter>('all');
-  const [district,setDistrict] = useState('성동구');
+  const [started,setStarted] = useState(active);
+  const [type,setType] = useState<Filter>(()=> {
+    const previous=history.state?.mapRetry?.type;
+    return previous==='cafe'||previous==='restaurant'?previous:'all';
+  });
+  const [district,setDistrict] = useState<string>(()=> {
+    const previous=history.state?.mapRetry?.district;
+    return districts.includes(previous)?previous:'성동구';
+  });
   const [near,setNear] = useState<Point | null>(null);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
@@ -54,14 +61,30 @@ export function EditionMap() {
     } catch { fail(); }
   }
 
-  // Never prompt on arrival. Refresh automatically only with an existing grant.
+  // Don't start the SDK or query permission until the panel actually opens.
+  // Retain the same map and user selection when switching tabs.
+  useEffect(()=>{ if (active) setStarted(true); },[active]);
   useEffect(() => {
+    if (!started) return;
+    const retry = history.state?.mapRetry;
+    if (retry) {
+      const {mapRetry,...rest}=history.state;
+      history.replaceState(rest,'');
+      if (!retry.near) return;
+    }
     const token = request.current;
     navigator.permissions?.query({name:'geolocation'}).then(grant => {
       if (request.current === token && grant.state === 'granted') locate();
     }).catch(() => { /* Some mobile browsers support only the explicit button. */ });
     return () => { request.current++; };
-  }, []);
+  }, [started]);
+
+  function retryMap() {
+    // An auth failure can invalidate the SDK for the whole document. Reload
+    // on explicit request, retaining only the non-coordinate search choices.
+    history.replaceState({...history.state,editionTab:'near',mapRetry:{district,type,near:!!near}},'');
+    location.reload();
+  }
 
   const results = useMemo(() => {
     const {items} = mapExperiences(state, {
@@ -113,10 +136,11 @@ export function EditionMap() {
     </div>
     {message && <div className="ed-location-message" role="status">{message}</div>}
     <div className="ed-geography">
-      {!problem && <EditionNaverMap items={shown} near={near} selected={index} onSelect={pick} onProblem={setProblem}/>}
+      {started && !problem && <EditionNaverMap items={shown} near={near} selected={index} onSelect={pick} onProblem={setProblem}/>}
       {showList && <div className="ed-map-list" aria-label="체험단 매장 목록">
         <div className="ed-map-hint">
-          <span>{problem ? fallback[problem] : near ? '가까운 매장순' : district+' 방문 체험단'}</span>
+          <span role="status">{problem ? fallback[problem] : near ? '가까운 매장순' : district+' 방문 체험단'}</span>
+          {problem && <button type="button" onClick={retryMap} aria-label="네이버 지도 다시 시도">다시 시도</button>}
           {problem && selected && <a href={naverMapLink(selected.venue)} target="_blank" rel="noopener noreferrer">네이버 지도 ↗</a>}
           {!problem && <button type="button" onClick={()=>setList(false)}>지도 보기</button>}
         </div>

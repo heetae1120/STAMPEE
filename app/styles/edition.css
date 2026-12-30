@@ -49,6 +49,7 @@
 
 /* Photo-led cover with independent links, captions and controls. */
 .ed-cover { padding-top:var(--s-4); display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:var(--s-4) }
+.ed-panel { display:grid; min-width:0; grid-template-columns:minmax(0,1fr) }
 .ed-hero,.ed-tile,.ed-grid li { position:relative; min-width:0 }
 .ed-slide,.ed-slide>img { display:block; width:100%; height:100%; position:absolute; inset:0; background:var(--ink); color:var(--ivory); overflow:hidden }
 .ed-slide>img { object-fit:cover; object-position:50% 56% }
@@ -150,9 +151,18 @@
   .ed-nav .ed-main-nav { gap:var(--s-2); font-size:var(--fs-16) }
   .ed-main-nav>a:first-child::after { bottom:-4px; height:3px }
   .ed-nav .ed-extra { display:none }
-  .ed-cover { padding-top:var(--s-3); grid-template-columns:minmax(0,1fr) }
+  .ed-cover { padding-top:var(--s-2); gap:var(--s-2); grid-template-columns:minmax(0,1fr) }
+  .ed-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:var(--cream) }
+  .ed-tabs .btn {
+    padding:0; min-height:var(--tap); border:0; gap:var(--s-1); transform:none;
+    font-size:var(--fs-14); font-weight:700; letter-spacing:-.025em;
+    color:var(--ink-2); background:transparent; transition:none;
+  }
+  .ed-tabs svg { width:18px; height:18px }
+  .ed-tabs .btn[aria-selected=true] { color:var(--ivory); background:var(--ink); font-weight:800 }
+  .ed-tabs .btn:focus-visible { z-index:1; outline-offset:0 }
   .ed-mobile-links { display:block; border-top:1px solid var(--line) }
-  .ed-hero { grid-column:1/-1; width:100%; aspect-ratio:2; min-height:220px }
+  .ed-hero { height:clamp(200px,52vw,264px) }
   .ed-shortcuts { padding-inline:0 }
   .ed-shortcuts img { height:60px }
   .ed-grid { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:var(--s-5) }
@@ -164,7 +174,6 @@
 }
 @media (max-width:600px) {
   .ed-nav .ed-main-nav { font-size:var(--fs-14) }
-  .ed-hero { aspect-ratio:1.6; min-height:198px }
   .ed-slide>img { object-position:54% center }
   .ed-copy h1 { font-size:clamp(24px,6.7vw,34px); margin:var(--s-1) 0 var(--s-2) }
   .ed-copy small { font-size:var(--fs-12) }
@@ -173,10 +182,11 @@
   .ed-pager { bottom:var(--s-1); font-size:var(--fs-12) }
   .ed-home button.ed-heart { top:0; right:0 }
   .ed-heart svg { width:20px }
-  .ed-shortcuts { grid-template-columns:repeat(4,1fr); row-gap:var(--s-3); border-top:1px solid var(--line); margin-top:var(--s-4) }
-  .ed-shortcuts img { height:clamp(48px,13vw,64px) }
+  .ed-shortcuts { grid-template-columns:repeat(4,1fr); row-gap:var(--s-2); padding-block:var(--s-3) }
+  .ed-shortcuts img { height:clamp(40px,11vw,60px) }
   .ed-shortcuts a { font-size:var(--fs-14) }
   .ed-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .ed-heading { gap:var(--s-1); padding:var(--s-1) 0 var(--s-2) }
   .ed-grid .ed-photo,.ed-remaining .front-photo { aspect-ratio:1.25 }
   .ed-deadline { top:var(--s-2); left:var(--s-2); font-size:var(--fs-12) }
   .ed-filters button { width:clamp(56px,18vw,80px) }
@@ -244,7 +254,7 @@
 .ed-map-steps button { font-size:26px; line-height:1; padding-bottom:4px }
 .ed-map-steps button:hover { background:var(--cream) }
 .ed-local-empty { padding:var(--s-3) var(--s-1); font-size:var(--fs-14); font-weight:640 }
-@media(max-width:799px) { .ed-local { height:clamp(330px,56vw,380px) } }
+@media(max-width:799px) { .ed-local { height:clamp(300px,56vw,380px) } }
 @container (max-width:505px) {
   .ed-mapbar { gap:var(--s-1) }
   .ed-mapbar .ed-locate,.ed-mapbar .ed-district,.ed-local-filter { font-size:var(--fs-13) }

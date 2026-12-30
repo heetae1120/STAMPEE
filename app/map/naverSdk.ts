@@ -48,14 +48,19 @@ function loadScript(src: string, timeoutMs: number) {
 
 async function readKeyId() {
   if (!window.STAMPY_MAP_CONFIG) {
-    try { await loadScript('assets/map-config.js?v=' + Math.floor(Date.now() / 3.6e6), 8000); } catch { /* treated as missing */ }
+    // Render can redeploy the static catalogue with a different public ID
+    // without changing app.js. Refresh it once per development document.
+    const version = typeof __STAMPEE_EDITORIAL__ !== 'undefined' && __STAMPEE_EDITORIAL__
+      ? Date.now() : Math.floor(Date.now() / 3.6e6);
+    try { await loadScript('assets/map-config.js?v=' + version, 8000); } catch { /* treated as missing */ }
   }
   return window.STAMPY_MAP_CONFIG?.naverKeyId ?? '';
 }
 
 export function loadNaverMaps(): Promise<NaverMaps> {
-  if (window.naver?.maps?.Map) return Promise.resolve(window.naver.maps);
+  if (authFailed) return Promise.reject(new MapLoadError('auth-failed', '네이버 지도 인증에 실패했어요.'));
   if (sdk) return sdk;
+  if (window.naver?.maps?.Map) return Promise.resolve(window.naver.maps);
   sdk = (async () => {
     const keyId = await readKeyId();
     if (!/^[A-Za-z0-9_-]{4,}$/.test(keyId)) throw new MapLoadError('no-key', '지도 Key ID가 설정되지 않았어요.');
