@@ -23,13 +23,15 @@ for(const width of [1440,390,320])test('Development home · editorial discovery 
   const origin='http://127.0.0.1:'+server.address().port;
   const {cdp,open,evaluate,click,waitFor,has,widthFits,exceptions}=await chromium(t,null,{origin,mount:''});
   await cdp('Emulation.setDeviceMetricsOverride',{width,height:width<600?844:1000,deviceScaleFactor:1,mobile:width<600});
+  // Exercise both map routes offline without requesting a third-party SDK.
+  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:'window.STAMPY_MAP_CONFIG = {}'});
   await open('/');
   await waitFor('.ed-hero .ed-slide');
   await waitFor('.front-card');
   await evaluate('document.fonts.ready.then(()=>true)');
   assert(await widthFits(),'home fits the viewport');
   assert.equal(await evaluate('document.querySelectorAll(".ed-shortcuts a").length'),8);
-  await until(()=>evaluate('Array.from(document.querySelectorAll(".ed-cover img,.ed-shortcuts img,.ed-grid img")).filter(i=>i.complete&&i.naturalWidth>0).length === 16'),'all editorial images loaded');
+  await until(()=>evaluate('Array.from(document.querySelectorAll(".ed-hero img,.ed-shortcuts img,.ed-grid img")).filter(i=>i.complete&&i.naturalWidth>0).length === 14'),'all editorial images loaded');
   const slide=()=>evaluate('document.querySelector(".ed-hero .ed-slide")?.innerText');
   const first=await slide();
   assert.match(first,/성수에서\s*만난/);
@@ -37,6 +39,48 @@ for(const width of [1440,390,320])test('Development home · editorial discovery 
   await until(async()=>{const next=await slide();return next && next!==first},'advance the editorial');
   await click('.ed-prev');
   await until(async()=>await slide()===first,'return to the initial editorial');
+
+  const pins=()=>evaluate('document.querySelectorAll(".ed-local .ed-place[data-id]").length');
+  assert.equal(await pins(),8);
+  const targets=await evaluate(`Array.from(document.querySelectorAll('.ed-place'),pin=>{
+    const rect=pin.getBoundingClientRect();
+    return {x:rect.left+rect.width/2,y:rect.top+rect.height/2,id:pin.dataset.id,name:pin.title};
+  })`);
+  for(const {x,y,id,name} of targets){
+    for(const type of ['mousePressed','mouseReleased'])
+      await cdp('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
+    await waitFor('.ed-place[data-id="'+id+'"][aria-pressed="true"]');
+    assert.equal(await evaluate('document.querySelector(".ed-local-detail strong").textContent'),name);
+  }
+  for(const type of ['restaurant','all','cafe']){
+    await click('.ed-local-filter button[data-type="'+type+'"]');
+    await until(async()=>await pins()===(type==='all'?8:4),'show '+type+' map pins');
+    const map=new URL(await evaluate('document.querySelector(".ed-local-all").href'));
+    assert.equal(map.searchParams.get('district'),'성동구');
+    assert.equal(map.searchParams.get('view'),'map');
+    assert.equal(map.searchParams.get('type')??'all',type);
+    assert(await widthFits(),'filtered map fits the viewport');
+  }
+  const {id,label}=await evaluate(`(() => {
+    const pin=document.querySelector('.ed-place[aria-pressed="false"]');
+    return {id:pin.dataset.id,label:pin.getAttribute('aria-label')};
+  })()`);
+  await click('.ed-place[aria-pressed="false"]');
+  await waitFor('.ed-place[data-id="'+id+'"][aria-pressed="true"]');
+  const name=new URL(await evaluate('document.querySelector(".ed-local-detail").href')).searchParams.get('visit');
+  assert(name&&label.includes(name),'detail link matches the selected map pin');
+  await click('.ed-local-detail');
+  await waitFor('.visit-preview h1');
+  assert.equal(await evaluate('new URLSearchParams(location.search).get("visit")'),name);
+  assert.equal(await has('.ed-local'),false);
+  await evaluate('history.back()');
+  await waitFor('.ed-local-all');
+  await click('.ed-local-all');
+  await waitFor('.xmap-page');
+  assert.equal(await evaluate('new URLSearchParams(location.search).get("district")'),'성동구');
+  await evaluate('history.back()');
+  await waitFor('.ed-local');
+  assert.equal(await evaluate('location.pathname'),'/');
 
   const count=()=>evaluate('document.querySelectorAll(".ed-grid > li").length');
   assert.equal(await count(),5);

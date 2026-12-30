@@ -6,6 +6,7 @@ import { useSession } from '../api/hooks';
 import { Masthead } from '../art/FrontPage';
 import { Mascot } from '../art/Mascot';
 import { Modal } from './ui';
+import { EditionMap } from './EditionMap';
 import morning from '../art/edition/morning.webp';
 import bag from '../art/edition/bag.webp';
 import clay from '../art/edition/clay.webp';
@@ -39,10 +40,11 @@ const slides = [
   [lamp,'LIVING   /   HOME','하루를 닫는','따스한 빛','리빙','?category=living'],
   [audio,'TECH   /   SOUND','온전히 나만의','소리','테크','?category=tech'],
 ] as const;
-type Pick = {name:string; image:string; kind:'visit'|'delivery'; quota:number; days:number; label?:string};
-const features:Pick[] = [
-  {name:'매일 드는 가방',image:bag,kind:'delivery',quota:10,days:5,label:'PRODUCT PICK'},
-  {name:'흙으로 빚는 오후',image:clay,kind:'visit',quota:6,days:3,label:'LOCAL PICK'},
+type Pick = {name:string; image:string; kind:'visit'|'delivery'; quota:number; days:number};
+// Retain hearts saved from the previous cover in this tab.
+const previousCover:Pick[] = [
+  {name:'매일 드는 가방',image:bag,kind:'delivery',quota:10,days:5},
+  {name:'흙으로 빚는 오후',image:clay,kind:'visit',quota:6,days:3},
 ];
 const samples:Pick[] = [
   {name:'성수 프렌치토스트',image:toast,kind:'visit',quota:10,days:2},
@@ -86,7 +88,7 @@ function useFavorites() {
     window.addEventListener('edition:change',update);
     return ()=>window.removeEventListener('edition:change',update);
   },[]);
-  const saved = [...features,...samples].filter(p=>{
+  const saved = [...previousCover,...samples].filter(p=>{
     try { return sessionStorage.getItem(key+'.'+p.name)==='1'; }
     catch { return false; }
   });
@@ -211,10 +213,10 @@ export function Edition({children}:{children:ReactNode}) {
     return <article className="ed-tile">
       <button className="ed-open" type="button" onClick={()=>setPick(p)}>
         <span className="ed-photo"><img src={asset(p.image)} alt=""/>
-          {p.label ? <span className="ed-label">{p.label}</span>:<b className="ed-deadline">D-{p.days}</b>}
+          <b className="ed-deadline">D-{p.days}</b>
         </span>
         <strong>{p.name}</strong>
-        <span className="ed-info">{kinds[p.kind]} · {p.quota}명 모집 {p.label&&<b>D-{p.days}</b>}</span>
+        <span className="ed-info">{kinds[p.kind]} · {p.quota}명 모집</span>
         <span className="sr-only">체험단 시안 보기</span>
       </button>
       <button type="button" className="ed-heart" aria-pressed={saved.includes(p)}
@@ -223,7 +225,7 @@ export function Edition({children}:{children:ReactNode}) {
   }
   return <div className="ed-home">
     <div className="ed-wrap">
-      <div className="ed-cover"><Cover/>{features.map(p=><div key={p.name} className="ed-feature">{tile(p)}</div>)}</div>
+      <div className="ed-cover"><Cover/><EditionMap/></div>
       <Categories/>
       <section aria-labelledby="ed-title">
         <div className="ed-heading">
