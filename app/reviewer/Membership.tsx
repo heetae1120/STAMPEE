@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {DataState,useBusinessData} from '../business/model';
 import {Panel, Progress, Status} from '../components/system';
 import {normalizeMedia, type MediaType} from '../data/creator-media';
+import { SavedMedia } from './QuickProfile';
 import {mediaNames, membershipTiers, scoreLimit} from '../data/creator-tiers';
 import {ActionForm} from '../phase02/forms';
 import {api, LocalError} from '../phase02/model';
@@ -55,8 +56,9 @@ function Pass({data:d,refresh,compact,profile}:Omit<Props,'revision'>&{data:Data
      <div><span>출석</span><strong>{d.attendance} / {d.goals.attendance}일</strong></div>
      <Attendance data={d} refresh={refresh}/>
    </div>
+   {compact&&<SavedMedia profile={profile}/>}
    <div className="rv-pass-foot">
-     <Link to="/my/media">미디어 연결 {linked.length} / {media.length} →</Link>
+     {!compact&&<Link to="/my/media">미디어 연결 {linked.length} / {media.length} →</Link>}
      <Link to="/my/membership">{approved.length?approved.map(g=>mediaNames[g.channel]).join(' · ')+' 프리미어':'프리미어 심사 신청'} →</Link>
      {compact&&<Link to="/my/membership">등급 안내 →</Link>}
    </div>

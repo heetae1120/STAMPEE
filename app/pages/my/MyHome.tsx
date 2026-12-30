@@ -4,6 +4,7 @@ import { stickerById } from '../../data/catalog';
 import { Link } from '../../router';
 import { StampIcon, StickerIcon, fmtDate, useTitle } from '../../components/ui';
 import { Mascot } from '../../art/Mascot';
+import { ExplorerSummary } from '../../components/ProfileQuick';
 import { Sticker } from '../../art/Sticker';
 import { MyFrame, RED_STATUS } from './shared';
 
@@ -64,11 +65,7 @@ export default function MyHome() {
     <MyFrame eyebrow="My Adventure" title="나의 모험" art={<Mascot pose="joy" size={100} />}>
       {user => (
         <>
-          <div className="profile-card card">
-            <Mascot pose="flag" size={80} />
-            <div><b className="h3">{user.nickname}</b> <span className="badge">{user.role === 'admin' ? '운영자' : '탐험가'}</span><p className="small muted" style={{ margin: 0 }}>{user.intro || '프로필에서 한 줄 소개를 적어 보세요.'}</p></div>
-            <Link to="/my/profile" className="btn btn-sm btn-ghost">프로필 수정</Link>
-          </div>
+          <ExplorerSummary user={user}/>
           <Overview userId={user.id} />
         </>
       )}

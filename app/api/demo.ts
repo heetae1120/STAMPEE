@@ -9,6 +9,8 @@ import {
   type BusinessType, type CampaignKind,
 } from './types';
 import { BRANDS, CAMPAIGNS, REWARDS, STICKERS, VENUES, campaignStatus } from '../data/catalog';
+import { normalizeMedia } from '../data/creator-media';
+import { membershipTiers, scoreLimit } from '../data/creator-tiers';
 
 
 const KEY = typeof __HOSTED__ !== 'undefined' && __HOSTED__ ? '' : 'stampy.demo.v1';
@@ -221,18 +223,33 @@ export function resetDemo() {
   return tx(s => { Object.assign(s, fresh()); });
 }
 
-export function updateProfile(patch: { nickname: string; intro: string; channels: Partial<Record<Channel, string>> }) {
+export function updateProfile(patch: Pick<User, 'nickname' | 'intro' | 'channels'>, accountId = session()?.id) {
   return tx(s => {
     const user = me(s);
+    if (user.id !== accountId) throw new ApiError('SESSION_CHANGED', '로그인 계정이 바뀌었어요. 프로필을 다시 확인해 주세요.');
     const fields: Record<string, string> = {};
     const name = patch.nickname.trim();
     if (name.length < 2 || name.length > 12) fields.nickname = '2~12자로 입력해 주세요.';
-    for (const [k, v] of Object.entries(patch.channels)) if (v && !isHttps(v)) fields['ch-' + k] = 'https:// 로 시작하는 주소를 입력해 주세요.';
+    // Preserve older URLs when a member edits an unrelated field.
+    const channels: User['channels'] = {};
+    for (const ch of Object.keys(patch.channels) as Channel[]) {
+      const value = patch.channels[ch];
+      if (!value?.trim()) continue;
+      if (value === user.channels[ch]) channels[ch] = value;
+      else if (ch === 'shortform') {
+        if (isHttps(value)) channels[ch] = value;
+        else fields['ch-' + ch] = 'https:// 로 시작하는 주소를 입력해 주세요.';
+      } else {
+        const link = normalizeMedia(ch, value);
+        if (link) channels[ch] = link.url;
+        else fields['ch-' + ch] = '계정 아이디나 프로필 주소를 확인해 주세요. 게시물 주소는 등록할 수 없어요.';
+      }
+    }
     if (patch.intro.length > 120) fields.intro = '120자 안으로 써 주세요.';
     if (Object.keys(fields).length) throw new ApiError('VALIDATION', '입력한 내용을 확인해 주세요.', fields);
     user.nickname = name;
     user.intro = patch.intro.trim();
-    user.channels = Object.fromEntries(Object.entries(patch.channels).filter(([, v]) => v)) as User['channels'];
+    user.channels = channels;
     return true;
   });
 }
@@ -342,6 +359,23 @@ export function submitReview(applicationId: string, form: ReviewForm) {
 }
 
 // ---- Stamps & stickers ---------------------------------------------------------
+
+// Match the reviewer month boundary in Korea. Demo activity never grants a Premier qualification.
+export function membershipOf(s: DemoState, userId: string, at = Date.now()) {
+  const offset = 9 * 60 * 60 * 1000;
+  const today = new Date(at + offset);
+  const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1) - offset;
+  const end = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1) - offset;
+  const completed = new Set(s.applications.filter(a => a.userId === userId && a.status === 'completed').map(a => a.id));
+  const approved = new Set(s.reviews.filter(r => {
+    if (r.userId !== userId || r.status !== 'approved' || !r.decidedAt || !completed.has(r.applicationId)) return false;
+    const time = Date.parse(r.decidedAt);
+    return time >= start && time < end;
+  }).map(r => r.applicationId));
+  const score = Math.min(scoreLimit, approved.size);
+  const levels = membershipTiers.filter(t => t.min <= score);
+  return levels[levels.length - 1].name;
+}
 
 export function balanceOf(s: DemoState, userId: string) {
   let available = 0, earned = 0, spent = 0;

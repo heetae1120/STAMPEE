@@ -2,7 +2,10 @@ import { FrontHeader } from './FrontHeader';
 import {managed} from '../auth/managed';
 import {Discovery} from '../Discovery';
 import { AuthNav } from '../auth/navigation';
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ProfileMenu } from './ProfileQuick';
+import { loadView } from './loadView';
+import { Skeleton } from './system';
 import { Link, isActive, useLocation } from '../router';
 import { useDemo, useSession } from '../api/hooks';
 import { balanceOf } from '../api/demo';
@@ -15,6 +18,7 @@ import { localCampaignMode } from '../phase02/model';
 
 // "내 주변 지도" is the real NAVER map of visit campaigns; "보물지도" is the illustrated brand map.
 const auth=__HOSTED__&&!!document.querySelector('meta[name="stampy-auth"]');
+const ReviewerCard=__HOSTED__ ? loadView(()=>import('../reviewer/QuickProfile')) : null;
 const NAV = [
   { to: '/experiences', label: '체험단 찾기' },
   { to: '/experiences?view=map', label: '내 주변 지도' },
@@ -100,6 +104,9 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [menu]);
   const front = path === '/';
   const isAdmin = path.startsWith('/admin');
+  const profile = auth && member?.role==='reviewer' && ReviewerCard ?
+    <ProfileMenu><Suspense fallback={<Skeleton rows={2}/>}><ReviewerCard/></Suspense></ProfileMenu> :
+    !__HOSTED__ && !localCampaignMode && user?.role==='member' ? <ProfileMenu key={user.id} user={user}/> : null;
 
   return (
     <>
@@ -115,9 +122,9 @@ export function Layout({ children }: { children: ReactNode }) {
       {front ? <FrontHeader staff={staff} business={member?.role==='business'} account={
         auth ? guest ? <><Link to="/login">로그인</Link>{canJoin && <Link to="/signup">회원가입</Link>}</>
           : !member ? <Link to="/login">로그인 확인</Link>
-          : <><Link to={centre}>{member.role==='admin'?'관리자':member.role==='business'?'브랜드':'마이'}</Link><Link to="/account">내 계정</Link></>
+          : <><Link to={centre}>{member.role==='admin'?'관리자':member.role==='business'?'브랜드':'마이'}</Link>{profile}<Link to="/account">내 계정</Link></>
         : localCampaignMode ? <><Link to="/my">마이</Link>{!__HOSTED__ && <Link to="/campaign-ops">개발 계정</Link>}</>
-        : !user ? <Link to="/login">로그인</Link> : user.role==='admin' ? <Link to="/admin">운영</Link> : <Link to="/my">마이</Link>
+        : !user ? <Link to="/login">로그인</Link> : user.role==='admin' ? <Link to="/admin">운영</Link> : <><Link to="/my">마이</Link>{profile}</>
       }/> : <header className="site-header">
         <div className="wrap">
           <Link to="/" className="brand" aria-label="STAMPEE 스탬피 홈">
@@ -132,11 +139,12 @@ export function Layout({ children }: { children: ReactNode }) {
               {canJoin&&path!=='/signup'&&<Link to="/signup" className="btn btn-sm">회원가입</Link>}
             </> : <>
               {member?.role&&<Link to={centre} className="btn btn-sm hide-sm">{centre==='/admin'?'관리자 콘솔':centre==='/business'?'브랜드 센터':'마이페이지'}</Link>}
-              <Link to="/account" className="btn btn-sm">내 계정</Link>
+              {profile}<Link to="/account" className="btn btn-sm">내 계정</Link>
             </>) : localCampaignMode ? <><Link to="/my" className="btn btn-sm hide-sm">마이페이지</Link>{!__HOSTED__&&<Link to="/campaign-ops" className="btn btn-sm">개발 계정</Link>}</> : user ? (
               <>
                 <Link to="/my/stamps" className="stamp-pill" aria-label={`보유 스탬프 ${balance}개`}><StampIcon /> <span className="num">{balance}</span></Link>
                 <Link to={user.role === 'admin' ? '/admin' : '/my'} className="btn btn-sm hide-sm">{user.role === 'admin' ? '운영' : '마이'}</Link>
+                {profile}
               </>
             ) : (
               <Link to="/login" className="btn btn-sm hide-sm">탐험 시작</Link>

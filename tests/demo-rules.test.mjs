@@ -16,6 +16,36 @@ const reject = async (p, code) => { await assert.rejects(p, e => e.code === code
 const okForm = c => ({ channel: c.channels[0], channelUrl: 'https://blog.example.com/me', plan: '일주일 동안 쓰고 솔직하게 기록할게요.', agree: true });
 const openCampaign = () => api.campaignsOf(api.snapshot()).find(c => Date.parse(c.recruitStart) - 86400000 < Date.now() && Date.parse(c.recruitEnd) > Date.now());
 
+test('Explorer grade uses distinct completed approvals for the previous month in Korea', () => {
+  const at = Date.parse('2026-12-31T15:00:00Z');
+  const applications = ['a','b','c','d'].map(id => ({ id, userId:'u', status:'completed' }));
+  const review = { applicationId:'a', userId:'u', status:'approved', decidedAt:'2026-11-30T15:00:00Z' };
+  const reviews = [
+    { ...review, decidedAt:'2026-11-30T14:59:59Z' },
+    { ...review, decidedAt:'2026-12-31T15:00:00Z' },
+    { ...review, userId:'other' }, { ...review, status:'rejected' }, { ...review, applicationId:'missing' },
+  ];
+  const grade = () => api.membershipOf({ applications, reviews }, 'u', at);
+  assert.equal(grade(), 'NEW');
+  reviews.push(review, review, { ...review, applicationId:'b' }, { ...review, applicationId:'c' });
+  assert.equal(grade(), 'BRONZE');
+  reviews.push({ ...review, applicationId:'d', decidedAt:'2026-12-31T14:59:59Z' });
+  assert.equal(grade(), 'SILVER');
+});
+
+test('Profile updates normalize handles, reject post URLs and expire across account switches', async () => {
+  await api.resetDemo();
+  const owner = await api.login('fresh', '프로필테스트');
+  const form = { nickname:owner.nickname, intro:'', channels:{instagram:'@stampee.qa'} };
+  await api.updateProfile(form, owner.id);
+  assert.equal(api.session().channels.instagram, 'https://www.instagram.com/stampee.qa/');
+  await reject(api.updateProfile({ ...form, channels:{blog:'https://blog.naver.com/example/123'} }, owner.id), 'VALIDATION');
+  assert.equal(api.session().channels.instagram, 'https://www.instagram.com/stampee.qa/');
+  const next = await api.login('fresh', '다른회원');
+  await reject(api.updateProfile(form, owner.id), 'SESSION_CHANGED');
+  assert.deepEqual(api.session().channels, next.channels);
+});
+
 test('full flow: apply → select → review → approve grants stamps and sticker exactly once', async () => {
   await api.resetDemo();
   const member = await api.login('fresh', '탐험가');
