@@ -106,7 +106,8 @@ export function ManagerDetail({data,actor,meta,report,change,query}:{data:Manage
  return <>
   <Link to="/admin/campaigns">← 캠페인 목록</Link>
   <h1 className="h1">{c.title}</h1><p>{kinds[c.kind]} · {label(c.state)} · 기준 버전 {c.version}</p>
-  <p>{c.details.brand} · 정원 {c.quota}명 · {c.channels.map(k=>channels[k]).join(', ')} · 승인 시 스탬프 {c.stamps}개</p>
+  <p>{c.details.brand} · 정원 {c.quota}명 · {c.details.premierChannel?
+    channels[c.details.premierChannel]+' 프리미어 전용':c.channels.map(k=>channels[k]).join(', ')} · 승인 시 스탬프 {c.stamps}개</p>
   <p>{c.details.offer} · {c.details.benefit} · {c.details.mission.join(' / ')}</p>
   {c.free_recruitment&&<p>무료 모집 · 검수 승인 후 브랜드 소유자가 주문 없이 직접 공개하거나 예약합니다.</p>}
   {__HOSTED__&&!c.free_recruitment&&c.state==='approved'&&<p>승인만으로 공개되지 않아요. 조직 소유자가 주문 후 공개를 요청해야 합니다.</p>}

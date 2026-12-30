@@ -9,6 +9,8 @@ import { STICKERS } from '../data/catalog';
 import { StickerBook, type BookSlot } from '../components/StickerBook';
 import { LedgerList } from '../phase02/Manage';
 import { Mascot } from '../art/Mascot';
+import MediaConnect from './MediaConnect';
+import Membership from './Membership';
 import Profile, { Avatar } from './Profile';
 import Calendar from './Calendar';
 import { ActivityDetail, ActivityList } from './Activity';
@@ -20,7 +22,7 @@ import { reviewTime, stage, type ReviewerData, type SavedCampaign, type Stats as
 import { Panel, Stat, Stats, StateView, Status, Progress } from '../components/system';
 import { StampGrant } from './StampGrant';
 
-const pages=[['/my','개요'],['/my/experiences','나의 체험단'],['/my/calendar','캘린더'],['/my/bookmarks','찜'],['/my/reviews','리뷰 미션'],['/my/stamps','스탬프 원장'],['/my/stickerbook','스티커북'],
+const pages=[['/my','개요'],['/my/membership','멤버십'],['/my/media','미디어 연결'],['/my/experiences','나의 체험단'],['/my/calendar','캘린더'],['/my/bookmarks','찜'],['/my/reviews','리뷰 미션'],['/my/stamps','스탬프 원장'],['/my/stickerbook','스티커북'],
  ['/rewards','리워드샵'],['/my/redemptions','교환 내역'],['/my/stats','활동 통계'],['/my/notifications','알림'],['/my/profile','프로필'],['/my/support','고객지원']];
 const rules={completed:'완료 활동',approved:'승인 리뷰',mission:'미션 이행률',onTime:'기한 준수율',issues:'미이행 기록 기준'};
 const categoryName=(key:string)=>key==='special'?'특별':categories[key as keyof typeof categories]??({home:'홈·인테리어',tech:'테크',kids:'키즈',sports:'스포츠',local:'지역',travel:'여행'}[key]??key);
@@ -102,6 +104,7 @@ function Dashboard({data,account,revision,refresh}:{data:ReviewerData;account?:s
    <header className="rv-profile"><Avatar name={data.profile.nickname} src={data.profile.avatar}/>
     <div><h1>{data.profile.nickname}님의 활동</h1><p>LV.{data.growth.rank.level} {data.growth.rank.name}</p><Next data={data}/></div>
     <Mascot pose="flag" size={76}/></header>
+   <Membership compact profile={data.profile} revision={revision} refresh={refresh}/>
    <nav aria-label="나의 활동 바로가기" className="rv-actions">
     <Link to="/my/experiences">신청과 선정</Link><Link to="/my/reviews">리뷰 작성</Link><Link to="/my/calendar">마감 일정</Link><Link to="/rewards">리워드샵</Link>
    </nav>
@@ -168,6 +171,9 @@ export default function Workspace({path,query,revision,refresh,account}:{path:st
    path.startsWith('/rewards/')?<RewardDetail id={path.split('/')[2]} revision={revision} refresh={refresh}/>:
    path==='/my/redemptions'?<Redemptions query={query} revision={revision} refresh={refresh}/>:
    <DataState state={dashboard} retry={refresh}>{data=>{
+     if(path==='/my/membership')return <Membership profile={data.profile} revision={revision} refresh={refresh}/>;
+     if(path==='/my/media')return <><h1>나의 미디어</h1><MediaConnect profile={data.profile} refresh={refresh}/>
+       <div className="rv-actions"><Link to="/my/membership">프리미어 심사 신청 →</Link><Link to="/my/profile">상세 프로필 관리</Link></div></>;
      if(path==='/my/profile')return <Profile profile={data.profile} refresh={refresh}/>;
      if(path==='/my/stats')return <StatsPage data={data} query={query}/>;
      if(path==='/my/notifications')return <Notifications enabled={data.notificationsEnabled} query={query} revision={revision} refresh={refresh} profile={data.profile}/>;

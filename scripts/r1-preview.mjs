@@ -31,7 +31,7 @@ try {
   }
   copy('assets/icons',join(stage,'assets/icons'));
   copy('server/journey.mjs',join(stage,'server/journey.mjs'));
-  run(process.execPath,['scripts/build-app.mjs'],{cwd:stage,stdio:'inherit',env:{...process.env,BASE:'/STAMPY/'}});
+  run(process.execPath,['scripts/build-app.mjs',...(classic?['--membership']:[])],{cwd:stage,stdio:'inherit',env:{...process.env,BASE:'/STAMPY/'}});
   const dest=join(root,'public','STAMPY');
   rmSync(dest,{force:true,recursive:true});
   for (const file of readdirSync(stage)) if(!['server','scripts','app'].includes(file)) copy(join(stage,file), join(dest,file));

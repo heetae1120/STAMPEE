@@ -20,7 +20,7 @@ const target = catalog ? '.stampy-local/catalog' : hosted ? (lab ? journeyTarget
 const outputDir = join(target, OUT);
 rmSync(outputDir, { recursive: true, force: true });
 
-const catalogFlags = { __STAMPY_PAGES__: String(!local && !hosted), __HOSTED__: String(hosted) };
+const catalogFlags = { __STAMPY_PAGES__: String(!local && !hosted && !process.argv.includes('--membership')), __HOSTED__: String(hosted) };
 const result = await build({
   entryPoints: { main: hosted ? 'app/hosted.ts' : 'app/main.tsx', app: 'app/styles/app.css' },
   outdir: outputDir,

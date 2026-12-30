@@ -3,6 +3,8 @@ import {recordSharing} from './compliance/application-sharing.mjs';
 import {access,seal} from './compliance/common.mjs';
 import {permittedChannels} from './compliance/campaigns.mjs';
 import { reviewerRestriction } from './reviewer-profile.mjs';
+import { requirePremier } from './creator-membership.mjs';
+import { normalizeMedia } from '../app/data/creator-media.ts';
 import { refreshGrowth } from './reviewer-growth.mjs';
 import { randomUUID } from 'node:crypto';
 import { admin, reviewer, manageable, getCampaign, applicationAllowed } from './campaigns.mjs';
@@ -32,6 +34,14 @@ export async function apply(tx,actor,id,b,now) {
   const sharing=await recordSharing(tx,c,b);
   const channel=choice(b.channel,'channel',c.channels);
   if(tx.vault)requireThat(await permittedChannels(tx,[channel]),'현재 모집이 중단된 채널입니다.',403,'CHANNEL');
+  let channelUrl=https(b.channelUrl,'channelUrl');
+  if(c.details.premierChannel){
+    requireThat(channel===c.details.premierChannel,'이 공고의 프리미어 채널로 신청해 주세요.',403,'PREMIER_REQUIRED');
+    const approved=await requirePremier(tx,actor,channel);
+    requireThat(approved&&normalizeMedia(channel,channelUrl)?.url===approved,
+      '프리미어 심사를 통과한 채널 주소로만 신청할 수 있어요.',403,'PREMIER_REQUIRED');
+    channelUrl=approved;
+  }
   // A saved channel may have been removed, or the session changed in another tab.
   if(b.profileRevision!=null){
     const profile=(await tx.query(`SELECT preferences FROM reviewer_profiles
@@ -41,7 +51,7 @@ export async function apply(tx,actor,id,b,now) {
   }
   const row=(await tx.query(`INSERT INTO applications(id,campaign_id,reviewer_id,channel,channel_url,message,plan,availability)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(campaign_id,reviewer_id) DO NOTHING RETURNING *`,
-  [randomUUID(),id,actor.id,channel,https(b.channelUrl,'channelUrl'),text(b.message,'message',2000),
+  [randomUUID(),id,actor.id,channel,channelUrl,text(b.message,'message',2000),
     text(b.plan,'plan',2000),text(b.availability,'availability',500,c.kind==='visit')])).rows[0];
   requireThat(row,'이미 신청한 체험단이에요.',409,'DUPLICATE');
   await guard(tx,'recruitment');

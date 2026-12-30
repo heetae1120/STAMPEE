@@ -249,7 +249,10 @@ export default function Home() {
               <h2 id="featured-title" className="h2">모집 일정별 체험단</h2>
               <p className="lead">{feed==='new'?'지난 7일 동안 공개된 모집이에요.':feed==='soon'?'신청 마감까지 72시간 이내인 모집이에요.':'모집 중 체험단을 마감이 가까운 순서로 모았어요.'}</p>
             </Reveal>
-            <Link className="btn btn-sm" to="/experiences">전체 체험단 보기 →</Link>
+            <div className="p2-row">
+              {localCampaignMode&&<Link className="btn btn-sm" to="/experiences?view=premier">프리미어 체험단 →</Link>}
+              <Link className="btn btn-sm" to="/experiences">전체 체험단 보기 →</Link>
+            </div>
           </div>
           <nav className="atlas-feeds" aria-label="모집 모아 보기">{[['','모집 중'],['soon','마감 임박'],['new','신규 등록']].map(([v,label])=>
             <button key={v} className="btn btn-sm" aria-pressed={feed===v} onClick={()=>setFeed(v)}>{label}</button>)}</nav>

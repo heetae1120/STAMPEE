@@ -28,6 +28,7 @@ export const SECTIONS:ConsoleSection[]=[
  {path:'/admin/inbox',label:'작업함',group:'운영',any:['inbox.read']},
  {path:'/admin/analytics',label:'분석 센터',group:'운영',any:['analytics.read']},
  {path:'/admin/campaigns',label:'캠페인 운영',group:'캠페인',any:['campaign.read']},
+ {path:'/admin/premier',label:'프리미어 심사',group:'캠페인',any:['reviewer.policy']},
  {path:'/admin/reviewers',label:'리뷰어 운영',group:'캠페인',any:['reviewer.read']},
  {path:'/admin/business',label:'사업자 운영',group:'캠페인',any:['business.read','support.read']},
  {path:'/admin/rewards',label:'스탬프·리워드',group:'리워드·지원',any:['stamp.read','reward.read']},

@@ -67,7 +67,9 @@ export async function writeCampaign(tx,actor,body,id,location) {
   // Inline thumbnails inherit the campaign's draft, visibility and backup rules.
   // Client data URLs are never trusted, even on clone. Only a small JPEG survives.
   const embedded=typeof body.image==='string'&&body.image.startsWith('data:image/jpeg;base64,');
-  const data = campaignInput(embedded?{...body,image:''}:body);
+  // Old clients may omit the audience. Only an explicit change can remove a Premier restriction.
+  const data = campaignInput({...body, image:embedded?'':body.image,
+    premierChannel:body.premierChannel===undefined?existing?.details.premierChannel:body.premierChannel});
   if(body.cover||embedded){
     requireThat(!body.cover||!body.image,'사진을 하나만 선택하세요.',422,'FORMAT');
     const {thumbnail}=await import('./thumbnail.mjs');
@@ -166,6 +168,7 @@ export async function publicCampaigns(tx,query,now) {
   const q = query.get('q')?.trim().toLowerCase();
   const region = query.get('region')?.trim();
   const channel = query.get('channel');
+  const premier = query.get('premier');
   const day=query.get('day'), minStamps=query.get('minStamps'), eligibility=query.get('eligibility'), sticker=query.get('sticker');
   const window = query.get('window');
   const sort = query.get('sort');
@@ -179,9 +182,12 @@ export async function publicCampaigns(tx,query,now) {
     (!categoryList.length || categoryList.includes(c.category)) &&
     (!day || c.kind==='visit' && /^[0-6]$/.test(day) && !c.details.visit.excludedDays.includes(Number(day))) &&
     (!minStamps || c.stamps>=Number(minStamps)) &&
-    (!eligibility || eligibility==='newcomer'&&c.details.eligibility.length===0 || eligibility==='specified'&&c.details.eligibility.length>0) &&
+    (!premier || (premier==='all' ? !!c.details.premierChannel : c.details.premierChannel===premier)) &&
+    (!eligibility || eligibility==='newcomer'&&!c.details.premierChannel&&c.details.eligibility.length===0 ||
+      eligibility==='specified'&&(c.details.premierChannel||c.details.eligibility.length>0)) &&
     (!sticker || c.sticker_id===sticker) &&
-    (!channel || c.channels.includes(channel)) && (!region || c.details.region?.includes(region)) &&
+    (!channel || (c.details.premierChannel ? c.details.premierChannel===channel : c.channels.includes(channel))) &&
+    (!region || c.details.region?.includes(region)) &&
     (!q || [c.title,c.details.brand,c.details.offer,c.details.region].join(' ').toLowerCase().includes(q)) &&
     (!window || window === 'new' && c.published_at && Date.parse(c.published_at)<=Date.parse(now) && Date.parse(now)-Date.parse(c.published_at) <= 7*86400000 ||
       window === 'today' && c.state === 'open' && kst(c.recruit_end) === kst(now) ||

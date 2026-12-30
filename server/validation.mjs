@@ -81,7 +81,12 @@ export function campaignInput(b) {
   if (timings.some((time,i) => i > 0 && (time < timings[i-1] || i === 1 && time === timings[0]))) invalid('recruit_end','모집, 발표, 체험, 리뷰의 일정 순서를 확인해 주세요.');
   const allowed = list(b.channels,'channels', (item,field)=>choice(item,field,channels),4);
   if (!allowed.length) invalid('channels');
+  const premierChannel = b.premierChannel === undefined || b.premierChannel === ''
+    ? null : choice(b.premierChannel,'premierChannel',['blog','instagram','youtube']);
+  if (premierChannel && !allowed.includes(premierChannel))
+    invalid('premierChannel','프리미어 자격과 모집 채널이 일치해야 해요.');
   const details = {
+    ...(premierChannel ? {premierChannel} : {}),
     brand: text(b.brand,'brand',100), offering:text(b.offering,'offering',500,false), venue: text(b.venue,'venue',100,kind === 'visit'),
     image: https(b.image,'image',true), gallery: list(b.gallery,'gallery',https,8),
     offer: text(b.offer,'offer',1500), benefit: text(b.benefit,'benefit',1500),

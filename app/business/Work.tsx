@@ -131,7 +131,8 @@ export function CampaignWork({owner,id,query,refresh,revision,brands,venues,meta
    {tab==='edit'&&['draft','changes'].includes(c.state)&&<Wizard verified={verified} key={c.version} campaign={c} brands={brands} venues={venues} meta={meta}/>}
    {tab==='overview'&&<>
     {c.state==='changes'&&<p className="biz-note">보완 사유 · {audit.find(a=>a.action==='campaign.state')?.reason} · 편집 후 다시 검토를 요청하세요.</p>}
-    <Section title="모집과 체험 일정"><p>{kinds[c.kind]} · {c.quota}명 모집 · {c.channels.map(k=>channels[k]).join(', ')}</p>
+    <Section title="모집과 체험 일정"><p>{kinds[c.kind]} · {c.quota}명 모집 · {c.details.premierChannel?
+      channels[c.details.premierChannel]+' 프리미어 전용':c.channels.map(k=>channels[k]).join(', ')}</p>
       <ol className="biz-timeline">{timeKeys.map(k=>{const done=stateOrder.indexOf(c.state)>=reachedAt[k];
         return <li key={k} data-done={done?'':undefined}><span>{timing[k]}{done&&<span className="sr-only"> · 지난 단계</span>}</span><time dateTime={c[k]}>{displayTime(c[k])}</time></li>;})}</ol>
       {['draft','changes'].includes(c.state)&&<p><Link className="biz-primary" to={root+id+'?tab=edit'}>편집 및 검토 요청</Link></p>}
@@ -164,6 +165,7 @@ export function CampaignWork({owner,id,query,refresh,revision,brands,venues,meta
    </Section>}
    {tab==='report'&&<><CampaignAnalyticsView id={id} revision={revision} refresh={refresh}/><ReportView id={id} revision={revision}/></>}
    {tab==='clone'&&<Section title="새 캠페인으로 복제">
+    {c.details.premierChannel&&<p>{channels[c.details.premierChannel]} 프리미어 전용 조건도 함께 복사됩니다.</p>}
     <p>이전 설정을 새 초안에 복사합니다. 모집 시작일을 기준으로 일정이 이동하며, 저장 후 날짜와 조건을 다시 수정할 수 있어요.</p>
     <ActionForm button="새 초안 만들기" run={async f=>{
       const saved=await api<BusinessCampaign>(root+id+'/clone',{title:f.get('title'),recruit_start:asKst(String(f.get('recruit_start'))),quota:Number(f.get('quota'))});

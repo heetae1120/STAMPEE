@@ -1,7 +1,7 @@
 import { StoreLocation } from '../components/map/StoreLocation';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link } from '../router';
-import { channels,categories,kinds,timing,timeKeys,localTime,asKst,selected,lines,LocalError,type Campaign,type Meta,type Kind,type Application } from './model';
+import { channels,premierNames,categories,kinds,timing,timeKeys,localTime,asKst,selected,lines,LocalError,type Campaign,type Meta,type Kind,type Application } from './model';
 
 export function Field({label,name,value,type='text',required=false}:{label:string;name:string;value?:string|number;type?:string;required?:boolean}){
  return <label>{label}<input name={name} type={type} defaultValue={value} step={type==='number'?'any':undefined} required={required}/></label>;
@@ -29,6 +29,26 @@ export function ActionForm({children,button,run,onDone,secondary=false}:{childre
    {children}<button className={secondary?'btn':'btn btn-primary'} disabled={pending}>{pending?'처리 중…':button}</button>
    {error&&<p role="alert" className="error">{error}</p>}{status&&<p role="status">{status}</p>}
  </form>;
+}
+
+// Selecting a Premier audience also chooses the one channel on which reviews must be posted.
+export function CampaignChannels({initial,defaults=['blog'],business=false}:{
+ initial?:keyof typeof premierNames; defaults?:string[]; business?:boolean;
+}){
+ const [audience,setAudience]=useState<string>(initial??'');
+ const [chosen,setChosen]=useState(defaults);
+ return <>
+  <Select label="모집 대상" name="premierChannel" value={audience}
+   options={{'':'일반 체험단',...premierNames}} onChange={setAudience}/>
+  {audience?<><input type="hidden" name="channels" value={audience}/>
+   <p>선택한 채널에서 프리미어 심사를 통과한 회원만 해당 채널로 신청할 수 있어요.</p></>:
+   <div className={business?'biz-checks':'p2-checks'} role="group" aria-label="콘텐츠 채널">
+    {Object.entries(channels).map(([key,name])=><label key={key}>
+     <input type="checkbox" name="channels" value={key} checked={chosen.includes(key)}
+      onChange={e=>setChosen(e.target.checked?[...chosen,key]:chosen.filter(ch=>ch!==key))}/> {name}
+    </label>)}
+   </div>}
+ </>;
 }
 
 export function CampaignForm({campaign,meta,admin,save}:{campaign?:Campaign;meta:Meta;admin:boolean;save:(data:unknown)=>Promise<unknown>}){
@@ -60,7 +80,7 @@ export function CampaignForm({campaign,meta,admin,save}:{campaign?:Campaign;meta
    <Select label="지급 스티커" name="sticker_id" value={campaign?.sticker_id} options={Object.fromEntries(meta.stickers.map(s=>[s.id,s.name]))}/>
    {timeKeys.map(key=><Field key={key} label={timing[key]+' (KST)'} name={key} value={campaign?localTime(campaign[key]):undefined} type="datetime-local" required/>)}
   </div>
-  <fieldset><legend>콘텐츠 채널</legend><div className="p2-checks">{Object.entries(channels).map(([k,n])=><label key={k}><input type="checkbox" name="channels" value={k} defaultChecked={campaign?.channels.includes(k as keyof typeof channels)??k==='blog'}/> {n}</label>)}</div></fieldset>
+  <fieldset><legend>콘텐츠 채널</legend><CampaignChannels initial={d?.premierChannel} defaults={campaign?.channels}/></fieldset>
   <div className="p2-grid">
    <Area label="상세 이미지 HTTPS 주소 · 줄마다 하나" name="gallery" value={d?.gallery}/>
    <Area label="제공 상품·서비스" name="offer" value={d?.offer} required/>
