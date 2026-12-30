@@ -350,3 +350,26 @@ for (const width of [390,1440]) test('Calendar, year boundary and recommendation
   assert(await widthFits());
   assert.deepEqual(page.exceptions,[]);
 });
+
+test('Pages renders only public reviews for the product in newest-first order',async t=>{
+  const origin=process.env.PAGES_ORIGIN||'http://127.0.0.1:3124';
+  const {open,waitFor,evaluate,exceptions}=await chromium(t,null,{origin,mount:pagesBase.slice(0,-1)});
+  await open('/login/');
+  await waitFor('.login-kinds');
+  // Seed only this disposable browser profile, never follow the external links.
+  await evaluate(`localStorage.setItem('stampy.demo.v1',JSON.stringify({
+    v:1,seq:1,sessionUserId:null,users:[],campaignEdits:{},stock:{},applications:[],
+    ledger:[],redemptions:[],inquiries:[],adminActions:[],userStickers:[],
+    reviews:[1,2,3,4,5].map(n=>({
+      id:'review-'+n,channel:'blog',submittedAt:'2026-09-0'+n+'T01:00:00Z',url:'https://blog.naver.com/fixture/'+n+'?tracking=test',
+      showLink:n!==3,status:n===4?'submitted':'approved',memo:'private note',
+      campaignId:n===5?'product-reqm-qp1000c':'product-reqm-acone'
+    }))
+  }))`);
+  await open('/experiences/reqm-acone/');
+  await waitFor('.rel-posts a');
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".rel-posts a")].map(a=>a.href)'),
+    ['https://blog.naver.com/fixture/2','https://blog.naver.com/fixture/1']);
+  assert.doesNotMatch(await evaluate('document.querySelector(".related").textContent'),/private note/);
+  assert.deepEqual(exceptions,[]);
+});

@@ -40,3 +40,24 @@ test('detail links only current approved, opted-in reviews of the same venue in 
   await consent(second,false);
   assert.deepEqual((await related()).posts.map(x=>x.url),['https://blog.naver.com/author/1']);
 });
+
+test('delivery detail ranks the identical product first and omits drafts and the current campaign',async t=>{
+  const ctx=await start(t);
+  const {request,at}=ctx;
+  await ctx.login({ops:'operator'});
+  async function publish(title,offering,privateDraft=false) {
+    let c=await request('ops','/manage/campaigns',ctx.draft({
+      kind:'delivery',category:'electronics',title,offering,offer:'동일한 협찬 혜택',
+      delivery:{options:[],method:'택배',expectedAt:at(8),feePayer:'brand'}
+    }));
+    if (!privateDraft) for (const state of ['pending','approved','scheduled'])
+      c=await request('ops','/manage/campaigns/'+c.id+'/state',{state,version:c.version,reason:'제품 연결 검증'});
+    return c;
+  }
+  const source=await publish('보조배터리 모집','QP1000C');
+  const match=await publish('보조배터리 다음 회차','qp1000c');
+  const other=await publish('대용량 보조배터리','QP2000C');
+  await publish('비공개 모집','QP1000C',true);
+  const {related}=await request('guest','/campaigns/'+source.id);
+  assert.deepEqual(related.campaigns.map(c=>[c.id,c.reason]),[[match.id,'같은 제품'],[other.id,'같은 브랜드']]);
+});
