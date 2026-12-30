@@ -148,7 +148,9 @@ export function social(c,e,sec,mock,trialMock=false){
   const privateStart=(tx,res,s,flow)=>start(tx,res,'kakao',s,testClient,flow);
   const owner=kakaoOwner(sec,testClient?.redirect,
     (tx,res,s)=>privateStart(tx,res,s,{prefix:'kt.',provider:'kakao_test',cookie:'kakao_flow'}),verifyPrivate);
-  const trial=kakaoTrial(sec,trialEnabled?testClient:undefined,owner,privateStart,verifyPrivate);
+  // Only a loopback fixture can create a trial identity. Hosted callbacks are for returning owners.
+  const trial=kakaoTrial(sec,trialEnabled?testClient:undefined,owner,privateStart,verifyPrivate,
+    c.hosted || e.KAKAO_EXISTING_ONLY==='true');
   async function hold(tx,res,identity){
     const ticket=random();
     await tx.query(`INSERT INTO oauth_flows(digest,browser,provider,subject,expires_at)

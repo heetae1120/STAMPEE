@@ -12,6 +12,8 @@
 @import "./print.css";
 @import "./front.css";
 @import "./campaign-detail.css";
+@import "../phase02/visits.css";
+@import "../phase02/visit-atlas.css";
 @import "../reviewer/membership.css";
 @import "../reviewer/media-connect.css";
 @import "../reviewer/premier-explore.css";

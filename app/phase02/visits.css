@@ -1,0 +1,29 @@
+.visit-home {border-bottom:1px solid var(--ink)}
+.visit-grid {gap:var(--s-4)}
+.visit-grid > li {min-width:0;flex-direction:column;gap:var(--s-2)}
+.visit-grid > li[aria-current] .visit-card {outline:3px solid var(--grape)}
+.visit-grid .visit-card {margin:0;flex:1}
+.visit-card .xcard-body {gap:var(--s-2);padding:var(--s-4);border-top:1px solid var(--ink)}
+.visit-card .xcard-title {margin:0;font-size:var(--fs-18);overflow-wrap:anywhere}
+.visit-art {position:relative;display:grid;place-items:center;aspect-ratio:2/1;background:var(--peach-l);overflow:hidden}
+.visit-cafe {background:var(--sky-l)}
+.visit-label {position:absolute;top:var(--s-2);left:var(--s-2);font-size:var(--fs-12);font-weight:750;background:var(--demo-l);color:var(--demo-ink);border:1px solid var(--demo-bd);padding:var(--s-1) var(--s-2)}
+.visit-art .visit-photo {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.visit-art .visit-logo {max-width:50%;max-height:60%;height:72px;object-fit:contain}
+.visit-card .xcard-brand {margin:0;font-size:var(--fs-13);color:var(--grape-d)}
+.visit-card .xcard-foot {border-top:1px dashed var(--line-strong);padding-top:var(--s-3);font-size:var(--fs-13);color:var(--ink-2)}
+.visit-card .xcard-more {font-size:var(--fs-14)}
+.visit-address,.visit-note {font-size:var(--fs-14);color:var(--ink-2);margin:0 0 var(--s-2)}
+.visit-controls,.visit-pick,.visit-pages {margin-block:var(--s-4)}
+.visit-controls {font-size:var(--fs-14);gap:var(--s-4)}
+.visit-controls label,.visit-pages label {min-height:var(--tap);display:inline-flex;align-items:center;gap:var(--s-2);font-weight:650}
+.visit-controls input {accent-color:var(--grape);width:20px;height:20px}
+.visit-pages {justify-content:center}
+.visit-detail .visit-art {aspect-ratio:4/3}
+.visit-detail .visit-art .visit-photo {object-fit:contain;background:var(--ivory)}
+.visit-detail li {margin-block:var(--s-2)}
+#visit-map {scroll-margin-top:calc(var(--header-h) + var(--s-3))}
+@media(max-width:560px){
+  .visit-grid:not(.xgrid-scroll) {grid-template-columns:minmax(0,1fr)}
+  .visit-controls {gap:var(--s-2)}
+}

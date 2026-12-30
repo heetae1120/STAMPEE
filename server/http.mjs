@@ -12,6 +12,8 @@ import {complianceRoutes} from './compliance/routes.mjs';
 import {access} from './compliance/common.mjs';
 import {perimeter} from './security.mjs';
 import {supportEmail} from './support-contact.mjs';
+import {probeSite,confirmReceipt} from './auth/mail-probe.mjs';
+import {probePage} from './auth/mail-probe-page.mjs';
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -123,6 +125,7 @@ registerAdminConsoleRoutes(route);
 export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=process.cwd(),reportError=()=>{}}={}) {
   const hosted=runtime?.hosted && runtime.mode===mode && db.native && ['staging','production'].includes(mode);
   const support=hosted?supportEmail(process.env):'';
+  const visitPreview=hosted && mode==='staging' && !runtime.privateBeta && runtime.origin==='https://stampy-staging.onrender.com';
   const lab=mode==='test'&&!hosted?runtime?.journey:null;
   const auth=runtime?.auth;
   const siteDir=lab?lab.dir+'/web':'dist';
@@ -154,6 +157,15 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
         if(lab)req.metricsCookie='stampy_'+lab.namespace+'metrics';
         if(auth)res.setHeader('Referrer-Policy','no-referrer');
       }
+      if(hosted&&auth&&(url.pathname==='/mail-check'||url.pathname==='/api/v1/mail-check')&&
+         probeSite(runtime,process.env)){
+        if(url.search)return send(400,{});
+        if(url.pathname==='/mail-check'&&req.method==='GET')return probePage(res);
+        if(url.pathname!=='/api/v1/mail-check'||req.method!=='POST')return send(405,{});
+        if(req.headers.origin!==origin)return send(403,{});
+        const confirmed=await confirmReceipt(db,(await readBody(req,512)).token);
+        return send(confirmed?200:410,{data:{confirmed}});
+      }
       if(!url.pathname.startsWith('/api/')){
         requireThat(req.method==='GET','허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
         if(!site&&url.pathname==='/'){res.writeHead(302,{location:'/STAMPY/'});return res.end();}
@@ -162,6 +174,10 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
           if((runtime||mode==='test')&&relative==='/assets/map-config.js'){
             res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'});
             return res.end('window.STAMPY_MAP_CONFIG='+JSON.stringify({naverKeyId:runtime?.mapKey||''})+';');
+          }
+          if(visitPreview && relative==='/assets/staging-visits.json'){
+            const {visitExamples}=await import('./staging-visits.mjs');
+            return send(200,visitExamples);
           }
           const pagePath=url.pathname.replace(/\/+$/,'')||'/';
           const isPublic=site&&searchable(pagePath);
@@ -180,6 +196,7 @@ export function createAppServer(db,{mode,runtime,clock=()=>new Date(),root=proce
             }
             if(lab?.social)html=html.replace('<head>','<head><meta name="stampy-social-lab" content="yes">');
             if(support)html=html.replace('<head>',`<head><meta name="stampee-support" content="${support}">`);
+            if(visitPreview)html=html.replace('<head>','<head><meta name="stampee-preview-visits" content="yes">');
             if(runtime?.freeRecruitment)html=html.replace('<head>','<head><meta name="stampy-free-recruitment" content="yes">');
             if(runtime?.privateBeta){
               res.setHeader('X-Robots-Tag','noindex, nofollow');

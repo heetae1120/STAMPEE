@@ -15,12 +15,16 @@ import {TrialBoard} from './TrialBoard';
 type User=Actor&{requiredPolicies:Doc[];ready:boolean;mfa:boolean;enrolled:boolean;manage:boolean;verification:string;owner:boolean;
   socialOnly?:boolean;recentSocialAuth?:boolean};
 type KakaoTest={recent:boolean;result:'success'|'cancelled'|'error'|null;cleanupFailed:boolean};
-type KakaoTrial={recent:boolean;pending:boolean;version:string;existing:('business'|'reviewer')[];docs:Doc[]};
+type KakaoTrial={recent:boolean;pending:boolean;version:string;existing:('business'|'reviewer')[];docs:Doc[];existingOnly?:boolean};
 type Status={resumeSignup?:boolean;privateBeta?:boolean;betaEvidence?:boolean;localBeta?:boolean;signupEnabled:boolean;socialSignupEnabled?:boolean;inviteRequired?:boolean;sandbox:boolean;docs:Doc[];user:User|null;providers:string[];pending?:string;policy:string;kakaoTest?:KakaoTest;
-  trialEntry?:boolean;kakaoTrial?:KakaoTrial;trialMember?:boolean;trialCampaigns?:boolean};
+  trialEntry?:boolean;trialExistingOnly?:boolean;kakaoTrial?:KakaoTrial;trialMember?:boolean;trialCampaigns?:boolean};
 const trialStart='/account#kakao-signup';
 const trialLogin='/admin-login?next='+encodeURIComponent(trialStart);
 const trialChoice='/signup?trial=kakao';
+const brandCampaign='/business/campaigns/new';
+const premierReview='/admin/premier';
+const premierLogin='/admin-login?next='+encodeURIComponent(premierReview);
+const brandEntry=(path:string,query:URLSearchParams)=>path===brandCampaign&&query.get('entry')==='member';
 type Fields=Record<string,string>;
 type Result={url?:string;role?:string;ready?:boolean;seed?:string;status?:string};
 type AccountData={channel:string;brand?:Fields;email:string|null;notifications:boolean;current:string;sessions:{id:string;login_provider?:string;touched_at:string;expires_at:string}[];
@@ -295,10 +299,11 @@ function Login({st,admin}:{st:Status;admin:boolean}){
   return <>
     <h1>{admin?'운영자 로그인':'다시 만나 반가워요!'}</h1>
     {admin&&<p>{st.trialEntry&&query.get('next')===trialStart?
-      '카카오 테스트 가입을 위해 최고관리자 이메일로 로그인하고 인증 앱 코드를 입력해 주세요.':'초대받은 계정과 인증 앱이 필요합니다.'}</p>}
+      (st.trialExistingOnly?'기존 브랜드 계정으로 모집 글을 작성하려면 최고관리자 이메일과 인증 앱으로 본인을 확인한 뒤 카카오로 로그인하세요.':
+      '카카오 테스트 가입을 위해 최고관리자 이메일로 로그인하고 인증 앱 코드를 입력해 주세요.'):'초대받은 계정과 인증 앱이 필요합니다.'}</p>}
     {!admin&&st.trialEntry&&<div className="trial-entry">
-      <a className="btn" href={trialLogin}>카카오 테스트 가입 · 최고관리자 전용</a>
-      <p>관리자 인증을 마친 뒤 카카오로 브랜드와 체험단 가입을 시험할 수 있어요.</p>
+      <a className="btn" href={trialLogin}>{st.trialExistingOnly?'기존 카카오 브랜드 로그인':'카카오 테스트 가입 · 최고관리자 전용'}</a>
+      <p>{st.trialExistingOnly?'최고관리자 인증 후 등록된 카카오 계정으로 로그인할 수 있어요. 신규 가입은 닫혀 있어요.':'관리자 인증을 마친 뒤 카카오로 브랜드와 체험단 가입을 시험할 수 있어요.'}</p>
     </div>}
     {query.has('withdraw')&&<p role="status">{query.get('withdraw')==='WITHDRAWAL_PENDING'?'탈퇴 신청이 접수되었습니다. 미해결 업무를 검토합니다.':'탈퇴 처리가 완료되었습니다.'}</p>}
     {!admin&&<SocialResult/>}
@@ -409,24 +414,25 @@ function TrialCancel(){
 }
 function TrialStart({trial,user}:{trial:KakaoTrial;user:User}){
   const {query}=useLocation();
+  const {existingOnly}=trial;
   const result=query.get('trial');
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{
     if(location.hash==='#kakao-signup')heading.current?.focus();
   },[]);
   return <section id="kakao-signup" className="social-security" aria-labelledby="trial-title">
-    <h2 id="trial-title" ref={heading} tabIndex={-1}>카카오로 테스트 가입</h2>
+    <h2 id="trial-title" ref={heading} tabIndex={-1}>{existingOnly?'기존 카카오 브랜드 로그인':'카카오로 테스트 가입'}</h2>
     {result==='cancelled'&&<p role="status" className="social-notice">카카오 인증을 취소했어요. 다시 시작할 수 있어요.</p>}
     {result==='error'&&<p role="alert">카카오 인증을 마치지 못했어요. 처음 사용한 브라우저에서 다시 시도해 주세요.</p>}
     {result==='cleanup'&&<p role="alert">테스트 토큰 폐기를 확인하지 못했어요. 카카오에서 연결된 서비스를 확인해 주세요.</p>}
-    {!trial.recent?<><p className="social-notice">최고관리자 확인이 필요해요. 인증 앱에 표시된 6자리 코드를 입력하면 카카오 가입을 시작할 수 있어요.</p>
-      <Mfa user={user} returnTo={trialStart}/></>:trial.pending?<><p>카카오 인증을 마쳤어요. 테스트할 회원 유형을 선택해 주세요.</p>
-      <a className="btn" href={trialChoice}>브랜드·체험단 선택하기</a><TrialCancel/></>:<>
-      <p>카카오 로그인 후 브랜드 또는 체험단을 선택하세요. 관리자 계정에는 카카오를 연결하지 않아요.</p>
+    {!trial.recent?<><p className="social-notice">최고관리자 확인이 필요해요. 인증 앱에 표시된 6자리 코드를 입력하면 카카오 {existingOnly?'로그인':'가입'}을 시작할 수 있어요.</p>
+      <Mfa user={user} returnTo={trialStart}/></>:trial.pending?<><p>{existingOnly?'카카오 인증을 마쳤어요. 기존 브랜드 계정을 확인하세요.':'카카오 인증을 마쳤어요. 테스트할 회원 유형을 선택해 주세요.'}</p>
+      <a className="btn" href={trialChoice}>{existingOnly?'브랜드 계정 확인하기':'브랜드·체험단 선택하기'}</a><TrialCancel/></>:<>
+      <p>{existingOnly?'브랜드를 등록할 때 사용한 카카오 계정으로 로그인하세요.':'카카오 로그인 후 브랜드 또는 체험단을 선택하세요.'} 관리자 계정에는 카카오를 연결하지 않아요.</p>
       <p>다시 로그인할 때 계정을 찾기 위해 카카오 회원번호를 식별값으로 변환해요. 회원번호 원문과 카카오 이메일, 프로필, 토큰은 저장하지 않아요. 탈퇴가 완료되면 로그인용 식별값을 삭제해요. 동의·운영 이력은 남아요.</p>
       <div className="auth-social">
         <Form secondary action="kakao-trial" extra={{version:trial.version}}
-          label={<img className="kakao-login" src="/assets/auth/kakao-login.svg" width="224" height="46" alt="카카오 로그인으로 테스트 가입 시작"/>}>
+          label={<img className="kakao-login" src="/assets/auth/kakao-login.svg" width="224" height="46" alt={existingOnly?'기존 브랜드 카카오 로그인':'카카오 로그인으로 테스트 가입 시작'}/>}>
           <label><input type="checkbox" name="privacy" required/>[필수] 테스트용 회원번호 처리에 동의합니다.</label>
         </Form>
       </div>
@@ -440,7 +446,12 @@ function TrialSignup({trial,role}:{trial:KakaoTrial;role:ReturnType<typeof signu
   if(!trial.pending||!trial.recent)return <>
     <h1 ref={heading} tabIndex={-1}>카카오 인증이 필요해요</h1>
     <p>계정 설정에서 인증을 다시 진행해 주세요.</p>
-    <a className="btn" href={trialStart}>테스트 가입으로 돌아가기</a>
+    <a className="btn" href={trialStart}>{trial.existingOnly?'계정 설정으로 돌아가기':'테스트 가입으로 돌아가기'}</a>
+  </>;
+  if(trial.existingOnly&&(!trial.existing.includes('business')||role!=='business'))return <>
+    <h1 ref={heading} tabIndex={-1}>등록된 브랜드를 확인할 수 없어요</h1>
+    <p>사용 중인 기존 브랜드 계정만 로그인할 수 있어요. 등록할 때 사용한 카카오 계정과 계정 상태를 확인한 뒤 다시 인증해 주세요.</p>
+    <TrialCancel/>
   </>;
   if(!role)return <>
     <p className="auth-progress">카카오 인증 완료 · 회원 유형 선택</p>
@@ -452,15 +463,15 @@ function TrialSignup({trial,role}:{trial:KakaoTrial;role:ReturnType<typeof signu
   const name=role==='business'?'브랜드':'체험단';
   const returning=trial.existing.includes(role);
   return <>
-    <p className="auth-progress">카카오 인증 완료 · 테스트 이용 동의</p>
+    <p className="auth-progress">{trial.existingOnly?'카카오 인증 완료 · 기존 계정 확인':'카카오 인증 완료 · 테스트 이용 동의'}</p>
     <div className="signup-heading">
-      <h1 ref={heading} tabIndex={-1}>{name} 테스트 {returning?'로그인':'가입'}</h1>
-      <Link to={trialChoice}>유형 변경</Link>
+      <h1 ref={heading} tabIndex={-1}>{trial.existingOnly?'기존 브랜드 로그인':name+' 테스트 '+(returning?'로그인':'가입')}</h1>
+      {!trial.existingOnly&&<Link to={trialChoice}>유형 변경</Link>}
     </div>
     <p className="social-notice">완료하면 이 브라우저에서 관리자가 로그아웃되고 {returning?'기존 ':''}{name} 테스트 계정으로 전환돼요.</p>
     <Form action="kakao-enroll" label={name+(role==='business'?'로':'으로')+(returning?' 로그인하기':' 테스트 가입하기')}
-      extra={{role,version:trial.version}} done={data=>go(data.ready?home(data.role):'/onboarding')}>
-      <p>가상 정보만 입력하세요. 비공개 모집 테스트에서는 같은 카카오의 두 유형을 연결해 모집글과 신청 닉네임·메시지를 서로 보여줘요. 결제는 없어요.</p>
+      extra={{role,version:trial.version}} done={data=>go(data.ready?(trial.existingOnly&&data.role==='business'?brandCampaign:home(data.role)):'/onboarding')}>
+      <p>{trial.existingOnly?'로그인 후 모집 글 작성 화면으로 이동해요. 테스트에는 가상 정보만 입력하세요. 신규 가입과 결제는 닫혀 있어요.':'가상 정보만 입력하세요. 비공개 모집 테스트에서는 같은 카카오의 두 유형을 연결해 모집글과 신청 닉네임·메시지를 서로 보여줘요. 결제는 없어요.'}</p>
       <p>카카오 회원번호에서 만든 식별값으로 유형별 계정을 구분해요. 관리자 계정에는 연결하지 않아요. 탈퇴가 완료되면 로그인용 식별값을 삭제하고 동의·운영 이력은 보관해요.</p>
       {trial.docs.filter(p=>p.policy==='service'||p.policy==='privacy').map(p=>
         <details key={p.policy}><summary>{p.title} · {p.version}</summary><p className="policy-copy">{p.body}</p></details>)}
@@ -503,7 +514,7 @@ function Account({st,user}:{st:Status;user:User}){
     <h1>계정 설정</h1>
     <p>{user.nickname} · {user.socialOnly?(a.social.map(i=>providerNames[i.provider]).join(' · ')||'소셜')+' 계정':a.email}</p>
     {admin&&user.manage&&st.kakaoTrial&&<TrialStart trial={st.kakaoTrial} user={user}/>}
-    {st.trialMember&&<p className="social-notice">카카오 테스트 계정이에요. 다른 유형을 시험하려면 로그아웃 후 ‘카카오 테스트 가입’에서 최고관리자로 다시 인증하세요.</p>}
+    {st.trialMember&&<p className="social-notice">{st.trialExistingOnly?'기존 카카오 브랜드 계정이에요. 운영자 화면은 로그아웃 후 최고관리자로 로그인해 주세요.':'카카오 테스트 계정이에요. 다른 유형을 시험하려면 로그아웃 후 ‘카카오 테스트 가입’에서 최고관리자로 다시 인증하세요.'}</p>}
     {!admin&&<SocialResult/>}
     <SocialSecurity st={st} user={user} account={a}/>
     <a href={home(user.role)}>내 서비스로 돌아가기</a>
@@ -577,9 +588,10 @@ function AccountRights({user,st}:{user:User;st:Status}){
 function Screen({path,st}:{path:string;st:Status}){
   const {query}=useLocation();
   const user=st.user,admin=path==='/admin-login';
+  const toBrand=st.trialExistingOnly&&brandEntry(path,query);
   if(path==='/confirm')return <Confirm user={user}/>;
   if(user){
-    if(user.role==='admin'&&!user.mfa)return <><Mfa user={user} returnTo={path==='/account'&&location.hash==='#kakao-signup'?trialStart:undefined}/><Exit/></>;
+    if(user.role==='admin'&&!user.mfa)return <><Mfa user={user} returnTo={toBrand||path==='/account'&&location.hash==='#kakao-signup'?trialStart:undefined}/><Exit/></>;
     if(user.requiredPolicies.length&&path==='/account'&&user.ready)return <>
       <h1>계정 및 개인정보 관리</h1><AccountRights user={user} st={st}/><AccountActions user={user}/><a href={home(user.role)}>개정 정책 확인</a><Exit/>
     </>;
@@ -589,15 +601,37 @@ function Screen({path,st}:{path:string;st:Status}){
        <label><input type="checkbox" required name={'consent-'+p.policy}/>[필수] {p.title} · {p.version} 동의</label></section>)}
       </Form>{user.ready&&<a href="/account">동의하지 않고 개인정보 관리 또는 탈퇴</a>}<Exit/></>;
     if(!user.ready)return <Onboarding user={user} trial={st.trialMember}/>;
+    if(st.trialExistingOnly&&user.role!=='admin'&&(path===premierReview||admin&&query.get('next')===premierReview))return <>
+      <h1>프리미어 심사</h1>
+      <p>운영자만 심사할 수 있어요. 현재 계정에서 로그아웃한 뒤 운영자 계정으로 로그인하세요.</p>
+      <Form action="logout" label="로그아웃 후 운영자 로그인" done={()=>go(premierLogin)}/>
+      <a href={home(user.role)}>내 서비스로 돌아가기</a>
+    </>;
+    if(toBrand){
+      if(user.role==='admin'&&user.manage&&st.kakaoTrial)return <>
+        <h1>기존 브랜드로 모집 글 작성</h1>
+        <p>계정 설정에서 카카오 인증을 마치면 기존 브랜드 계정으로 전환할 수 있어요.</p>
+        <a className="btn btn-primary" href={trialStart}>카카오 로그인 계속하기</a>
+        <a href="/admin">관리자 화면으로 돌아가기</a>
+      </>;
+      return <>
+        <h1>브랜드 계정을 확인해 주세요</h1>
+        <p>최고관리자 인증과 기존 카카오 브랜드 계정이 필요해요.</p>
+        <Form action="logout" label="로그아웃 후 최고관리자 로그인" done={()=>go(trialLogin)}/>
+        <a href={home(user.role)}>내 서비스로 돌아가기</a>
+      </>;
+    }
     if(path==='/signup'&&query.get('trial')==='kakao'&&user.role==='admin'&&user.manage&&st.kakaoTrial){
-      const role=signupRole(query);
+      const role=st.kakaoTrial.existingOnly&&!query.has('role')?'business':signupRole(query);
       return <TrialSignup key={role} trial={st.kakaoTrial} role={role}/>;
     }
-    if(admin&&st.kakaoTrial&&query.get('next')===trialStart)return <a className="btn" href={trialStart}>카카오 테스트 가입 계속하기</a>;
+    if(admin&&st.kakaoTrial&&query.get('next')===trialStart)return <a className="btn" href={trialStart}>{st.trialExistingOnly?'기존 카카오 브랜드 로그인 계속하기':'카카오 테스트 가입 계속하기'}</a>;
     if(path==='/account')return <Account st={st} user={user}/>;
     return <>{!admin&&<SocialResult/>}<p>현재 계정으로 이용할 수 있는 서비스를 확인하세요.</p><a href={home(user.role)}>내 서비스</a><a href="/account">계정 설정</a><Exit/></>;
   }
   if(path==='/signup'){
+    if(st.trialExistingOnly)return <><h1>신규 가입이 닫혀 있어요</h1>
+      {st.trialEntry&&<a className="btn" href={trialLogin}>기존 카카오 브랜드 로그인</a>}</>;
     const role=signupRole(query);
     return <Signup key={role} role={role} st={st}/>;
   }
@@ -640,7 +674,7 @@ function SessionGate({children}:{children:ReactNode}){
     };
     document.addEventListener('visibilitychange',check);
     if(!st.user&&required){
-      if(st.trialEntry&&path==='/account'&&location.hash==='#kakao-signup')location.replace(trialLogin);
+      if(st.trialEntry&&(path==='/account'&&location.hash==='#kakao-signup'||st.trialExistingOnly&&brandEntry(path,query)))location.replace(trialLogin);
       else location.replace((path.startsWith('/admin')?'/admin-login':'/login')+'?next='+encodeURIComponent(path.startsWith('/checkout/')?'/business/orders':full));
     }
     return ()=>document.removeEventListener('visibilitychange',check);

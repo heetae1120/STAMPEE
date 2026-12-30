@@ -16,7 +16,7 @@ const consentError='시험 가입 안내와 필수 동의를 다시 확인해 �
 // The privileged invitation is the live owner session, never a shareable URL.
 // A separate, one-use ticket preserves that session until the user confirms
 // the role. Switching to a member then invalidates the old session atomically.
-export function kakaoTrial(sec,client,owner,start,verify){
+export function kakaoTrial(sec,client,owner,start,verify,existingOnly=true){
   const enabled=!!client;
   const isMember=s=>enabled&&!!s?.social_verified_at&&roles.includes(s.role);
   const requireOwner=s=>{forbidden(enabled);owner.requireOwner(s)};
@@ -63,10 +63,13 @@ export function kakaoTrial(sec,client,owner,start,verify){
     const existing=[];
     if(ticket){
       const subjects=roles.map(role=>scoped(ticket.subject,role));
-      const {rows}=await tx.query("SELECT subject FROM social_identities WHERE provider='kakao' AND subject=ANY($1::text[])",[subjects]);
+      const {rows}=await tx.query(`SELECT subject FROM social_identities JOIN members m USING(account_id)
+        WHERE provider='kakao' AND subject=ANY($1::text[])
+          AND (NOT $2::boolean OR (m.status='ACTIVE' AND m.role='business' AND m.onboarded_at IS NOT NULL
+            AND m.social_verified_at IS NOT NULL AND subject=$3))`,[subjects,existingOnly,subjects[0]]);
       for(const row of rows)existing.push(roles[subjects.indexOf(row.subject)]);
     }
-    return {version,recent:!!s.recent,pending:!!ticket,existing,docs:ticket?await policies(tx):[]};
+    return {version,recent:!!s.recent,pending:!!ticket,existing,existingOnly:existingOnly||undefined,docs:ticket?await policies(tx):[]};
   }
   async function callback(db,req,res,url){
     const state=url.searchParams.get('state');
@@ -140,10 +143,12 @@ export function kakaoTrial(sec,client,owner,start,verify){
     await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',[subject]);
     const existing=await oneRow(tx,`SELECT m.* FROM social_identities i JOIN members m USING(account_id)
       WHERE i.provider='kakao' AND i.subject=$1 FOR UPDATE OF m,i`,[subject]);
+    if(existingOnly)requireThat(role==='business'&&existing?.status==='ACTIVE'&&existing.onboarded_at&&
+      existing.role===role&&isMember(existing),'등록된 브랜드 계정으로만 로그인할 수 있어요.',403,'EXISTING_BRAND_ONLY');
     if(existing){
       forbidden(isMember(existing)&&existing.role===role);
       await audit(tx,existing.account_id,null,'kakao_trial.login','kakao','시험 계정 로그인',{role,version});
-      if(pair)await pair(tx,existing,scoped(ticket.subject,otherRole));
+      if(pair&&!existingOnly)await pair(tx,existing,scoped(ticket.subject,otherRole));
       return existing;
     }
     const identity={provider:'kakao',subject,socialOnly:true,bind:(tx,id)=>link(tx,id,identity)};
@@ -154,5 +159,5 @@ export function kakaoTrial(sec,client,owner,start,verify){
     if(pair)await pair(tx,member,scoped(ticket.subject,otherRole));
     return member;
   }
-  return {enabled,sessionProviders,isMember,begin,recheck,status,callback,cancel,enroll};
+  return {enabled,existingOnly:enabled&&existingOnly,sessionProviders,isMember,begin,recheck,status,callback,cancel,enroll};
 }

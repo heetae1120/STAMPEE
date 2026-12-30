@@ -1,3 +1,4 @@
+import {VisitSpotlight,previewEnabled} from '../phase02/VisitPreview';
 import {loadView} from '../components/loadView';
 import { AuthNav } from '../auth/navigation';
 import { Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -242,6 +243,7 @@ export default function Home() {
       </HomeHero>
       {LocalBanners && <Suspense fallback={null}><div className="wrap home-banners"><LocalBanners audience="all" /></div></Suspense>}
 
+      {__HOSTED__ && previewEnabled && <VisitSpotlight/>}
       {localCampaignMode && !restricted && <section className="section featured-sec" aria-labelledby="featured-title">
         <div className="wrap">
           <div className="featured-head">
