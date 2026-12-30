@@ -1,3 +1,4 @@
+import type { Suggestions } from '../data/related';
 declare const __STAMPY_PHASE02__: boolean;
 export const localCampaignMode = __STAMPY_PHASE02__ && document.querySelector('meta[name="stampy-phase02"][content="local"]') !== null;
 export const stateLabels: Record<string,string> = {
@@ -19,6 +20,7 @@ export interface Meta {stickers:{id:string;name:string}[]; organizations:{id:str
 export interface DisclosureInfo {guides?:{channel:ChannelKey;guidance:string}[];terms?:{policy:string;version:string}[]}
 export interface Campaign extends DisclosureInfo, Record<keyof typeof timing,string> {
   id:string; title:string; state:string; version:number; organization_id:string; kind:Kind; category:keyof typeof categories;
+  related?:Suggestions;
   quota:number; stamps:number; sticker_id:string; channels:ChannelKey[]; applicants?:number; distanceKm?:number|null; mapEligible?:boolean;
   free_recruitment?:boolean; endingSoon?:boolean; newlyListed?:boolean;
   sharing?:{recipient:string;body:string;version:string;receipt:string};

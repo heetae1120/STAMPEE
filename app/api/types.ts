@@ -113,6 +113,7 @@ export interface Review {
   channel: Channel;
   memo: string;
   status: ReviewStatus;
+  showLink?: boolean;
   submittedAt: string;
   decidedAt?: string;
   decisionNote?: string;

@@ -1,3 +1,4 @@
+import {publicPost} from '../data/related';
 import {managed} from '../auth/managed';
 import {useState} from 'react';
 import {ActionForm,Field,Area,Select} from '../phase02/forms';
@@ -41,6 +42,12 @@ export function Privacy({socialOnly,recentSocialAuth}:{socialOnly?:boolean;recen
    <p>계정, 프로필, 동의, 신청, 승인 리뷰와 보상 내역을 JSON 파일로 받습니다.</p>{confirmation}
   </ActionForm>
   {data.reviews.map(r=><section key={r.id}><h2>{r.title}</h2><p>{r.url}</p>
+   {!r.allowed && publicPost(r.url) && <ActionForm secondary button="연관 콘텐츠에 공개" onDone={refresh}
+     run={f=>api('/reviewer/usage/'+r.id,{scope:'campaign-link',allowed:true,agree:f.has('agree'),expires:f.get('expires')})}>
+     <p>같은 제품이나 매장의 체험단 상세에 대표 리뷰 링크와 제출일, 채널이 표시됩니다. 링크를 열면 작성자의 공개 프로필이 보일 수 있어요. 여기서 언제든 철회할 수 있어요.</p>
+     <Field name="expires" label="공개 종료일 (한국 시각 오전 9시)" type="date" required/>
+     <Check name="agree" text="이 리뷰 링크를 방문자에게 공개하는 데 동의합니다 (선택)" required/>
+   </ActionForm>}
    <ActionForm secondary button={r.allowed?'동의 철회':'이용 동의 저장'} onDone={refresh} run={f=>api('/reviewer/usage/'+r.id,{...Object.fromEntries(f),allowed:!r.allowed})}>
     {r.allowed?<p>{r.purpose} · {r.channel} · {date(r.expires_at)}까지 · {r.conditions}</p>:<>
      <p>콘텐츠 재사용은 선택 사항입니다. 언제든 철회할 수 있어요.</p>

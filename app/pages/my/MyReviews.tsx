@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { Application, Campaign, Review } from '../../api/types';
-import { campaignById, submitReview, type ReviewForm } from '../../api/demo';
+import { publicPost } from '../../data/related';
+import { campaignById, showReviewLink, submitReview, type ReviewForm } from '../../api/demo';
 import { useAction, useDemo } from '../../api/hooks';
 import { CHANNEL_LABEL } from '../../data/catalog';
 import { Link } from '../../router';
@@ -35,6 +36,19 @@ function SubmitModal({ a, c, prev, onClose }: { a: Application; c: Campaign; pre
       </form>
     </Modal>
   );
+}
+
+function ReviewLink({review}: {review:Review}) {
+  const action = useAction(showReviewLink);
+  if (!publicPost(review.url)) return null;
+  return <div>
+    <button type="button" className="btn btn-sm" disabled={action.pending}
+      onClick={()=>action.run(review.id,!review.showLink)}>
+      {review.showLink?'연관 콘텐츠에서 숨기기':'연관 콘텐츠에 리뷰 링크 표시'}
+    </button>
+    <p className="tiny muted">이 브라우저의 데모 화면에만 표시됩니다.</p>
+    {action.error && <p role="alert">{action.error.message}</p>}
+  </div>;
 }
 
 function Missions({ userId }: { userId: string }) {
@@ -84,6 +98,7 @@ function Missions({ userId }: { userId: string }) {
                   <span className="act-title">{c.title}</span>
                   <span className="small muted">제출 {fmtDate(r.submittedAt)}{r.decidedAt && ` · 처리 ${fmtDate(r.decidedAt)}`} · <a className="link" href={r.url} target="_blank" rel="noopener noreferrer">리뷰 열기 ↗</a></span>
                   {r.status === 'submitted' && <span className="small">운영팀이 미션 수행을 확인하고 있어요. 승인되면 스탬프 {c.stamps}개가 지급돼요.</span>}
+                  {r.status === 'approved' && <ReviewLink review={r}/>}
                   {r.decisionNote && r.status !== 'submitted' && <span className="small">운영팀: {r.decisionNote}</span>}
                 </div>
                 {r.status === 'approved' && <div className="act-cta"><span className="small state-ready">+{c.stamps} 스탬프 지급</span></div>}

@@ -1,3 +1,5 @@
+import { CampaignCalendar } from '../components/CampaignCalendar';
+import { DemoRelated } from '../components/DemoRelated';
 import { useId, useState } from 'react';
 import type { Application, Campaign, Channel, Venue } from '../api/types';
 import { CHANNEL_LABEL, KIND_LABEL, brandById, campaignStatus, categoryById, stickerById, venueCategoryLabel } from '../data/catalog';
@@ -77,6 +79,8 @@ function ApplyModal({ c, onClose }: { c: Campaign; onClose: () => void }) {
   );
 }
 
+const calendarDate = (iso: string) => fmtFull(iso).replace(/\./g, '-');
+
 function ApplyPanel({ c, applied, mine }: { c: Campaign; applied: number; mine?: Application }) {
   const user = useSession();
   const status = campaignStatus(c);
@@ -115,7 +119,7 @@ function ApplyPanel({ c, applied, mine }: { c: Campaign; applied: number; mine?:
       <div className="xcard-meta"><StatusBadge status={status} /><span className="badge">{KIND_LABEL[c.kind]}</span>{c.demo && <DemoBadge />}</div>
       <p className="xcard-brand">{brandById(c.brandId).name}</p>
       <h1 className="h2">{c.title}</h1>
-      <p className="muted">{c.summary}</p>
+
       <dl className="facts">
         <div><dt>모집 기간</dt><dd>{fmtFull(c.recruitStart)} – {fmtFull(c.recruitEnd)} {status === 'open' && <b className="dd">{dday(c.recruitEnd)}</b>}</dd></div>
         <div><dt>선정 인원</dt><dd>{c.quota}명 <span className="muted small">(신청 {applied}명)</span></dd></div>
@@ -123,13 +127,18 @@ function ApplyPanel({ c, applied, mine }: { c: Campaign; applied: number; mine?:
         <div><dt>리뷰 마감</dt><dd>{fmtFull(c.reviewDeadline)}</dd></div>
         <div><dt>제공 혜택</dt><dd><b>{c.benefit}</b></dd></div>
       </dl>
+      <CampaignCalendar key={c.id} schedule={{
+        start:calendarDate(c.recruitStart), end:calendarDate(c.recruitEnd),
+        announce:calendarDate(c.announceAt), due:calendarDate(c.reviewDeadline),
+        visitStart:c.visitStart && calendarDate(c.visitStart), visitEnd:c.visitEnd && calendarDate(c.visitEnd),
+      }}/>
+      <div className="apply-action">{action}</div>
       <div className="reward-line">
         <StampCount n={c.stamps} />
         <span className="small">+ 스티커 <b>{stickerById(c.stickerId).name}</b></span>
         <Sticker art={stickerById(c.stickerId).art} size={44} tilt={8} />
       </div>
       <p className="tiny muted">리뷰 미션이 검수·승인되면 지급돼요.</p>
-      <div className="apply-action">{action}</div>
       {open && <ApplyModal c={c} onClose={() => setOpen(false)} />}
     </aside>
   );
@@ -200,6 +209,7 @@ function DetailBody({ c, applied, mine, status, cat, brand, sticker }: { c: Camp
           </div>
           <section className="detail-sec">
             <h2 className="h3">브랜드 소개</h2>
+            <p>{c.summary}</p>
             <div className="brand-row"><span className="brand-badge" style={{ background: cat.color }}>{brand.name.slice(0, 1)}</span><div><b>{brand.name}</b> {brand.demo && <DemoBadge />}<p className="muted small" style={{ margin: 0 }}>{brand.tagline} · {brand.intro}</p></div></div>
           </section>
           <section className="detail-sec">
@@ -237,6 +247,7 @@ function DetailBody({ c, applied, mine, status, cat, brand, sticker }: { c: Camp
         </div>
         <ApplyPanel c={c} applied={applied} mine={mine} />
       </div>
+      <DemoRelated key={c.id} campaign={c}/>
     </div>
   );
 }

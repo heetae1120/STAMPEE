@@ -1,3 +1,4 @@
+import {relatedFor} from './related.mjs';
 import {conversion,paused} from './measurement.mjs';
 import {freeEnabled,canOpenFree,canApplyFree} from './free-recruitment.mjs';
 import {permit,canApply} from './commerce/publication.mjs';
@@ -216,5 +217,5 @@ export async function publicDetail(tx,id,actor) {
     sharing=await sharingNotice(tx,c);
     if(!sharing)applicationBlock='이 공고의 신청 정보 제공 안내를 검토하고 있어요. 검토 후 신청할 수 있어요.';
   }
-  return {...c,applicants,application,applicationBlock,sharing,...(tx.vault?await disclosure(tx,c):{})};
+  return {...c,related:await relatedFor(tx,c,publicStates),applicants,application,applicationBlock,sharing,...(tx.vault?await disclosure(tx,c):{})};
 }

@@ -21,10 +21,12 @@ try {
   // Only the static catalog and its existing UI. No checkout, merge or changes to app/api.
   if (!classic) {
     archive(pages,'assets/products','assets/venues');
-    if (!before) archive('04401dbf44e98b603e3046dc989e9abb5728540d','app/components/FrontPage.tsx');
+    // Preview the Pages-only venue badges and example-store detail routes together.
+    if (!before) archive('2fae912b4c2bfdf2327ee6e615528f503e9709b0','app/components/FrontPage.tsx',
+      'app/pages/ExperienceDetail.tsx','app/pages/VisitPreview.tsx','app/components/map/RelatedPlaces.tsx');
     const input=run('git',['diff','-U1',base+'...'+pages,'--','scripts/build-app.mjs','app/api',
       'app/runtime.d.ts','app/data','app/styles','app/components/ui.tsx','app/components/map',
-      'app/map/naverSdk.ts','app/pages/Experience*',...(before?['app/pages/Home.tsx']:[]),'app/pages/VisitPreview.tsx']);
+      'app/map/naverSdk.ts','app/pages/Experience*',...(before?['app/pages/Home.tsx','app/pages/VisitPreview.tsx']:[':(exclude)app/pages/ExperienceDetail.tsx'])]);
     run('patch',['--batch','-p1','--fuzz=0'],{cwd:stage,input,stdio:['pipe','inherit','inherit']});
   }
   copy('assets/icons',join(stage,'assets/icons'));
