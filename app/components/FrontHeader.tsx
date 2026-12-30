@@ -1,10 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Masthead } from '../art/FrontPage';
+import { EditionHeader } from './Edition';
 import { Link, navigate, useLocation } from '../router';
 
 export function FrontHeader({ account, staff, business }: { account: ReactNode; staff?: boolean; business?: boolean }) {
   const [search, setSearch] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  if (__STAMPEE_EDITORIAL__) return <EditionHeader account={account}/>;
   return <header className="front-header">
     <div className="front-bar">
       <Link to="/" className="front-logo" aria-label="STAMPEE 스탬피 홈"><Masthead /></Link>

@@ -8,6 +8,7 @@ import { TreasureMap } from '../art/TreasureMap';
 import { Modal, StampIcon } from './ui';
 import { localCampaignMode } from '../phase02/model';
 import { FrontTabs } from './FrontHeader';
+import { Edition } from './Edition';
 
 function HeroPop({ kind, onClose }: { kind: 'chest' | 'sticker'; onClose: () => void }) {
   const stock = useDemo(s => s.stock);
@@ -52,7 +53,7 @@ export function HomeHero({ counts, children }: { children: ReactNode; counts: Pa
   const auth=useContext(AuthNav);
   const [pop, setPop] = useState<null | 'chest' | 'sticker'>(null);
   return <>
-    <section className="front" aria-labelledby="front-title">
+    {__STAMPEE_EDITORIAL__ ? <Edition>{children}</Edition> : <section className="front" aria-labelledby="front-title">
       <div className="front-banner atlas-cover">
         <div className="front-intro" id="hero-title">
           <h1 id="front-title">오늘의 체험단</h1>
@@ -62,7 +63,7 @@ export function HomeHero({ counts, children }: { children: ReactNode; counts: Pa
       </div>
       <FrontTabs/>
       {children}
-    </section>
+    </section>}
     {localCampaignMode && <nav className="atlas-paths" aria-label="체험단 시작하기">
       <Link className="btn btn-primary" to="/experiences?state=open">체험단 찾기 <Arrow/></Link>
       <Link className="btn" to={auth?.role==='business'?'/business/campaigns/new':auth?.role||!auth?.signupEnabled?'/brands':'/signup?role=business'}>브랜드 모집 등록</Link>

@@ -12,6 +12,8 @@ import sharp from 'sharp';
 const hosted = process.argv.includes('--production');
 const local = process.argv.includes('--phase02');
 const catalog = process.argv.includes('--catalog');
+// The editorial preview is exclusive to the develop branch's static catalogue.
+const editorial = catalog && process.env.RENDER_GIT_BRANCH === 'develop';
 if (catalog && (hosted || local)) throw Error('Select exactly one build mode');
 const BASE = catalog ? '/' : hosted ? '/' : local ? (process.env.BASE ?? '/STAMPY/') : pagesBase;
 const OUT = 'assets/app';
@@ -22,7 +24,7 @@ rmSync(outputDir, { recursive: true, force: true });
 
 const catalogFlags = { __STAMPY_PAGES__: String(!local && !hosted && !process.argv.includes('--membership')), __HOSTED__: String(hosted) };
 const result = await build({
-  entryPoints: { main: hosted ? 'app/hosted.ts' : 'app/main.tsx', app: 'app/styles/app.css' },
+  entryPoints: { main: hosted ? 'app/hosted.ts' : 'app/main.tsx', app: editorial ? 'app/styles/edition.css' : 'app/styles/app.css' },
   outdir: outputDir,
   bundle: true,
   splitting: true,
@@ -30,13 +32,21 @@ const result = await build({
   minify: true,
   target: ['es2020'],
   jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local || hosted), ...catalogFlags },
+  define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local || hosted), __STAMPEE_EDITORIAL__: String(editorial), ...catalogFlags },
   legalComments: 'linked',
   chunkNames: 'chunks/[name]-[hash]',
   loader: { '.woff2': 'file', '.webp': 'file', '.svg': 'file' },
   metafile: true,
 });
 
+if (editorial) {
+  const media = Object.entries(result.metafile.outputs).filter(([path,o]) =>
+    path.endsWith('.webp') && o.bytes > 0 && Object.keys(o.inputs).some(f => f.startsWith('app/art/edition/')));
+  if (!media.length || !readFileSync(join(outputDir, 'app.css'), 'utf8').includes('.ed-header')) {
+    throw Error('Development home preview is missing its styles or photos');
+  }
+  console.log('Development home preview built with ' + media.length + ' media outputs.');
+}
 // Route list for static shells. Dynamic slugs come from the demo catalog.
 const routesBundle = await build({
   entryPoints: ['app/data/catalog.ts'], define: catalogFlags, bundle: true, write: false, format: 'esm', platform: 'node',
